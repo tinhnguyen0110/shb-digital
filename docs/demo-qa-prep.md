@@ -181,3 +181,13 @@ lần ra 1 kết quả, audit lặp lại được); vùng sai-chỉ-tốn-cơ-h
 ghép: "vector ĐỀ CỬ — deterministic XÁC NHẬN" (kết quả semantic luôn kèm note_id đọc lại nguyên
 văn; muốn thành con số/hành động phải qua tool deterministic). KHÔNG con số nào trong hệ sinh
 ra từ similarity.
+
+**B9c — 4 tầng × chống hallucination (bảng nói nhanh):** hallucination sống ở chỗ model TỰ ĐIỀN
+chỗ trống; mỗi tầng bịt 1 KIỂU chỗ trống: ① wiki bịt BỊA-KIẾN-THỨC (số/điều khoản phải trích
+page_id, không có trang → nói không có) · ② phả hệ bịt BỊA-THỜI-GIAN (nói điều từng-đúng nhưng
+hết hiệu lực — LLM memory lẫn vector đều mù, cấu trúc bắt được; biên lai chip văn-bản-68) ·
+③ entity-graph bịt BỊA-CON-SỐ (đáp án không nằm trong văn bản nào, thiếu tool là bịa 100%;
+deterministic + calc kiểm chéo; biên lai B004) · ④ vector bịt BỊA-CHÂN-DUNG-KHÁCH (mỗi claim
+điểm danh note_id nguyên văn; sai chỉ thiếu/thừa đề cử, nội dung không bịa được; biên lai chip
+mua-nhà). Chốt: không dặn model "đừng bịa" — thiết kế cho model HẾT CHỖ tự điền; nguồn không có
+→ luật nói "không có" (hành vi từ-chối-bịa đã demo ở câu bảo hiểm).
