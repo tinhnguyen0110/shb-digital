@@ -172,3 +172,12 @@ Chốt: "Không hỏi 'nhúng model nào' trước khi hỏi 'tri thức hình g
 Vector là một công cụ trong hộp — không phải cái hộp." Mọi tầng trả context KÈM NGUỒN (page/note
 id/cạnh) → số kiểm được, không phải top-k chunk trộn.
 Biên lai demo: chip văn bản 68 · chip B004 · chip mua-nhà (cả 3 đo 19/7).
+
+**B9b — mảnh ngân hàng (người mài 19/7): vector = so GẦN ĐÚNG, ngân hàng = PHẢI ĐÚNG.**
+Sai số của vector không phải bug — là bản chất phép nén ngữ nghĩa; đem similarity trả lời câu
+cần chính xác tuyệt đối = hệ sai THEO THIẾT KẾ. Phân vùng theo HẬU QUẢ CỦA CÁI SAI: vùng
+sai-là-sai-tiền (số dư/trần/hiệu lực/điều khoản) → deterministic (khoá·join·traverse, chạy 100
+lần ra 1 kết quả, audit lặp lại được); vùng sai-chỉ-tốn-cơ-hội (gợi ý/tìm ý) → vector. Luật
+ghép: "vector ĐỀ CỬ — deterministic XÁC NHẬN" (kết quả semantic luôn kèm note_id đọc lại nguyên
+văn; muốn thành con số/hành động phải qua tool deterministic). KHÔNG con số nào trong hệ sinh
+ra từ similarity.
