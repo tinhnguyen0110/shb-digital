@@ -47,18 +47,19 @@ describe('MessageBubble', () => {
 });
 
 describe('TaskBadge', () => {
-  it('running → dot + nhãn "đang làm…" + tone run', () => {
+  it('running → spinner động + nhãn "đang làm…" + tone run (UX-1: icon cycle)', () => {
     const { container } = render(<TaskBadge task={task('running')} />);
     expect(screen.getByText(/đang làm/)).toBeInTheDocument();
     expect(container.querySelector('.task-badge--run')).toBeTruthy();
-    expect(container.querySelector('.task-badge__dot')).toBeTruthy();
+    // UX-1 (19/7): running = spinner xoay (rõ hơn dot pulse cũ)
+    expect(container.querySelector('.deg-spinner')).toBeTruthy();
   });
 
-  it('done → "✓ xong" + tone pass, không có dot chạy', () => {
+  it('done → "✓ xong" + tone pass, KHÔNG spinner chạy (idle/done tĩnh)', () => {
     const { container } = render(<TaskBadge task={task('done')} />);
     expect(screen.getByText(/✓ xong/)).toBeInTheDocument();
     expect(container.querySelector('.task-badge--pass')).toBeTruthy();
-    expect(container.querySelector('.task-badge__dot')).toBeFalsy();
+    expect(container.querySelector('.deg-spinner')).toBeFalsy();
   });
 
   it('failed → "✗ lỗi" + tone fail', () => {

@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { conversationApi } from '../api';
 import { ApiRequestError } from '../api/client';
+import { McpToolName } from './McpBadge';
 import { useApprovalBadge } from '../hooks/useApprovalBadge';
 import { ThemeToggle } from './ThemeToggle';
 import { StatsOverview } from './stats/StatsOverview';
@@ -212,7 +213,7 @@ function AuditView({ seedConvId = '' }: { seedConvId?: string }) {
               <tr key={r.id}>
                 <td className="ct__audit-ts">{fmtTs(r.ts)}</td>
                 <td className="ct__audit-actor">{r.actor === 'main' ? 'Main' : roleLabel(r.actor)}</td>
-                <td><code className="ct__audit-tool">{r.tool}</code></td>
+                <td><McpToolName tool={r.tool} className="ct__audit-tool" /></td>
                 <td className="ct__audit-in">{summarize(r.input)}</td>
               </tr>
             ))}

@@ -36,6 +36,8 @@
   color: var(--dim);
 }
 .trace__count { color: var(--mute); font-weight: 500; }
+/* UX-3: summary turn xong "✓ N việc" — nhấn xanh pass (đã hoàn tất) */
+.trace__done { color: var(--pass); font-weight: 700; }
 
 .trace__body {
   padding: 4px 12px 10px;

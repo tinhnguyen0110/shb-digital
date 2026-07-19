@@ -30,18 +30,20 @@ describe('Workspace chat — vòng lõi S1 (mock API)', () => {
     fireEvent.change(input, { target: { value: 'Khách C001 xin vay 5 tỷ — DSCR bao nhiêu?' } });
     fireEvent.keyDown(input, { key: 'Enter' });
 
-    // gửi câu đầu → ca tạo lazy → user message hiện (optimistic, sau POST create — dùng findBy async)
-    expect(await screen.findByText(/Khách C001 xin vay 5 tỷ/)).toBeInTheDocument();
+    // gửi câu đầu → ca tạo lazy → user message hiện (optimistic). (CHIP-1: chuỗi này TRÙNG 1 chip gợi
+    // ý staff → dùng findAllByText + kiểm có user-bubble; chip sẽ ẩn khi hasContent nhưng có thể còn
+    // 1 nhịp — không assert số lượng, chỉ cần user message THẬT render.)
+    await waitFor(() => expect(document.querySelector('.msg-bubble--user')).toHaveTextContent(/Khách C001 xin vay 5 tỷ/));
 
-    // chờ answer stream XONG — "credit_assess" là NGUỒN ở CUỐI answer (sau DSCR ở đầu). Có nó =
-    // answer đã stream trọn → DSCR (đầu) chắc chắn cũng render. (T16-4 polish: ConvMetricsPanel/
-    // ToolRankBar đã dời sang tab Công việc canvas [không mở default] nên tool-name "credit_assess"
-    // KHÔNG còn render sớm ở luồng chat — điều kiện chờ này lại discriminate đúng answer-done.)
+    // chờ "DSCR = 3.709" — discriminator ANSWER-ONLY (số 3.709 KHÔNG nằm trong trace summary:
+    // trace là "C001, khoản vay 5 tỷ"/"customer_id=C001", chỉ answer text + metric-card-canvas có số).
+    // (UX-3 19/7: TraceBlock auto-EXPAND khi running → tool-name "credit_assess" render sớm ở trace
+    // → KHÔNG dùng credit_assess làm mốc answer-done nữa; DSCR value ổn định = answer thật.)
     await waitFor(
-      () => expect(screen.getAllByText(/credit_assess/).length).toBeGreaterThan(0),
+      () => expect(screen.getAllByText(/DSCR = 3\.709/).length).toBeGreaterThan(0),
       { timeout: 5000 },
     );
-    expect(screen.getAllByText(/DSCR = 3\.709/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/credit_assess/).length).toBeGreaterThan(0);
 
     // badge task credit chuyển "xong"
     const tasksPanel = screen.getByLabelText('Đội đang làm việc');

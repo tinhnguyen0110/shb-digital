@@ -33,6 +33,9 @@
 }
 
 /* ── lobby: live map + bảng việc ── */
+/* LOBBY-1: wrapper relative để LobbyBubbles overlay (absolute) định vị theo box canvas 3D */
+.canvas__lobby-stage { position: relative; }
+
 .canvas__lobby {
   flex: 1;
   overflow-y: auto;
@@ -114,4 +117,12 @@
 
 @media (max-width: 1200px) {
   .canvas__cards { grid-template-columns: 1fr; }
+}
+
+/* UX-2: card mới đổ về (auto-switch) → highlight 1 nhịp (ring accent mờ dần), 2 theme qua token */
+.canvas__card-wrap { border-radius: 14px; }
+.canvas__card-wrap--flash { animation: canvas-card-flash 1.6s ease-out; }
+@keyframes canvas-card-flash {
+  0% { box-shadow: 0 0 0 2px var(--acc), 0 0 18px 2px rgba(217, 119, 87, 0.4); }
+  100% { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent; }
 }

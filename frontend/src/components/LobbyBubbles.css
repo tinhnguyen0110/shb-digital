@@ -1,0 +1,41 @@
+/* LobbyBubbles — bong bóng thoại trên đầu agent 3D (LOBBY-1). Overlay absolute trong wrapper lobby. */
+.lobbybub {
+  position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5;
+}
+.lobbybub__item {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 10px)); /* canh giữa ngang + nổi TRÊN đầu (điểm anchor) */
+  max-width: 200px;
+  /* fade: hiện đầy 0-70%, mờ dần → ẩn ~5s (render-stamp key={text} restart mỗi lần text đổi) */
+  animation: lobbybub-fade 5s ease-out forwards;
+}
+@keyframes lobbybub-fade {
+  0% { opacity: 0; transform: translate(-50%, calc(-100% - 4px)); }
+  8% { opacity: 1; transform: translate(-50%, calc(-100% - 10px)); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+.lobbybub__text {
+  display: inline-block;
+  font: 600 11px var(--font);
+  color: var(--tx);
+  background: var(--p1);
+  border: 1px solid var(--bd2);
+  border-radius: 10px;
+  padding: 5px 10px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 200px;
+}
+/* mũi tên nhỏ chỉ xuống đầu agent */
+.lobbybub__tail {
+  position: absolute; left: 50%; bottom: -5px; transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 5px solid transparent; border-right: 5px solid transparent;
+  border-top: 6px solid var(--p1);
+  filter: drop-shadow(0 1px 0 var(--bd2));
+}
+
+/* mobile ≤720: TẮT bubble (lobby đã nhỏ — dispatch) */
+@media (max-width: 720px) {
+  .lobbybub { display: none; }
+}

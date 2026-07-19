@@ -164,8 +164,21 @@ textarea {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
 }
+/* UX-1 (user 19/7): trạng thái ĐANG CHẠY nhìn thấy rõ — spinner xoay (icon động) + pulse-ring. */
+@keyframes deg-spin { to { transform: rotate(360deg); } }
+@keyframes deg-pulse-ring {
+  0% { box-shadow: 0 0 0 0 currentColor; opacity: 0.7; }
+  70% { box-shadow: 0 0 0 5px transparent; opacity: 1; }
+  100% { box-shadow: 0 0 0 0 transparent; opacity: 0.7; }
+}
 .deg-fadein { animation: deg-fadein 0.3s; }
 .deg-pulse { animation: deg-pulse 1.2s infinite; }
+/* spinner nhỏ dùng chung (running) — vòng khuyết xoay, 2 theme (currentColor). */
+.deg-spinner {
+  display: inline-block; width: 10px; height: 10px; flex: none;
+  border: 1.5px solid currentColor; border-top-color: transparent;
+  border-radius: 50%; animation: deg-spin 0.7s linear infinite;
+}
 
 /* scrollbar nhẹ tay cho panel tối */
 * {

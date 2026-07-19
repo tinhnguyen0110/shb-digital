@@ -69,12 +69,14 @@
 /* FIX gap trắng lớn (user 19/7): .msg-bubble có `white-space: pre-wrap` (cần cho USER giữ xuống dòng
    text thuần) — nhưng markdown ĐÃ có block <p>/<li>, pre-wrap làm mọi `\n` sót thành xuống-dòng THẬT
    CỘNG DỒN với margin block → gap kép. Assistant markdown KHÔNG cần pre-wrap → normalize. */
+/* NÉN margin (user 19/7 còn chê rộng — lần này MARGIN element, khác vụ pre-wrap): mật độ như
+   Claude/ChatGPT — liền mạch, list sát mà thoáng. p/list 4px dọc, li khít, first/last mép sạch. */
 .md { font-size: inherit; line-height: 1.45; white-space: normal; }
 .md > *:first-child { margin-top: 0; }
 .md > *:last-child { margin-bottom: 0; }
-.md p { margin: 0 0 5px; }
+.md p { margin: 0 0 4px; }
 .md h1, .md h2, .md h3, .md h4 {
-  margin: 9px 0 4px;
+  margin: 8px 0 3px;
   font-weight: 700;
   line-height: 1.25;
   color: var(--tx);
@@ -83,9 +85,12 @@
 .md h2 { font-size: 14px; }
 .md h3 { font-size: 13px; }
 .md h4 { font-size: 12.5px; }
-.md ul, .md ol { margin: 3px 0 5px; padding-left: 19px; }
-.md li { margin: 1px 0; }
+.md ul, .md ol { margin: 4px 0; padding-left: 18px; }
+.md li { margin: 0; }
+.md li + li { margin-top: 2px; } /* chỉ giãn GIỮA các mục, không thừa mép trên/dưới list */
 .md li > p { margin: 0; }
+/* list lồng: khít hơn nữa, không thụt margin kép */
+.md li > ul, .md li > ol { margin: 2px 0; }
 .md a { color: var(--acc); text-decoration: underline; }
 .md strong { font-weight: 700; color: var(--tx); }
 .md em { font-style: italic; }

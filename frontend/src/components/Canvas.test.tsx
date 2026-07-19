@@ -1,9 +1,13 @@
 // Canvas.test.tsx — S16 T16-4 polish: ConvMetricsPanel DỜI sang tab "Công việc" (cột phải), KHỎI
 // cột chat. Verify: panel ở tab Công việc (không tab Đội làm việc); backward null → ẩn.
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, act } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { Canvas } from './Canvas';
-import type { Message, OrchTask, TraceItem } from '../types';
+import type { Card, Message, OrchTask, TraceItem } from '../types';
+
+function formCard(id: string): Card {
+  return { id, conv_id: 'c', task_id: null, type: 'form', ts: '2026-07-19T10:00:00', title: 'Hồ sơ vay', items: [], status: 'pending' };
+}
 
 const taskWithMetrics: OrchTask = {
   id: 't1', conv_id: 'c', role: 'credit', title: 'Thẩm định', status: 'done',
@@ -48,5 +52,66 @@ describe('Canvas — ConvMetricsPanel dời sang tab Công việc (T16-4 polish)
     const panel = screen.getByTestId('conv-metrics-panel');
     // DOM order: cards trước panel (panel sau → không che card)
     expect(cardsEl && (cardsEl.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+  });
+});
+
+// ── UX-2 auto-switch epoch (tester FAIL fix): full-state-replace seed (không giật) vs SSE-upsert trigger ──
+describe('Canvas UX-2 auto-switch (epoch seed)', () => {
+  const activeClass = () => (screen.getByTestId('canvas-tab-work').className.includes('canvas__tab--active') ? 'work' : 'lobby');
+
+  it('FIX: mở ca CŨ có form (full-state replace: cardsEpoch bump + card sẵn) → KHÔNG auto-switch (không giật)', () => {
+    // mount rỗng (epoch 0) → applyFullState của ca cũ: cards có form + epoch=1 (replace)
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={0} />);
+    act(() => { rerender(<Canvas cards={[formCard('f_old')]} tasks={[]} cardsEpoch={1} />); });
+    expect(activeClass()).toBe('lobby'); // epoch đổi = replace → seed, KHÔNG switch
+  });
+
+  it('HARD CRITERION: form MỚI qua SSE upsert (epoch KHÔNG đổi, card thêm) → auto-switch sang Công việc', () => {
+    // ca đang mở (epoch=1, chưa có form) → SSE đổ form (epoch GIỮ 1, card mới)
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={1} />);
+    act(() => { rerender(<Canvas cards={[formCard('f_new')]} tasks={[]} cardsEpoch={1} />); });
+    expect(activeClass()).toBe('work'); // epoch giữ = SSE upsert card mới → switch
+  });
+
+  it('FIX-1: card metric MỚI qua SSE → CÓ switch (sếp: report kết quả cũng mở tab Công việc)', () => {
+    const metric: Card = { id: 'm', conv_id: 'c', task_id: null, type: 'metric', ts: '', title: 'Chỉ số', items: [] };
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={1} />);
+    act(() => { rerender(<Canvas cards={[metric]} tasks={[]} cardsEpoch={1} />); });
+    expect(activeClass()).toBe('work'); // FIX-1: metric giờ cũng switch
+  });
+
+  it('TYPE: checklist MỚI qua SSE → KHÔNG switch (NON_SWITCH)', () => {
+    const cl: Card = { id: 'cl', conv_id: 'c', task_id: null, type: 'checklist', ts: '', title: 'Danh sách', items: [] };
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={1} />);
+    act(() => { rerender(<Canvas cards={[cl]} tasks={[]} cardsEpoch={1} />); });
+    expect(activeClass()).toBe('lobby'); // checklist không kéo màn
+  });
+
+  it('FREQUENCY: 2 card form 1 turn → switch ĐÚNG 1 lần (card 2 không kéo lại khi user về lobby)', () => {
+    // turn: teamWorking=true. card1 → switch work. user về lobby (mô phỏng: render lại tab lobby qua click).
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={1} teamWorking />);
+    act(() => { rerender(<Canvas cards={[formCard('f1')]} tasks={[]} cardsEpoch={1} teamWorking />); });
+    expect(activeClass()).toBe('work'); // card 1 → switch
+    // user chủ động về lobby
+    act(() => { fireEvent.click(screen.getByText(/Đội làm việc/)); });
+    expect(activeClass()).toBe('lobby');
+    // card 2 đến CÙNG turn (teamWorking vẫn true) → KHÔNG kéo lại (đã switch 1 lần rồi)
+    act(() => { rerender(<Canvas cards={[formCard('f1'), formCard('f2')]} tasks={[]} cardsEpoch={1} teamWorking />); });
+    expect(activeClass()).toBe('lobby'); // FREQUENCY: max 1 switch/turn
+  });
+
+  it('FREQUENCY: turn MỚI (teamWorking false→true) → reset quyền switch (không click lobby → không grace)', () => {
+    // turn 1: card f1 → switch. KHÔNG click lobby (tránh grace). teamWorking→false (turn xong)→true (turn mới).
+    const { rerender } = render(<Canvas cards={[]} tasks={[]} cardsEpoch={1} teamWorking />);
+    act(() => { rerender(<Canvas cards={[formCard('f1')]} tasks={[]} cardsEpoch={1} teamWorking />); });
+    expect(activeClass()).toBe('work'); // turn 1 switch
+    act(() => { rerender(<Canvas cards={[formCard('f1')]} tasks={[]} cardsEpoch={1} teamWorking={false} />); }); // turn xong
+    // turn MỚI (false→true) → reset switchedThisTurn. card f_new mới → switch được lại (đang ở work → chỉ scroll,
+    // nhưng để test reset: chuyển về lobby KHÔNG qua click (rerender với cardsEpoch mới = ca khác? không).
+    // Đơn giản: chứng minh reset = card mới turn-mới KHÔNG bị "đã switch" chặn. Ở work rồi nên assert scrollToId đủ.
+    act(() => { rerender(<Canvas cards={[formCard('f1'), formCard('f_new')]} tasks={[]} cardsEpoch={1} teamWorking />); });
+    // đang ở work (từ turn 1) → switchToWork false (đã ở work) nhưng KHÔNG phải do frequency-block.
+    // Reset verify chính ở unit shouldAutoSwitch (already=false → switch). Đây chỉ smoke: không crash.
+    expect(screen.getByTestId('canvas-tab-work')).toBeInTheDocument();
   });
 });

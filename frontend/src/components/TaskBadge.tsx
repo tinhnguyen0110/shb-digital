@@ -15,7 +15,7 @@ export function TaskBadge({ task }: { task: OrchTask }) {
   const roleName = roleLabel(task.role);
   return (
     <span className={`task-badge ${tone.cls}`} data-testid={`task-badge-${task.id}`}>
-      {task.status === 'running' && <span className="task-badge__dot deg-pulse" />}
+      {task.status === 'running' && <span className="deg-spinner task-badge__spin" aria-hidden="true" />}
       {roleName} · {tone.label}
     </span>
   );

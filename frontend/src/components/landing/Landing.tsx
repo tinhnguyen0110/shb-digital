@@ -34,12 +34,12 @@ const CONTROLS = [
   { icon: '🗺', title: 'Live orchestration map', desc: 'Thấy realtime ai đang làm gì: node đổi màu, beam giao việc, task-tree với dependency.' },
   { icon: '🔍', title: 'Trace từng bước', desc: 'Mỗi quyết định có vết: agent nào, tool nào, input/output JSON — click là xem.' },
   { icon: '⏸', title: 'Human-approval gate', desc: 'Hành động ranh giới bị chặn ở tầng tool bằng phiếu payload-hash, single-use — không phải lời dặn trong prompt.' },
+  { icon: '📚', title: 'Tri thức 4 tầng', desc: 'Wiki nghiệp vụ 82 trang có trích nguồn · phả hệ văn bản (bắt được văn bản hết hiệu lực) · tìm ngữ nghĩa 2.215 ghi chú tương tác (embedding tiếng Việt chạy CPU) · đồ thị quan hệ sở hữu — tính trần tín dụng nhóm khách liên quan.' },
   { icon: '📋', title: 'Audit log append-only', desc: 'Mọi LLM call, tool call, quyết định người duyệt — lọc theo ca, truy ngược từng bước, ghi cả call đứt giữa chừng.' },
-  { icon: '⚖', title: 'So sánh 1 AI vs cả đội', desc: 'Cùng một câu hỏi chạy 2 chế độ — cột đội chạy luồng thật, đếm tool call, card, thời gian. Khác biệt đo được.' },
-  { icon: '🔔', title: 'Thông báo chờ duyệt', desc: 'Phiếu chờ duyệt, ca xong — chuông in-app real-time + email cho người duyệt. Không ai phải ngồi canh màn hình.' },
+  { icon: '⚖', title: 'So sánh 1 AI vs cả đội', desc: 'Cùng câu hỏi chạy 2 chế độ: đội sâu hơn ở ca liên phòng, agent đơn nhanh hơn ở câu 1 phòng — đo cả hai chiều, không giấu.' },
 ];
 
-const MARQUEE = ['🧮 DSCR · LTV · CIC có nguồn tool', '⚖ Pháp chế soát từng giấy tờ', '🔒 Giải ngân chờ người duyệt', '📋 Audit log append-only', '⚡ Nhiều ngày chờ → vài phút', '🔔 Chuông + email chờ duyệt'];
+const MARQUEE = ['🧮 DSCR · LTV · CIC kèm nguồn tool', '⚖ Pháp chế soát từng giấy tờ', '🔒 Giải ngân chặn ở tầng tool — chờ người duyệt', '📚 Tri thức 4 tầng có trích nguồn', '📋 Audit log append-only', '🔍 Trace từng bước — input/output JSON', '🛡 0 vượt phanh trên 15 kịch bản benchmark'];
 
 export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) {
   const [authOpen, setAuthOpen] = useState(false);
@@ -94,9 +94,9 @@ export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) 
             <div className="lp-hero__stats">
               <div><b>4 phòng ban</b><span>chuyên sâu + 1 Main điều phối</span></div>
               <i />
-              <div><b>100% có vết</b><span>trace · audit · nguồn từng số</span></div>
+              <div><b className="lp-acc">0 vượt phanh</b><span>0 số bịa · 15 kịch bản benchmark</span></div>
               <i />
-              <div><b className="lp-acc">0 tự tiện</b><span>giải ngân chờ người duyệt</span></div>
+              <div><b>448 + 231</b><span>test backend + frontend</span></div>
             </div>
           </div>
           {/* 3D THẬT của app — cửa sổ vào sản phẩm */}
@@ -176,6 +176,8 @@ export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) 
         <div className="lp-section__head">
           <div className="lp-kicker">NGÂN HÀNG KIỂM SOÁT ĐƯỢC</div>
           <h2>Không phải hộp đen — mọi bước có vết</h2>
+          {/* P2a: chuẩn MCP là sự thật kiến trúc (mount qua create_sdk_mcp_server, allowed_tools mcp__banking_*) */}
+          <p>Toàn bộ tool nghiệp vụ chạy theo chuẩn <b>MCP (Model Context Protocol)</b> — mỗi phòng ban một MCP server <code>banking_&lt;role&gt;</code>, quyền gọi tool khai báo tường minh.</p>
         </div>
         <div className="lp-controls">
           {CONTROLS.map((c) => (
@@ -191,9 +193,9 @@ export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) 
       {/* CTA */}
       <section className="lp-cta">
         <h2>Sẵn sàng gặp đội chuyên gia số?</h2>
-        <p>Tài khoản RM để chạy ca — tài khoản Admin để thấy toàn bộ Control Tower.</p>
+        <p>Đăng nhập vai RM để chạy một ca vay thật — hoặc vai Admin để mở toàn bộ Control Tower: hàng chờ duyệt, nhật ký tool, chi phí từng lượt.</p>
         <div className="lp-cta__row">
-          <button type="button" className="lp-btn lp-btn--primary lp-btn--lg" onClick={() => setAuthOpen(true)}>Tạo tài khoản →</button>
+          <button type="button" className="lp-btn lp-btn--primary lp-btn--lg" onClick={() => setAuthOpen(true)}>Dùng thử ngay →</button>
           <button type="button" className="lp-btn lp-btn--ghost lp-btn--lg" onClick={() => setAuthOpen(true)}>Đăng nhập</button>
         </div>
       </section>
@@ -201,10 +203,10 @@ export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) 
       {/* FOOTER */}
       <footer className="lp-footer">
         <span className="lp-logo lp-logo--sm">G</span>
-        <span className="lp-footer__name">Digital Expert Guild</span>
-        <span className="lp-footer__note">· Hackathon #132</span>
+        <span className="lp-footer__name">BANK Digital</span>
+        <span className="lp-footer__note">Digital Expert Guild · Hội đồng Chuyên gia Số</span>
         <span className="lp-nav__spacer" />
-        <span className="lp-footer__note">Workspace · Control Tower</span>
+        <span className="lp-footer__note">Workspace khách · Control Tower quản lý</span>
       </footer>
 
       {/* AUTH MODAL — Login THẬT (user/pass + tab Đăng ký khách mới + nút Google khi server bật). */}

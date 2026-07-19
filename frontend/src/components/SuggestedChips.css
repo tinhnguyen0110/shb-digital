@@ -1,0 +1,34 @@
+/* SuggestedChips — chip câu hỏi gợi ý ca mới (CHIP-1). Tokens · wrap · 2 theme · mobile. */
+.sugchips { margin: 14px 0 4px; }
+.sugchips__label {
+  font-size: 10.5px; font-weight: 600; letter-spacing: 0.03em;
+  color: var(--faint); margin-bottom: 8px;
+}
+.sugchips__row { display: flex; flex-wrap: wrap; gap: 8px; }
+.sugchips__chip {
+  max-width: 100%;
+  font: 500 12px var(--font);
+  color: var(--dim);
+  background: var(--p1);
+  border: 1px solid var(--bd2);
+  border-radius: 18px;
+  padding: 7px 14px;
+  cursor: pointer;
+  text-align: left;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+  /* câu dài → 1 dòng ellipsis (title = full text hover) */
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sugchips__chip:hover:not(:disabled) {
+  color: var(--acc); border-color: var(--acc); background: var(--acc-bg);
+}
+.sugchips__chip:focus-visible {
+  outline: 2px solid var(--acc); outline-offset: 2px;
+}
+.sugchips__chip:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* mobile: chip full-width xuống dòng (không chen ngang tràn) */
+@media (max-width: 640px) {
+  .sugchips__row { flex-direction: column; }
+  .sugchips__chip { max-width: none; width: 100%; }
+}

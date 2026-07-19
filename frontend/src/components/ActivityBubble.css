@@ -1,0 +1,23 @@
+/* ActivityBubble — chat sống khi đội làm việc (FIX-2). Nhỏ, mờ, không như message thật. */
+.activity-bubble {
+  align-self: flex-start;
+  display: inline-flex; align-items: center; gap: 8px;
+  margin: 2px 0 4px;
+  padding: 6px 12px;
+  font: 500 11.5px var(--font);
+  color: var(--mute);
+  background: var(--p2);
+  border: 1px dashed var(--bd2);
+  border-radius: 12px;
+  animation: deg-fadein 0.25s;
+}
+.activity-bubble__spin { color: var(--acc); flex: none; }
+/* FIX-2: event thay TẠI CHỖ — key={text} remount span → chuyển cảnh nhẹ (fade+slide 120ms) */
+.activity-bubble__text {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 320px;
+  animation: activity-tick 0.12s ease-out;
+}
+@keyframes activity-tick {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}

@@ -14,6 +14,8 @@ import { ThemeToggle } from './components/ThemeToggle';
 import { ConversationSidebar } from './components/ConversationSidebar';
 import { ModelSelect } from './components/ModelSelect';
 import { Composer } from './components/Composer';
+import { SuggestedChips } from './components/SuggestedChips';
+import { ActivityBubble } from './components/ActivityBubble';
 import { MessageBubble, StreamingMessageBubble } from './components/MessageBubble';
 import { TaskBadge } from './components/TaskBadge';
 import { Canvas } from './components/Canvas';
@@ -42,12 +44,12 @@ interface Props {
 
 export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
   const {
-    conversations, activeId, messages, tasks, cards, trace, setFocusSub,
+    conversations, activeId, messages, tasks, cards, cardsEpoch, trace, setFocusSub,
     convStatus, streaming, creating, pickProvider, pickModel, drafting, formDrafts,
     loadError, listError, scrollRef,
     openConversation, startDraft, sendChat, handleDecide, handleFormDraftChange,
     handleFormSubmit, handleModelChange, handleRename, handleDelete, handleLogout,
-    activeConv, busy, hasContent, pendingApprovals, focusedTask,
+    activeConv, busy, teamWorking, hasContent, pendingApprovals, focusedTask,
   } = useWorkspaceController({ user, onAuthExpired });
 
   return (
@@ -102,9 +104,11 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
             <>
               <div className="ws__chat-head">
                 <div className="ws__chat-title">{drafting ? 'Ca mới (nháp)' : activeConv?.title ?? 'Ca'}</div>
-                <div className={`ws__chat-status ws__chat-status--${convStatus}`}>
-                  {busy && <span className="status-dot status-dot--run deg-pulse" />}
-                  {drafting ? 'Chọn model rồi gõ câu hỏi đầu tiên' : CONV_STATUS_LABEL[convStatus]}
+                <div className={`ws__chat-status ws__chat-status--${teamWorking ? 'running' : convStatus}`}>
+                  {teamWorking && <span className="deg-spinner ws__status-spin" aria-hidden="true" />}
+                  {/* FIX-3: teamWorking (running OR task chưa-terminal) → "Đội đang xử lý…" kể cả lúc
+                      conv.status=idle giữa chừng (sub cày nền). drafting → hướng dẫn. */}
+                  {drafting ? 'Chọn model rồi gõ câu hỏi đầu tiên' : teamWorking ? 'Đội đang xử lý…' : CONV_STATUS_LABEL[convStatus]}
                 </div>
               </div>
 
@@ -112,18 +116,31 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
 
               <div className="ws__messages" ref={scrollRef} data-scroll>
                 {!hasContent && (
-                  <div className="ws__hint">
-                    Gõ một yêu cầu tư vấn (VD: “Khách C001 xin vay — DSCR bao nhiêu?”).
-                    Main sẽ điều phối đội chuyên gia và trả lời có nguồn.
-                  </div>
+                  <>
+                    <div className="ws__hint">
+                      Gõ một yêu cầu tư vấn (VD: “Khách C001 xin vay — DSCR bao nhiêu?”).
+                      Main sẽ điều phối đội chuyên gia và trả lời có nguồn.
+                    </div>
+                    {/* CHIP-1: câu hỏi gợi ý theo vai — click = gửi ngay (sendChat). Ẩn khi turn đầu
+                        bắt đầu (hasContent). busy/creating → disabled (không double-send). */}
+                    <SuggestedChips role={user.role} onPick={sendChat} disabled={busy || creating} />
+                  </>
                 )}
                 {messages.map((m) => (
                   <MessageBubble key={m.id} msg={m} />
                 ))}
                 {streaming && <StreamingMessageBubble bubble={streaming} />}
 
-                {/* khối trace F1 (thinking + toolcall collapsible) — D-43 user track */}
-                <TraceBlock items={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} />
+                {/* FIX-2/3: activity bubble — chat SỐNG khi ĐỘI làm việc (teamWorking, không phải busy).
+                    teamWorking = running OR task chưa-terminal → hiện CẢ khoảng sub cày nền lúc conv idle. */}
+                {teamWorking && (
+                  <ActivityBubble tasks={tasks} trace={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} />
+                )}
+
+                {/* khối trace F1 (thinking + toolcall collapsible) — D-43 user track. running=teamWorking
+                    → auto-expand suốt lúc đội làm (kể cả idle-giữa-chừng), collapse khi hết task. */}
+                <TraceBlock items={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} running={teamWorking} tasks={tasks}
+                  hideReasoning={user.role === 'customer'} />
 
                 {tasks.length > 0 && (
                   <div className="ws__tasks" aria-label="Đội đang làm việc">
@@ -180,7 +197,7 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
             onBack={() => setFocusSub(null)}
           />
         ) : (
-          <Canvas cards={cards} tasks={tasks} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
+          <Canvas cards={cards} tasks={tasks} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
             formDrafts={formDrafts} onFormDraftChange={handleFormDraftChange} onSelectSub={setFocusSub} />
         )}
       </div>

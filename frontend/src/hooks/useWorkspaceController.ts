@@ -33,6 +33,11 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [tasks, setTasks] = useState<OrchTask[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+  // UX-2 fix (tester): bump mỗi lần applyFullState REPLACE cards (mở ca / refetch) → Canvas phân biệt
+  // "full-state replace" (seed seen, KHÔNG auto-switch) vs "SSE upsert" (epoch không đổi → trigger).
+  // Sửa race: seed cũ theo [activeId] chạy lúc cards=[] (batched reset) → seed rỗng → card cũ ca có
+  // form/approval bị coi "mới" → giật khi mở lại. Epoch bám đúng thời điểm card THẬT đổ vào.
+  const [cardsEpoch, setCardsEpoch] = useState(0);
   const [trace, setTrace] = useState<TraceItem[]>([]);
   const [focusSub, setFocusSub] = useState<string | null>(null); // task_id đang xem SubAgentView (F2a)
   const [convStatus, setConvStatus] = useState<ConversationStatus>('idle');
@@ -53,6 +58,13 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   // ref theo activeId — dùng trong callback async (refetch) để kiểm còn đúng ca không (tránh race).
   const activeIdRef = useRef<string | null>(null);
   activeIdRef.current = activeId;
+  // ref tới openConversation (định nghĩa SAU) để mount-effect gọi mà không cần forward-dep (UX-2 seed).
+  const openConversationRef = useRef<((id: string) => void) | null>(null);
+  // FIX-3: mốc SSE event gần nhất (toolcall/thinking/task/chat) → safety timeout ticker (>10 phút
+  // không event mới = task kẹt/sub chết không báo → thôi ticker, tránh spinner vĩnh viễn). State (không
+  // ref) để teamWorking re-eval; bump 1 giá trị đơn điệu — không gây render thừa (chỉ khi có event thật).
+  const [lastActivityAt, setLastActivityAt] = useState(0);
+  const bumpActivity = useCallback(() => setLastActivityAt(Date.now()), []);
   // ref theo drafting — mount-effect auto-select ca (async) đọc REF để KHÔNG đè draft cố ý của user
   // (DF-A-07: fresh load → user bấm "+ Ca mới" TRƯỚC khi listConversations resolve → startDraft set
   // activeId=null → promise resolve `null ?? list[0]` ĐÈ về ca cũ → panel kẹt ca cũ. Guard ref chặn đè).
@@ -81,7 +93,9 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
         setListError(null);
         // auto-select ca đầu KHI chưa chọn gì — NHƯNG không đè nếu user đã chủ động vào draft "+ Ca mới"
         // trong lúc list đang tải (DF-A-07 race): draftingRef true → giữ nguyên draft, không select ca cũ.
-        if (list.length > 0 && !draftingRef.current) setActiveId((cur) => cur ?? list[0].id);
+        // UX-2: mở qua openConversation (seed:true) thay setActiveId → app-load ca cũ có form KHÔNG tự
+        // nhảy tab Công việc (nếu chỉ setActiveId thì onopen-refetch seed:false → form lịch sử bị coi mới).
+        if (list.length > 0 && !draftingRef.current && activeIdRef.current == null) openConversationRef.current?.(list[0].id);
       })
       .catch((err: unknown) => {
         if (!alive) return;
@@ -93,10 +107,15 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   }, [handleError]);
 
   // ── SSE handlers (ref-stable qua useConversationSSE) ──
-  const applyFullState = useCallback((state: ConversationFullState) => {
+  // UX-2 fix (tester + đo Chrome): bump cardsEpoch CHỈ khi seed=true = MỞ CA từ list (cards là lịch
+  // sử → Canvas seed seen, KHÔNG auto-switch). onopen-refetch/turn-done-refetch/form-submit-refetch
+  // (seed=false) KHÔNG bump → Canvas chạy decision (card đã seen → no-op; form MỚI → switch). Loại race
+  // draft: onopen-refetch KHÔNG nuốt form vì không bump (thay vì phụ thuộc thứ tự refetch-vs-form).
+  const applyFullState = useCallback((state: ConversationFullState, opts?: { seed?: boolean }) => {
     setMessages(state.messages);
     setTasks(state.tasks);
     setCards(buildCanvas(state.cards ?? []));
+    if (opts?.seed) setCardsEpoch((e) => e + 1); // bump = seed seen (mở ca cũ không giật)
     setConvStatus(state.conversation.status);
     setConversations((prev) => upsertById(prev, state.conversation));
     setStreaming(null);
@@ -124,11 +143,12 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   // - toolcall: CÓ id (khớp audit row.id) → DEDUP upsert (reload GET /api/audit + SSE cùng id không trùng).
   // - thinking: KHÔNG id, LIVE-only (không persist) → LUÔN append theo thứ tự đến (mất khi reload — trace tạm).
   const addTrace = useCallback((item: TraceItem) => {
+    bumpActivity(); // FIX-3: toolcall/thinking = tín hiệu đội còn sống (kể cả lúc conv.status=idle giữa chừng)
     setTrace((prev) => {
       if (item.kind === 'tool' && prev.some((t) => t.kind === 'tool' && t.id === item.id)) return prev;
       return [...prev, item];
     });
-  }, []);
+  }, [bumpActivity]);
 
 
   const appendText = useCallback((turnId: string, chunk: string) => {
@@ -161,8 +181,9 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   }, []);
 
   const upsertTask = useCallback((task: OrchTask) => {
+    bumpActivity(); // FIX-3: task.created/status = tín hiệu đội còn làm việc
     setTasks((prev) => upsertById(prev, task));
-  }, []);
+  }, [bumpActivity]);
 
   const setConversationStatus = useCallback((status: string) => {
     setConvStatus(status as ConversationStatus);
@@ -207,7 +228,7 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
     setLoadError(null);
     conversationApi
       .getConversation(id)
-      .then(applyFullState)
+      .then((state) => applyFullState(state, { seed: true })) // MỞ CA từ list → seed seen (không giật)
       .catch((err: unknown) => setLoadError(handleError(err, 'Không tải được nội dung ca')));
     // hydrate trace TOOLCALL từ DB (GET /api/audit?conv_id) — reload/mở lại ca thấy trace lại
     // (T4-2 fix: thinking live-only không khôi phục; toolcall persist → dựng lại). SSE live sau
@@ -222,6 +243,7 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
         // audit lỗi không chí mạng — trace live vẫn chạy, chỉ mất history khi reload
       });
   }, [applyFullState, handleError]);
+  openConversationRef.current = openConversation; // UX-2: mount-effect auto-select gọi qua ref (seed)
 
   // "+ Ca mới" = MỞ KHUNG SOẠN (draft), KHÔNG POST. Ca tạo lazy lúc gửi câu đầu (kèm provider/model
   // user chọn ở picker). Vậy picker cạnh nút gửi mới THẬT áp vào ca — không còn "chọn sau khi đã tạo".
@@ -397,6 +419,13 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
 
   const activeConv = conversations.find((c) => c.id === activeId) ?? null;
   const busy = convStatus === 'running';
+  // FIX-3 (gốc lỗi ticker): conv.status=idle GIỮA CHỪNG trong khi sub cày nền (BE fire-and-forget) →
+  // busy=false tắt ticker sai. teamWorking = running HOẶC còn task chưa-terminal (queued/running) →
+  // đội còn làm việc. Safety: task chưa-terminal NHƯNG >10 phút không event mới (sub chết không báo) →
+  // thôi ticker (tránh spinner vĩnh viễn). lastActivityAt=0 (chưa event nào) → chỉ dựa convStatus.
+  const hasPendingTask = tasks.some((t) => t.status !== 'done' && t.status !== 'failed');
+  const staleMs = lastActivityAt > 0 ? Date.now() - lastActivityAt : 0;
+  const teamWorking = convStatus === 'running' || (hasPendingTask && staleMs < 10 * 60_000);
   const hasContent = messages.length > 0 || streaming !== null;
   const isAdmin = user.role === 'admin';
   // badge phiếu-bay (D-56, admin-only): poll approvals?pending 5s → số phiếu chờ. Non-admin → 0 (hook tự tắt).
@@ -405,11 +434,11 @@ export function useWorkspaceController({ user, onAuthExpired }: Params) {
   const focusedTask = focusSub ? tasks.find((t) => t.id === focusSub) ?? null : null;
 
   return {
-    conversations, activeId, messages, tasks, cards, trace, focusSub, setFocusSub,
+    conversations, activeId, messages, tasks, cards, cardsEpoch, trace, focusSub, setFocusSub,
     convStatus, streaming, creating, pickProvider, pickModel, drafting, formDrafts,
     loadError, listError, scrollRef,
     openConversation, startDraft, sendChat, handleDecide, handleFormDraftChange,
     handleFormSubmit, handleModelChange, handleRename, handleDelete, handleLogout,
-    activeConv, busy, hasContent, isAdmin, pendingApprovals, focusedTask,
+    activeConv, busy, teamWorking, hasContent, isAdmin, pendingApprovals, focusedTask,
   };
 }

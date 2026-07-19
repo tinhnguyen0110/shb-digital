@@ -6,10 +6,13 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
 export type LobbyStatus = 'idle' | 'run' | 'done' | 'warn' | 'err';
+// LOBBY-1: toạ độ đầu mỗi agent trên màn (% trong wrapper canvas) → overlay bubble ngoài định vị.
+export type HeadPositions = Record<string, { xPct: number; yPct: number }>;
 interface Props {
   agents: Record<string, LobbyStatus>;
   focus?: string | null;
   onSelect?: (role: string) => void;
+  onHeadPositions?: (pos: HeadPositions) => void; // LOBBY-1: chiếu toạ độ đầu agent (camera tĩnh → mount+resize)
 }
 
 const C = {
@@ -26,10 +29,10 @@ const POS: Record<string, [number, number, number]> = {
   planner: [0, 0, -0.2], credit: [-4.5, 0, 0.9], legal: [-2.3, 0, 0.2], products: [2.3, 0, 0.2], ops: [4.5, 0, 0.9],
 };
 
-export function Lobby3D({ agents, focus, onSelect }: Props) {
+export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const live = useRef({ agents, focus, onSelect });
-  live.current = { agents, focus, onSelect };
+  const live = useRef({ agents, focus, onSelect, onHeadPositions });
+  live.current = { agents, focus, onSelect, onHeadPositions };
   const applyRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -225,6 +228,22 @@ export function Lobby3D({ agents, focus, onSelect }: Props) {
 
     cam.position.set(0, 3.2, 10.0); cam.lookAt(0, 1.9, -1.8);
 
+    // LOBBY-1: chiếu toạ độ đầu mỗi agent (dùng statusIcon anchor y=2.55 — chỗ "nổi trên đầu" sẵn có)
+    // → NDC → % wrapper. Camera tĩnh → gọi ở mount + resize (không rAF). z>1 = sau camera → bỏ.
+    const projV = new THREE.Vector3();
+    const emitHeadPositions = () => {
+      const cb = live.current.onHeadPositions;
+      if (!cb) return;
+      const pos: HeadPositions = {};
+      Object.entries(chars).forEach(([role, g]) => {
+        const icon = g.userData.statusIcon as THREE.Sprite;
+        icon.getWorldPosition(projV).project(cam);
+        if (projV.z > 1) return; // ngoài/sau camera
+        pos[role] = { xPct: (projV.x * 0.5 + 0.5) * 100, yPct: (-projV.y * 0.5 + 0.5) * 100 };
+      });
+      cb(pos);
+    };
+
     let blinkRaf: number | null = null;
     const applyState = () => {
       const { agents: ag, focus: foc } = live.current;
@@ -254,9 +273,11 @@ export function Lobby3D({ agents, focus, onSelect }: Props) {
     const ro = new ResizeObserver(() => {
       if (!el.clientWidth || !el.clientHeight) return;
       renderer.setSize(el.clientWidth, el.clientHeight); cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix(); applyState();
+      emitHeadPositions(); // resize đổi aspect → NDC-x đổi → chiếu lại (LOBBY-1)
     });
     ro.observe(el);
     applyState();
+    emitHeadPositions(); // LOBBY-1: phát toạ độ đầu lần đầu (mount)
 
     return () => {
       if (blinkRaf !== null) cancelAnimationFrame(blinkRaf);

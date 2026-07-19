@@ -21,3 +21,6 @@
   background: currentColor;
   box-shadow: 0 0 5px currentColor;
 }
+
+/* UX-1: spinner running trong badge — kích thước khớp badge, màu theo trạng thái (currentColor) */
+.task-badge__spin { width: 9px; height: 9px; margin-right: 1px; }
