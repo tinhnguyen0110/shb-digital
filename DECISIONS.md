@@ -4,6 +4,20 @@
 > Format: `quyết gì — vì sao — cách đổi`. NGƯỜI đọc lại async + override (human-wins).
 > Entry đã tiêu hóa vào kit thì xoá — sổ chỉ giữ quyết định CÒN SỐNG (lịch sử đầy đủ: git log).
 
+- **D-69 · Repo private mới `shb-digital-private`, remote `private`** (user chốt 22/8, architect
+  thi hành) — user lệnh trực tiếp "skip repo cũ, setup repo mới private và push, đừng đụng git
+  cũ": 6 commit treo (a057600 demo-polish + 5 commit docs) chỉ tồn tại ở local/working-tree VM,
+  chưa lên GitHub → nguy cơ mất nếu VM bị `git checkout .`/hỏng đĩa; `origin` (repo public cũ)
+  vẫn khoá push (`DISABLED_push-locked-by-user-19-07`, không đụng — verify `git remote -v` sau
+  khi thêm remote mới vẫn còn dòng khoá). Tạo `tinhnguyen0110/shb-digital-private` (private,
+  rỗng) bằng `gh repo create`, thêm remote `private` trỏ vào đó, soát secret trên HEAD (chỉ
+  false-positive từ "task-"/"sk-abcdefgh..." test fixture redaction — không secret thật), push
+  nguyên history `master` (không rewrite/orphan) — verify `git ls-remote private master` ==
+  local HEAD == `4a9812c`. 2 file mp4 (12MB) + `frontend/vercel.json` KHÔNG add — vẫn untracked,
+  để user chốt riêng (binary vào history là một-chiều). — cách đổi: `git remote remove private`
+  (gỡ liên kết) hoặc `gh repo delete tinhnguyen0110/shb-digital-private` (xoá hẳn repo, cần
+  confirm) nếu user đổi ý.
+
 - **D-68 · Retrieval PG-adapt + read-scope (T12-2)** (architect chốt 19/7, backend thi hành) —
   (a) **memoryview→bytes**: psycopg2 trả cột bytea = memoryview; fn LAB notes_search làm
   `b"".join(embedding)` raise TypeError → ép bytes TẠI `PGConnAdapter._coerce_row` (choke trung
