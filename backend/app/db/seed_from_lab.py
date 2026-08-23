@@ -94,6 +94,9 @@ TABLES: list[tuple[str, list[str]]] = [
             "amended_by",
             "source_url",
             "crawled_at",
+            # eval 23/8 FIX 3: chuỗi trích dẫn CHUẨN tra-ngược-được (agent CHÉP, không tự ghép
+            # số hiệu/điều khoản 2 trang) — migration 36bcb40843a4, cột khớp LAB seed_retrieval.py.
+            "cite_as",
         ],
     ),
     ("wiki_links", ["from_page", "to_page"]),

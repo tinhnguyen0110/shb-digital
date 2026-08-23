@@ -11,6 +11,7 @@ so_hieu: 06/2023/TT-NHNN
 dieu: Điều 1 khoản 2
 source_url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2023/7/06-nhnn.pdf
 crawled_at: 2026-07-18
+cite_as: Điều 1 khoản 2 Thông tư 06/2023/TT-NHNN (thay thế Điều 8 Thông tư 39/2016/TT-NHNN)
 ---
 
 ## Điều 1 khoản 2 Thông tư 06/2023/TT-NHNN (nguyên văn)

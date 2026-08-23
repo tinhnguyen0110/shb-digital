@@ -13,6 +13,7 @@ dieu: Điều 11 khoản 1
 amended_by: 31/2024/TT-NHNN
 source_url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2021/08/11-nhnn.pdf
 crawled_at: 2026-07-18
+cite_as: Điều 11 khoản 1 Thông tư 11/2021/TT-NHNN — ĐÃ HẾT HIỆU LỰC (30/06/2024), thay bởi Thông tư 31/2024/TT-NHNN — KHÔNG dùng làm căn cứ hiện hành
 ---
 
 ## Điều 11 khoản 1. Phân loại nợ và cam kết ngoại bảng theo phương pháp định tính (nguyên văn)

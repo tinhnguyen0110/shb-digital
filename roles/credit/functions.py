@@ -75,7 +75,14 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
                   income_override_vnd: float | None = None) -> dict[str, Any]:
     """Thẩm định trọn gói: DSCR + LTV + CIC + trần + verdict. loan_amount_vnd=0 → chỉ hiện trạng.
     loan_type 'consumer'|'secured' — bỏ trống thì suy: có collateral_id = secured, không = consumer.
-    rate/term lấy từ assumptions THEO LOẠI (công thức khoá SEED-REPORT §1)."""
+    rate/term lấy từ assumptions THEO LOẠI (công thức khoá SEED-REPORT §1).
+    QĐ-I-2 (23/8 eval FIX 1): khách CÁ NHÂN — tool TỰ tra employment_records, KHÔNG đợi
+    income_override_vnd (Legal chạy SAU Credit nên không thể cắm cờ ở lượt đầu). Không có bản
+    ghi / status khác 'active' / verified_at quá hạn (assumption
+    employment_verification_max_age_months, mặc định 12 tháng) → income CHƯA XÁC MINH, tool
+    tự chặn verdict='eligible' (đẩy vào missing → needs_info/ineligible). income_override_vnd
+    vẫn ưu tiên cao nhất khi có (Legal đã tự xác minh ở nơi khác). DN (kind=business) KHÔNG
+    có employment_records — bình thường, giữ nguyên luồng declared (chưa có xác minh BCTC)."""
     # F2/F4 (audit): validate TRƯỚC khi tính — số âm/enum sai phải chết ở cửa, không im lặng
     loan_amount_vnd = float(loan_amount_vnd or 0)
     if term_months is not None:
@@ -125,11 +132,46 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
     if not ent:
         return {"found": False, "asOf": _now(), "hint": f"Không có owner '{owner_id}'. Lấy id: cust_search(q=...)."}
 
-    monthly_income = float(ent["income"] or 0)
-    income_source = "declared (customers.monthly_income)"
+    declared_income = float(ent["income"] or 0)
+    verified_income = None
+    income_unverified_reason: str | None = None
+    verified_ok = False
+    if kind == "customer":
+        emp = _one(conn, "SELECT verified_income_vnd, status, verified_at FROM employment_records"
+                        " WHERE owner_id=?", (owner_id,))
+        if emp:
+            verified_income = float(emp["verified_income_vnd"] or 0)
+        max_age_months = a.get("employment_verification_max_age_months", 12)
+        stale, age_months = True, None
+        if emp and emp.get("verified_at"):
+            try:
+                v = datetime.strptime(str(emp["verified_at"])[:10], "%Y-%m-%d")
+                now = datetime.now(timezone.utc)
+                age_months = (now.year - v.year) * 12 + (now.month - v.month)
+                stale = age_months > max_age_months
+            except ValueError:
+                stale = True
+        verified_ok = bool(emp) and emp.get("status") == "active" and not stale
+        if not verified_ok:
+            income_unverified_reason = (
+                "chưa có bản ghi xác minh việc làm (employment_records rỗng)" if not emp else
+                f"xác nhận việc làm KHÔNG còn hiệu lực (status={emp.get('status')})"
+                if emp.get("status") != "active" else
+                f"xác minh đã {age_months} tháng, quá hạn {max_age_months:g} tháng"
+                f" (verified_at={emp.get('verified_at')})")
+
     if income_override_vnd is not None:
         monthly_income = income_override_vnd
         income_source = "OVERRIDE (lương xác minh từ Legal — vòng lặp lương-lệch)"
+    elif kind == "customer" and verified_ok:
+        monthly_income = verified_income
+        income_source = f"verified (employment_records, xác minh {emp.get('verified_at')})"
+    elif kind == "business":
+        monthly_income = declared_income
+        income_source = "declared (businesses.annual_revenue/12) — DN, hệ chưa có xác minh BCTC (chính sách lab)"
+    else:
+        monthly_income = declared_income
+        income_source = "declared (customers.monthly_income) — CHƯA XÁC MINH"
     pay_row = conn.execute(
         "SELECT COALESCE(SUM(monthly_payment),0) FROM loans WHERE owner_id=? AND status='active'", (owner_id,)
     ).fetchone()
@@ -189,6 +231,10 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
             missing.append("collateral_id (vay thế chấp phải có tài sản — xem tài sản của khách qua cust_get)")
         if collateral and collateral.get("docs_status") != "complete":
             missing.append(f"giấy tờ tài sản: {collateral['docs_status']} (Legal xử lý — không chặn thẩm định tín dụng)")
+        # QĐ-I-2: income CHƯA XÁC MINH (khách cá nhân, không override) → CẤM verdict=eligible,
+        # đẩy vào missing (verdict logic dưới tự hạ xuống needs_info/ineligible).
+        if income_override_vnd is None and kind == "customer" and not verified_ok:
+            missing.append(f"xác minh thu nhập: {income_unverified_reason}")
     if monthly_income <= 0:
         missing.append("monthly_income (chưa có dữ liệu thu nhập)")
 
@@ -205,6 +251,7 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
                         "monthlyPaymentTotalVnd": round(total_payment)},
             "reasons": reasons, "missing": missing, "warnings": warnings,
             "inputs": {"monthlyIncomeVnd": monthly_income, "incomeSource": income_source,
+                       "declaredIncomeVnd": declared_income, "verifiedIncomeVnd": verified_income,
                        "existingMonthlyPaymentVnd": existing_payment,
                        "newLoanMonthlyPaymentVnd": round(new_payment), "loanAmountVnd": loan_amount_vnd,
                        "loanType": loan_type, "termMonths": term if loan_amount_vnd > 0 else None,
@@ -215,8 +262,11 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
                                 "source": "assumptions table (gia-thuyet-lab)"},
             "computedBy": "server",
         },
-        "hint": ("Verdict + metrics do SERVER tính — trích thẳng, không tính lại. "
-                 "Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."),
+        "hint": ("Verdict + metrics do SERVER tính — trích thẳng, không tính lại. verdict CHỈ là"
+                 " góc nhìn TÍN DỤNG (DSCR/LTV/CIC) tại thời điểm gọi — KHÔNG PHẢI quyết định vay"
+                 " CUỐI CÙNG: đừng trình bày 'ĐỦ ĐIỀU KIỆN'/'duyệt được' khi Legal (giấy tờ/nhân"
+                 " thân/mục đích vay) CHƯA xong (eval 23/8 Q02: card 'ĐỦ ĐIỀU KIỆN' ra đời khi Legal"
+                 " vẫn đang chạy). Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."),
     }
 
 
@@ -320,7 +370,10 @@ SCHEMAS: dict[str, Any] = {
                   " nợ + so ngưỡng → verdict (eligible/ineligible/needs_info/info_only) + reasons +"
                   " missing, kèm inputs + assumptions để truy vết. loan_amount_vnd=0 = đánh giá HIỆN"
                   " TRẠNG (vẫn ra DSCR hiện tại). Vay THẾ CHẤP phải truyền collateral_id (lấy từ"
-                  " cust_get) để có LTV. CẤM tự tính lại các số này. Read-only."),
+                  " cust_get) để có LTV. Khách CÁ NHÂN: server TỰ tra employment_records — không có"
+                  " bản ghi xác minh còn hiệu lực → KHÔNG trả eligible (ép needs_info/ineligible),"
+                  " inputs trả cả declaredIncomeVnd lẫn verifiedIncomeVnd để so sánh. CẤM tự tính"
+                  " lại các số này. Read-only."),
         "params": {
             "owner_id": {"type": "str", "required": True, "desc": "id khách/DN, vd 'C007'/'B003'"},
             "loan_amount_vnd": {"type": "float", "default": 0, "desc": "số tiền muốn vay (VND), vd 500000000"},
@@ -330,7 +383,9 @@ SCHEMAS: dict[str, Any] = {
             "term_months": {"type": "int", "default": None,
                             "desc": "kỳ hạn tháng — bỏ trống dùng chuẩn theo loại (consumer 60 / secured 180)"},
             "income_override_vnd": {"type": "float", "default": None,
-                                    "desc": "lương XÁC MINH từ Legal (vòng lặp lương-lệch) — chỉ truyền khi Legal flag income_mismatch; bỏ trống dùng lương kê khai"},
+                                    "desc": "lương XÁC MINH — CHỈ cần truyền khi bạn (Legal) đã tự xác minh ở"
+                                            " nơi KHÁC employment_records (vd điều tra tay); mặc định KHÔNG"
+                                            " cần truyền — server tự tra employment_records rồi"},
         }},
     "credit_cic_get": {
         "mô tả": ("Tra cứu CIC (lịch sử tín dụng) MỘT khách/DN: nhóm nợ 1-5 + ghi chú. Nhóm ≥3 = nợ xấu."

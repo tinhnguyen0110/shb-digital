@@ -12,6 +12,7 @@ dieu: Điều 2 khoản 6
 amended_by: 06/2023/TT-NHNN
 source_url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2017/03/39-nhnn.signed.pdf
 crawled_at: 2026-07-18
+cite_as: Điều 2 khoản 6 Thông tư 39/2016/TT-NHNN, được sửa bởi Thông tư 06/2023/TT-NHNN Điều 1 khoản 1
 ---
 
 ## Điều 2. Giải thích từ ngữ — khoản 6 (nguyên văn — bản gốc 2016)

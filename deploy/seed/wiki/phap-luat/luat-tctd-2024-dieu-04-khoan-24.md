@@ -11,6 +11,7 @@ so_hieu: 32/2024/QH15
 dieu: Điều 4 khoản 24
 source_url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/9/32-2024-qh15_1.pdf
 crawled_at: 2026-07-18
+cite_as: Điều 4 khoản 24 Luật Các tổ chức tín dụng 2024 (32/2024/QH15)
 ---
 
 ## Điều 4 khoản 24. Giải thích từ ngữ — "Người có liên quan" (nguyên văn)

@@ -4,6 +4,29 @@
 > Format: `quyết gì — vì sao — cách đổi`. NGƯỜI đọc lại async + override (human-wins).
 > Entry đã tiêu hóa vào kit thì xoá — sổ chỉ giữ quyết định CÒN SỐNG (lịch sử đầy đủ: git log).
 
+- **D-70 · T-cite (EVAL-Q02 finding): card metric `basis` field + citation chip trỏ về audit thật —
+  2 quyết gu-thẩm-mỹ/kỹ thuật FE (frontend tự quyết 23/8, theo yêu cầu team-lead)** — (a) **field tên
+  `basis: "verified"|"declared"|"system"`** (team-lead chốt tên, KHÔNG phải `verified: bool` — mở
+  đường nguồn khác sau). Hình thức hiển thị do FE tự chọn: badge `⚠ Kê khai` (tone `--warn`, cùng họ
+  màu với ⚑ case_file flags/HỒ SƠ YELLOW — nhất quán vocab màu sẵn có) đặt NGAY CẠNH giá trị trong ô
+  "Thực tế" + tô nền hàng nhạt màu vàng — chọn vị trí này (không phải cột riêng) để badge dính chặt
+  vào ĐÚNG con số nó cảnh báo, không tách rời khi mắt lướt. `basis` là TRỤC RIÊNG với `pass`: 1 dòng
+  có thể `pass:true` (đạt ngưỡng) VÀ `basis:"declared"` (theo số tự khai) CÙNG LÚC — 2 badge hiện
+  song song, không gộp/thay màu nhau. Thiếu field / `verified` / `system` → render Y HỆT trước đây
+  (0 badge) — backward-compat tuyệt đối, verify bằng test riêng + demo trực tiếp trên card thật
+  qua dynamic-import Vite dev (không cần chờ backend emit field). (b) **CitationChip vốn đã là
+  `<button onClick>` thật (không phải bug "không click được" như nghi ban đầu — đã kiểm nhầm phải
+  `<code>` trong markdown chat, không phải chip) — cái CHƯA làm là phần "trỏ về" (SPEC §6): banner
+  cũ chỉ hiện tên tool + text tĩnh "trace tool-call đầy đủ ở Sprint 4"). Thay bằng `CiteTrace.tsx`
+  (component riêng, KHÔNG nhét vào Canvas.tsx) — bấm chip → gọi `auditByTask(taskId)` (card của sub)
+  hoặc `auditByConv(convId)` (card của Main, task_id=null) — 2 API ĐÃ CÓ SẴN (dùng ở SubAgentView),
+  KHÔNG đụng BE — lọc theo `tool===source`, hiện input/output JSON thật của tối đa 3 lần gọi khớp.
+  Chủ động KHÔNG điều hướng sang Control Tower › Nhật ký tool (nơi đó 403 với persona khách, D-56) —
+  hiện trace ngay tại Workspace, cả 2 persona dùng được. Lỗi fetch (403/network) → fallback graceful
+  (không crash, theo đúng pattern SubAgentView đã có), không giả vờ có dữ liệu. — cách đổi: đổi
+  vị trí/hình badge (CSS 1 chỗ `.card-metric__basis`); muốn điều hướng sang Control Tower thay vì
+  trace tại chỗ → đổi `CiteTrace.tsx` thành `<a href>`, cần nới quyền audit cho khách trước (D-56).
+
 - **D-69 · Repo private mới `shb-digital-private`, remote `private`** (user chốt 22/8, architect
   thi hành) — user lệnh trực tiếp "skip repo cũ, setup repo mới private và push, đừng đụng git
   cũ": 6 commit treo (a057600 demo-polish + 5 commit docs) chỉ tồn tại ở local/working-tree VM,
@@ -730,3 +753,38 @@
   không per-KPI phẳng. FE chọn map `sparks` keyed theo tên KPI (approved/green/total…), KpiCard
   đọc optional → thiếu thì không vẽ (backward). BE T16-2 khớp shape này. — Đổi: BE trả shape khác
   thì sửa `sparks` type + chỗ truyền `spark={sp?.xxx}` trong StatsOverview.
+
+- **D-71 · Ngưỡng "còn hiệu lực" xác minh việc làm = 12 tháng (eval 23/8 FIX 1)** — `credit_assess`
+  giờ TỰ tra `employment_records`; `verified_at` cũ hơn ngưỡng này (dù `status='active'`) → coi
+  như CHƯA xác minh, cấm `verdict=eligible`. Lưu ở `assumptions.employment_verification_max_age_months`
+  (đã INSERT vào `shb`, KHÔNG đụng `shb_test` — code có default 12 khi thiếu row nên `shb_test`
+  vẫn đúng qua fallback). Chọn 12 tháng vì khớp nhịp xác minh lương thường niên (giống dữ liệu
+  seed C001-C028: mọi `verified_at` cũ đều 2026-06-01, ~2-3 tháng tuổi tại thời điểm sửa — 12
+  tháng đủ rộng để không tự phá seed cũ, đủ hẹp để bắt case `expired`/2024 thật). — Đổi: sửa 1
+  dòng `UPDATE assumptions SET value=... WHERE key='employment_verification_max_age_months'`
+  trên `shb` (và `shb_test` nếu muốn, dù không bắt buộc) — không cần sửa code.
+- **D-72 · DN (kind=business) KHÔNG bị chặn bởi bất biến FIX 1** — `employment_records` chỉ áp cho
+  khách CÁ NHÂN (hint tool đã ghi "DN thường không có" từ trước). DN tiếp tục dùng
+  `businesses.annual_revenue/12` làm income, `incomeSource` chỉ đổi chữ nói rõ "hệ chưa có xác
+  minh BCTC" — KHÔNG có primitive xác minh BCTC nào được thêm (ngoài SPEC §14, giữ nguyên hiện
+  trạng, chỉ vá đúng khe hở khách cá nhân mà eval bắt được). — Đổi: nếu sau này SPEC thêm xác
+  minh BCTC DN, sửa nhánh `elif kind == "business"` trong `credit_assess`.
+- **D-73 · Sửa `credit.py`/`retrieval.py` Ở LAB TRƯỚC rồi re-sync byte-identical sang vỏ (đúng
+  nghi thức D-58), KHÔNG commit trong repo LAB** — áp cho cả 2 fix chạm vùng khoá: FIX 1
+  (`credit_assess` — test `test_f2_credit_section_byte_identical_lab` canh) và FIX 3 (`_cite()`
+  + `SCHEMAS_RETRIEVAL` trong `retrieval.py`, không có test khoá tự động nhưng theo đúng tinh
+  thần D-58/D-68c). `roles/legal/SKILL.md` cũng re-sync từ
+  `shb-digital-experts/missions/shb-132/skills/legal/SKILL.md`, giữ nguyên 2 deviation đã có
+  (brand swap D-61 + block wiki-append T12-4). Wiki `cite_as`: sửa ở
+  `shb-digital-experts/missions/shb-132/wiki/phap-luat/*.md` (nguồn — LAB `seed_retrieval.py`
+  parse trực tiếp), mirror byte-identical sang snapshot `deploy/seed/wiki/phap-luat/*.md` (D-62
+  fallback deploy). LAB sqlite `shb-132.db` đã regenerate CHỈ phần `wiki_pages`/`wiki_links`
+  (gọi `seed_wiki(db)` riêng, KHÔNG chạy `main()` trọn — tránh động `interaction_notes`/
+  `party_relations` không cần thiết). Nạp vào `shb` CŨNG chỉ 2 bảng đó (script scoped, KHÔNG
+  chạy `python -m app.db.seed_from_lab` full — script đó `TRUNCATE CASCADE` MỌI bảng kể cả
+  `customers`/`loans`/… sẽ xoá sạch C901-C910 vừa seed hôm nay). Alembic migration
+  `36bcb40843a4` (cột `cite_as`, additive) đã chạy trên CẢ `shb` và `shb_test`. — Đổi: khi có
+  dispatch pagination/conftest tới, nhớ CHẠY LẠI seed_from_lab full 1 lần trong môi trường
+  KHÔNG có C901-C910 (vd sau khi export/backup riêng chúng) nếu cần đồng bộ hoàn toàn nguồn
+  LAB↔`shb`; hiện tại `shb` là hợp lưu 2 nguồn (seed_from_lab cho phần cũ + insert tay cho
+  C901-C910) — chấp nhận được vì mục đích là data lab, không phải data thật.

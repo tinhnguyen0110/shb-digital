@@ -11,6 +11,7 @@ so_hieu: 32/2024/QH15
 dieu: Điều 136
 source_url: https://datafiles.chinhphu.vn/cpp/files/vbpq/2024/9/32-2024-qh15_2.pdf
 crawled_at: 2026-07-18
+cite_as: Điều 136 Luật Các tổ chức tín dụng 2024 (32/2024/QH15)
 ---
 
 ## Điều 136. Giới hạn cấp tín dụng (nguyên văn, toàn bộ điều)

@@ -58,6 +58,9 @@ def _cite(p: dict) -> dict:
         out["anchor"] = {"so_hieu": p["so_hieu"], "dieu": p["dieu"]}
     else:
         out["anchor"] = None
+    # eval 23/8 FIX 3: chuỗi trích dẫn CHUẨN tra-ngược-được — agent CHÉP nguyên văn, không tự
+    # ghép 2 trang liên quan thành 1 số hiệu bịa (trang cũ không có cite_as → None, giữ contract cũ).
+    out["cite_as"] = p.get("cite_as")
     return out
 
 
@@ -104,7 +107,8 @@ def wiki_search(conn: sqlite3.Connection, q: str, role: str | None = None,
             "results": [{"page": h["id"], "title": h["title"], "role": h["role"],
                          "status": h["status"], "snippet": snip(h["body"]),
                          "anchor": ({"so_hieu": h["so_hieu"], "dieu": h["dieu"]}
-                                    if h["so_hieu"] and h["dieu"] else None)} for h in hits],
+                                    if h["so_hieu"] and h["dieu"] else None),
+                         "cite_as": h["cite_as"]} for h in hits],
             **({} if hits else {"hint": "không trang nào khớp — thử từ khoá khác hoặc wiki_lookup(index-<role>)"})}
 
 
@@ -256,15 +260,18 @@ ANNOTATIONS_RETRIEVAL = {n: {"readOnlyHint": True} for n in REGISTRY_RETRIEVAL}
 SCHEMAS_RETRIEVAL: dict[str, Any] = {
     "wiki_lookup": {
         "mô tả": "Đọc MỘT trang tri thức (quy định/chính sách/gói) theo slug hoặc topic — trả"
-                 " nguyên văn + citation (gồm anchor={so_hieu,dieu} khi trang là QPPL thật cào"
-                 " từ wiki/phap-luat/, null cho trang nghiệp vụ gia-thuyet-lab) + cạnh liên quan."
+                 " nguyên văn + citation (gồm anchor={so_hieu,dieu} + cite_as=chuỗi trích dẫn CHUẨN"
+                 " khi trang là QPPL thật cào từ wiki/phap-luat/, null cho trang nghiệp vụ"
+                 " gia-thuyet-lab) + cạnh liên quan. CHÉP cite_as nguyên văn khi trích luật, KHÔNG tự"
+                 " ghép số hiệu/điều khoản của 2 trang khác nhau."
                  " Mục lục: page='index-legal'/'index-credit'/'index-products'/'index-phap-luat'.",
         "params": {"page": {"type": "string", "required": True,
                             "desc": "slug trang (vd 'tran-cho-vay') hoặc topic (vd 'dscr_ltv')"}},
     },
     "wiki_search": {
         "mô tả": "Tìm trang tri thức theo TỪ KHOÁ (title/topic/tags/body). Lean row + snippet +"
-                 " anchor={so_hieu,dieu} khi có (trang QPPL thật); đọc trọn trang bằng wiki_lookup."
+                 " anchor={so_hieu,dieu} + cite_as (chuỗi trích dẫn CHUẨN, chép nguyên văn) khi có"
+                 " (trang QPPL thật); đọc trọn trang bằng wiki_lookup."
                  " KHÔNG dùng cho ghi chú khách (notes_search).",
         "params": {"q": {"type": "string", "required": True, "desc": "từ khoá tiếng Việt"},
                    "role": {"type": "string", "values": ["legal", "credit", "products"],
