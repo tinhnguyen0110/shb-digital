@@ -66,6 +66,17 @@ def _owner_of(loan_id: str) -> str:
         conn.close()
 
 
+def _owner_of_app(application_id: str) -> str:
+    """D-90: owner qua applications (đường ops_disburse — khác _owner_of qua loans)."""
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT owner_id FROM applications WHERE id=%s", (application_id,))
+            return cur.fetchone()[0]
+    finally:
+        conn.close()
+
+
 class _FakeConn:
     """conn giả cho disburse_decision — auto_approve_max đọc assumptions; trả 2e9 để test tầng."""
 
@@ -219,6 +230,88 @@ def test_latest_verdict_picks_newest():
 def test_latest_verdict_no_loan_none():
     """loan không tồn tại → latest_verdict None (không crash)."""
     assert latest_verdict("NOEXIST_LOAN_ZZZ") is None
+
+
+# ── 2b. D-90: `ops_disburse` args (amount_vnd/application_id) — bug MA TRẬN 3 TẦNG chết lặng lẽ ──
+# E2E hai cửa lộ ra: disburse_decision chỉ đọc args["amount"]/args["loan_id"] (key của tool
+# `disburse` cũ) — ops_disburse (LAB port T12-3) truyền amount_vnd/application_id (key KHÁC) →
+# amount luôn None → parse lỗi → ('human', None) LẶNG LẼ cho MỌI ca, bất kể tầng. Fail-closed nên
+# "an toàn" nhưng giết 100% tự động hoá làn LAB. Repro thật (E2E lead chạy): APP08 300tr/consumer/
+# ready_to_disburse/human_approval=not_required qua ops_disburse vẫn ra approval_required — lẽ ra
+# tầng-1 (<500tr) auto. Test dưới dùng APP01 (seed thật, C004/400tr/ready_to_disburse) làm analog.
+
+
+@requires_db  # latest_verdict luôn chạm DB thật (application_id lookup), kể cả no-verdict path
+def test_ops_disburse_shape_tier1_no_verdict_auto():
+    """(a) amount_vnd=300tr + application_id KHÔNG TỒN TẠI (no-verdict, như test_tier1 loan) →
+    tầng 1 → auto — TRƯỚC FIX: rơi thẳng human vì amount luôn None (bug D-90)."""
+    d, reason = disburse_decision(_FakeConn(), {"application_id": "NOEXIST_APP_T89", "amount_vnd": 300_000_000})
+    assert d == "auto"
+    assert "ngưỡng" in reason
+
+
+@requires_db
+def test_ops_disburse_shape_tier3_above_max_human():
+    """(b) amount_vnd=3 tỷ (tầng 3) → luôn human, key amount_vnd (KHÔNG phải amount)."""
+    d, reason = disburse_decision(_FakeConn(), {"application_id": "NOEXIST_APP_T89", "amount_vnd": 3_000_000_000})
+    assert d == "human"
+    assert reason is None
+
+
+def test_ops_disburse_shape_amount_missing_entirely_human():
+    """(c) args KHÔNG có cả amount lẫn amount_vnd → human (chống regress fail-closed, log.warning
+    bắn ra — trước đây câm hoàn toàn, đây chính là lý do bug sống 1 tháng không ai biết). KHÔNG
+    chạm DB (amount parse fail → return sớm, trước khi gọi latest_verdict) → không cần @requires_db."""
+    d, reason = disburse_decision(_FakeConn(), {"application_id": "NOEXIST_APP_T89"})
+    assert d == "human"
+    assert reason is None
+
+
+@requires_db
+def test_old_disburse_shape_amount_loan_id_still_wins_over_vnd_keys():
+    """(d) args CŨ (amount/loan_id, tool `disburse`) — amount ưu tiên amount_vnd khi CẢ HAI có mặt
+    (không xảy ra thực tế — 2 tool tách key hẳn — nhưng khoá tính DETERMINISTIC không đảo thứ tự)."""
+    d, reason = disburse_decision(
+        _FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 300_000_000, "amount_vnd": 999_000_000_000}
+    )
+    assert d == "auto"  # amount (300tr, tầng 1) THẮNG amount_vnd (999 tỷ, sẽ ra human nếu bị đọc nhầm)
+    assert "ngưỡng" in reason
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_ops_disburse_shape_green_verdict_via_application_id_auto():
+    """Verdict-aware ĐẦY ĐỦ cũng chạy qua application_id: owner APP01 (C004) có assessment GREEN
+    → tầng-2 (700tr, amount_vnd) → auto + reason dẫn #id — y hệt test_tier2_green_verdict_auto_reason_id
+    nhưng qua đường applications (không phải loans)."""
+    owner = _owner_of_app("APP01")
+    aid = _seed_assessment(owner, "green")
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 700_000_000})
+        assert d == "auto"
+        assert f"#{aid}" in reason and "XANH" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_ops_disburse_shape_red_verdict_via_application_id_blocks_tier1():
+    """Verdict RED qua application_id chặn auto tầng-1 — y hệt loan_id path (test_tier1_red_verdict_blocks_auto)."""
+    owner = _owner_of_app("APP05")  # APP05: C022, 300tr, ready_to_disburse
+    _seed_assessment(owner, "red")
+    try:
+        d, _ = disburse_decision(_FakeConn(), {"application_id": "APP05", "amount_vnd": 300_000_000})
+        assert d == "human"
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_db
+def test_ops_disburse_real_app01_repro_matches_dispatch_case():
+    """Tái hiện đúng ca thật dispatch báo (APP08 analog — APP01: 400tr/consumer/ready_to_disburse,
+    KHÔNG có assessment seed) → tầng-1 PHẢI auto. Đây chính là ca TRƯỚC FIX ra approval_required sai."""
+    d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 400_000_000})
+    assert d == "auto", "APP01 400tr không verdict PHẢI auto tầng-1 — trước fix rơi human vì amount=None"
+    assert "ngưỡng" in reason
 
 
 # ── 3. DB-error path (conn riêng — verdict lỗi KHÔNG poison gated tx) ─────────

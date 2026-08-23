@@ -165,11 +165,18 @@ def test_mount_operations_ops_disburse_gets_gated_handler_not_read_handler():
 @requires_db
 @pytest.mark.asyncio
 async def test_ops_disburse_first_call_creates_pending_no_write_even_without_applications_table():
-    """LIVE qua gated() thật: gọi ops_disburse LẦN ĐẦU → verdict matrix (đọc args['amount'],
-    ops_disburse mang 'amount_vnd' — key khác) → KeyError-safe .get() → TypeError parse →
-    ('human', None) → LUÔN qua _branch_human. Nhánh human tạo phiếu pending + card TRƯỚC KHI
-    inner (LAB ops_disburse, cần bảng applications) từng được gọi — KHÔNG BYPASS dù bảng thiếu.
-    Verify bằng cách gọi qua chính gated() (đường thật SDK dùng), KHÔNG gọi tắt nội bộ."""
+    """LIVE qua gated() thật: gọi ops_disburse LẦN ĐẦU (amount_vnd tầng-3, >2e9) → MA TRẬN 3 TẦNG
+    → luôn 'human' (tầng 3 KHÔNG phụ thuộc verdict) → LUÔN qua _branch_human. Nhánh human tạo phiếu
+    pending + card TRƯỚC KHI inner (LAB ops_disburse, cần bảng applications) từng được gọi — KHÔNG
+    BYPASS dù bảng thiếu. Verify bằng cách gọi qua chính gated() (đường thật SDK dùng), KHÔNG gọi
+    tắt nội bộ.
+
+    D-90 (sửa 23/8): TRƯỚC bug fix, docstring cũ mô tả lý do human là verdict-matrix đọc nhầm
+    args['amount'] (ops_disburse mang 'amount_vnd' — key khác) → parse lỗi → LUÔN human BẤT KỂ
+    amount — đó CHÍNH LÀ con bug "ma trận 3 tầng chết lặng lẽ" (disburse_decision giờ đọc ĐÚNG cả
+    amount/amount_vnd). Test này đổi sang amount_vnd tầng-3 (>2e9, thật sự PHẢI human theo ma
+    trận) để tiếp tục kiểm ĐÚNG bất biến "phiếu pending tạo TRƯỚC khi đụng bảng applications",
+    không còn dựa vào bug để luôn ra human."""
     import json
     from uuid import uuid4
 
@@ -180,7 +187,7 @@ async def test_ops_disburse_first_call_creates_pending_no_write_even_without_app
     registry.CTX_CONV.set(conv)
     registry.CTX_TASK.set("")
     h = gated("ops_disburse", None)
-    args = {"application_id": "APP-PORT-TEST", "amount_vnd": 100_000_000}
+    args = {"application_id": "APP-PORT-TEST", "amount_vnd": 2_500_000_000}
     env = await h(args)
     body = env["content"][0]["text"] if "content" in env else env
     payload = json.loads(body) if isinstance(body, str) else body
@@ -213,7 +220,11 @@ async def test_ops_disburse_claim_fails_clean_4field_when_applications_table_mis
     + bridge OpsConnProxy. Giờ app KHÔNG TỒN TẠI (APP-PORT-CLAIM không seed) → LAB ops_disburse trả
     found:False → bridge RAISE OpsDisburseBlocked → wrapper trả `disburse_blocked` 4-field SẠCH
     (KHÔNG traceback, KHÔNG crash, KHÔNG ghi lỡ — vẫn đúng guarantee gốc, chỉ đổi code từ gated_error
-    → disburse_blocked vì nay bridge phân loại được). Đổi-hành-vi CÓ CHỦ ĐÍCH T12-3b, ghi rõ."""
+    → disburse_blocked vì nay bridge phân loại được). Đổi-hành-vi CÓ CHỦ ĐÍCH T12-3b, ghi rõ.
+
+    D-90: amount_vnd tầng-3 (>2e9) — bắt buộc để LẦN ĐẦU thật sự đi human/pending (test cần phiếu
+    'pending' THẬT để UPDATE → 'approved' rồi claim lần 2; tầng-1/2 sau bug fix sẽ THỬ auto trước,
+    không tạo phiếu 'pending' bền để UPDATE claim ở bước dưới — xem ghi chú D-90 ở test phía trên)."""
     import json
     from uuid import uuid4
 
@@ -227,7 +238,7 @@ async def test_ops_disburse_claim_fails_clean_4field_when_applications_table_mis
     registry.CTX_CONV.set(conv)
     registry.CTX_TASK.set("")
     h = gated("ops_disburse", None)
-    args = {"application_id": "APP-PORT-CLAIM", "amount_vnd": 100_000_000}
+    args = {"application_id": "APP-PORT-CLAIM", "amount_vnd": 2_500_000_000}
     ph = payload_hash("ops_disburse", args)
 
     await h(args)  # tạo pending

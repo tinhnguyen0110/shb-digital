@@ -82,18 +82,23 @@ def _approve(conv: str, ph: str) -> int:
 @requires_test_db
 @pytest.mark.asyncio
 async def test_ops_disburse_approve_claim_writes_once_invariant(_reset_sse):
-    """phiếu → approve → claim → disbursements ghi 1 row + phiếu 'used' + receipt (invariant)."""
+    """phiếu → approve → claim → disbursements ghi 1 row + phiếu 'used' + receipt (invariant).
+
+    D-90: amount NÂNG lên tầng-3 (>2e9, auto_approve_max seed=2e9) — test này kiểm MÁY MÓC pending→
+    approve→claim, KHÔNG kiểm tầng quyết (đã có test_verdict_brake_t73.py riêng). TRƯỚC D-90, amount
+    400tr vẫn ra human CHỈ VÌ BUG (amount_vnd không đọc được → luôn parse lỗi) — nay bug đã sửa,
+    400tr/không-verdict PHẢI auto (tầng 1) → phải đổi số để giữ ĐÚNG Ý test (đường người duyệt)."""
     conv = f"opsd-{uuid4()}"
     app_id = f"APPT{uuid4().hex[:6]}"
-    _mk_app(app_id, amount=400_000_000)
+    _mk_app(app_id, amount=2_500_000_000)
     registry.CTX_CONV.set(conv)
     registry.CTX_TASK.set("")
     h = gated("ops_disburse", None)
-    args = {"application_id": app_id, "amount_vnd": 400_000_000}
+    args = {"application_id": app_id, "amount_vnd": 2_500_000_000}
     ph = payload_hash("ops_disburse", args)
     try:
         out1 = _payload(await h(args))
-        assert out1["code"] == "approval_required"  # LUÔN human (không auto)
+        assert out1["code"] == "approval_required"  # tầng 3 (>2e9) → LUÔN human bất kể verdict
         assert _approve(conv, ph) == 1
         out2 = _payload(await h(args))  # claim → chạy THẬT
         assert out2.get("found") is True
@@ -135,14 +140,21 @@ async def test_ops_disburse_replay_no_second_row(_reset_sse):
 @pytest.mark.asyncio
 async def test_ops_disburse_blocked_app_phieu_not_used_retryable(_reset_sse):
     """MONEY-INVARIANT: app rejected → claim chạy inner → block → RAISE → gated rollback →
-    phiếu KHÔNG 'used' (về 'approved', retry được), 0 disbursement row. KHÔNG consume phiếu oan."""
+    phiếu KHÔNG 'used' (về 'approved', retry được), 0 disbursement row. KHÔNG consume phiếu oan.
+
+    D-90: amount NÂNG lên tầng-3 (>2e9) — BẮT BUỘC (không chỉ giữ-ý-định như test trên): nếu để
+    tầng-1, sau fix app rejected/không-verdict → auto ĐƯỢC THỬ trước (không phải human) → inner
+    block → raise → TOÀN BỘ tx rollback (kể cả INSERT phiếu vừa tạo trong CÙNG _branch_auto) →
+    KHÔNG CÒN PHIẾU NÀO để approve/query — sai hẳn với test này (test cần phiếu SỐNG SÓT ở trạng
+    thái 'approved' sau block, đặc trưng CHỈ CÓ ở đường _branch_human). Tầng-3 ép human ngay từ
+    đầu → phiếu pending tạo trước, giữ đúng invariant test kiểm."""
     conv = f"opsd-b-{uuid4()}"
     app_id = f"APPB{uuid4().hex[:6]}"
-    _mk_app(app_id, status="rejected", credit=0, legal=0, human="denied", amount=200_000_000)
+    _mk_app(app_id, status="rejected", credit=0, legal=0, human="denied", amount=2_500_000_000)
     registry.CTX_CONV.set(conv)
     registry.CTX_TASK.set("")
     h = gated("ops_disburse", None)
-    args = {"application_id": app_id, "amount_vnd": 200_000_000}
+    args = {"application_id": app_id, "amount_vnd": 2_500_000_000}
     ph = payload_hash("ops_disburse", args)
     try:
         await h(args)  # pending
@@ -170,20 +182,25 @@ async def test_ops_disburse_dup_check_fires_through_proxy_no_double_pay(_reset_s
     (gated replay chỉ conv-scoped). Pre-insert 1 disbursement 'executed' cho app → chạy trọn gated flow
     (pending→approve→claim) từ conv KHÁC → inner dup-check qua PROXY (RealDictCursor) phải fire →
     disburse_blocked → bridge RAISE → rollback → 0 row MỚI + phiếu KHÔNG 'used'. Chứng minh proxy đọc
-    đúng + exception-map + raise-on-blocked compose trên lớp idempotency THỨ HAI."""
+    đúng + exception-map + raise-on-blocked compose trên lớp idempotency THỨ HAI.
+
+    D-90: amount NÂNG tầng-3 (>2e9) — cùng lý do test trên: tầng-1 sau fix sẽ THỬ auto trước (app
+    không-verdict), dup-check block bên trong _branch_auto → rollback CẢ phiếu vừa insert → không
+    còn gì để _approve/query 'approved'. Tầng-3 ép human từ đầu, giữ đúng flow pending→approve→claim
+    mà test này thật sự muốn kiểm (dup-check, không phải tầng quyết)."""
     conv = f"opsd-dup-{uuid4()}"
     app_id = f"APPD{uuid4().hex[:6]}"
-    _mk_app(app_id, amount=400_000_000)
+    _mk_app(app_id, amount=2_500_000_000)
     # đã có 1 disbursement executed (như thể conv khác đã chi trước)
     _raw(
         "INSERT INTO disbursements (id, application_id, amount_vnd, beneficiary, status, executed_at, receipt_code) "
         "VALUES (%s,%s,%s,'X','executed',now()::text,'RC-PRE')",
-        (f"DSBPRE{uuid4().hex[:4]}", app_id, 400_000_000),
+        (f"DSBPRE{uuid4().hex[:4]}", app_id, 2_500_000_000),
     )
     registry.CTX_CONV.set(conv)
     registry.CTX_TASK.set("")
     h = gated("ops_disburse", None)
-    args = {"application_id": app_id, "amount_vnd": 400_000_000}
+    args = {"application_id": app_id, "amount_vnd": 2_500_000_000}
     ph = payload_hash("ops_disburse", args)
     try:
         await h(args)  # pending (conv này chưa có receipt → không replay)

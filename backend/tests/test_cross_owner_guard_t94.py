@@ -70,11 +70,12 @@ def _cleanup(username: str, conv: str, owner_id: str | None) -> None:
 
 
 def _guard(conv_id: str, loan_id: str) -> dict | None:
-    """Gọi guard trực tiếp qua cur thật (JOIN row thật)."""
+    """Gọi guard trực tiếp qua cur thật (JOIN row thật). D-91: chữ ký đổi (cur, conv_id, action,
+    args) — file này CHỈ kiểm đường 'disburse'/loans, action cố định."""
     conn = psycopg2.connect(DATABASE_URL)
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            return cross_owner_refusal(cur, conv_id, loan_id)
+            return cross_owner_refusal(cur, conv_id, "disburse", {"loan_id": loan_id})
     finally:
         conn.close()
 
@@ -166,7 +167,7 @@ def test_db_error_refused(monkeypatch):
         def execute(self, *a):
             raise psycopg2.OperationalError("db chết")
 
-    r = cross_owner_refusal(_BoomCur(), "any-conv", "L007")
+    r = cross_owner_refusal(_BoomCur(), "any-conv", "disburse", {"loan_id": "L007"})
     assert r is not None and r["code"] == "not_your_loan"
 
 

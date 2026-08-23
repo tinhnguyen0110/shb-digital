@@ -11,6 +11,78 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-92 · Khoá đồng bộ LAB cho `legal` + `_retrieval` (architect dispatch task ②, nối đuôi D-90/
+  D-91)** — chỉ `credit` có khoá byte-identical, `products`/`operations` có khoá AST; `legal/
+  functions.py` (473 LOC, MAIN_SKILL gọi là bước "quan trọng nhất") và `_retrieval/functions.py`
+  (311 LOC, toàn bộ tầng RAG 4 tầng) KHÔNG có khoá nào — ai sửa tay, không test nào kêu, mất căn
+  cứ "certified". Thêm `backend/tests/test_lab_sync_lock_legal_retrieval.py` (2 test, KHÔNG đụng
+  `roles/**`): `legal` → byte-identical đoạn từ `def _now` tới trước header REGISTRY (module
+  docstring TỰ tuyên bố ý định này, test biến lời hứa thành khoá máy) — hiện XANH, không drift.
+  `_retrieval` → AST-identical TỪNG HÀM với ALLOWLIST đúng 1 hàm (`legal_related_exposure`, D-68c
+  — sqlite bare-column `via` trong GROUP BY vs PG bắt aggregate, deviation ĐÃ DUYỆT); hàm trong
+  allowlist bắt buộc so byte ĐÚNG 1 hunk (`difflib.unified_diff` n=0) VÀ hunk phải đúng nội dung
+  `MIN(via)` — không phải allowlist rỗng che giấu drift khác trong cùng hàm; test cũng tự kiểm
+  allowlist không "thừa" (nếu D-68c được re-sync hết deviation, allowlist phải bị xoá, không được
+  để lặng lẽ che giấu drift tương lai). LAB thiếu trên máy (CI) → skip có lý do, không fail. — Đổi:
+  nếu drift thật xuất hiện (test đỏ), KHÔNG tự sửa `roles/**` cho xanh — báo architect, LAB-first
+  lại rồi re-sync.
+- **D-91 · Owner-scope generalize cho MỌI tool gated qua bảng khai báo `OWNER_SOURCE` (architect
+  dispatch task ①, PHẢI ĐI CÙNG ĐỢT COMMIT với D-90 — 2 fix triệt tiêu nhau nếu ship riêng)** —
+  `gated()` bỏ qua hoàn toàn `run_labpack_fn` nên `read_scope_refusal` KHÔNG BAO GIỜ chạy cho tool
+  gated; guard duy nhất là `cross_owner_refusal`, nhưng TRƯỚC ĐÂY chỉ áp `if action == "disburse"`
+  (lý do hoãn "bảng applications chưa tồn tại T12-2" đã hết hiệu lực) → `ops_disburse` đi thẳng
+  qua, KHÔNG ai kiểm owner. **Nguy hiểm khi kết hợp D-90**: D-90 làm sống lại tầng AUTO cho hồ sơ
+  <500tr; nếu ship D-90 mà CHƯA có owner-scope cho `ops_disburse` → khách A giải ngân TỰ ĐỘNG hồ
+  sơ của khách B, không ai chắn (trước D-90, verdict-matrix lỗi khiến MỌI ca đi làn người nên vô
+  tình vẫn có admin đứng chắn — 2 bug triệt tiêu nhau). Sửa (`backend/app/orch/disburse_guard.py`
+  — KHÔNG đụng `roles/**`, KHÔNG đụng `read_scope.py`, KHÔNG đụng cấu trúc 4-step/advisory-lock
+  của `_gated_txn`): thêm `OWNER_SOURCE: dict[str, tuple[table, key_col, arg_name]]` khai NGUỒN
+  OWNER theo action (`disburse`→`loans.loan_id`, `ops_disburse`→`applications.id`) — tool gated
+  MỚI PHẢI thêm 1 dòng, thiếu thì test `test_owner_source_covers_gated_whitelist` đỏ NGAY (chặn
+  máy thay vì trông chờ người nhớ thêm `if action==...`, đúng nguyên nhân lỗ hổng này xảy ra lần
+  đầu). `cross_owner_refusal` đổi chữ ký `(cur, conv_id, action, args)`, resolve owner theo
+  `OWNER_SOURCE[action]`, payload REFUSE tách riêng theo bảng (`not_your_loan` giữ nguyên cho
+  loans — test cũ neo cứng; `not_your_application` MỚI cho applications — KHÔNG gộp chung 1 code).
+  `gated.py` gọi guard cho MỌI action (bỏ `if action == "disburse"`), giữ nguyên vị trí (TRƯỚC
+  advisory-lock/4-step). KHÔNG gộp resolve-creator với `read_scope._creator_customer_owner` dù
+  trùng logic — 2 conn khác nhau (`cur` của tx gated vs `pg_conn` pool), gộp sẽ kéo conn ngoài tx
+  ra khỏi transaction boundary — ghi rõ lý do tại chỗ trong code. Test mới
+  `backend/tests/test_ops_disburse_owner_scope.py` (7 case đúng dispatch: tấn công cross-owner bị
+  chặn + 0 row mới approvals/disbursements · chủ hồ sơ tự thao tác không bị chặn · bank qua mọi hồ
+  sơ · khách chưa hồ sơ refuse · application không tồn tại refuse fail-closed · chống tái phát
+  (`OWNER_SOURCE ⊇ GATED_WHITELIST`) · đường `disburse`/loans cũ không đổi). `test_cross_owner_
+  guard_t94.py` (test cũ, 8 case) cập nhật 2 call-site sang chữ ký mới (action="disburse",
+  args={"loan_id":...}) — hành vi KHÔNG đổi, chỉ khớp chữ ký. — Đổi: thêm dòng vào `OWNER_SOURCE`
+  cho tool gated tiếp theo; gỡ generalize là revert `gated.py` về `if action=="disburse"` (không
+  khuyến khích — quay lại đúng lỗ hổng này).
+- **D-90 · MA TRẬN 3 TẦNG chết lặng lẽ cho `ops_disburse` — `disburse_decision` chỉ đọc key của
+  tool `disburse` cũ (E2E hai cửa lộ ra, team-lead dispatch)** — `disburse_decision(conn, args)`
+  đọc `args["amount"]`/`args["loan_id"]` — đúng tên tham số tool `disburse` (stub vỏ, loans). Tool
+  gated thứ hai `ops_disburse` (LAB port T12-3) truyền `amount_vnd`/`application_id` (key KHÁC) →
+  `float(None)` → `TypeError` → `('human', None)` LẶNG LẼ, BẤT KỂ tầng/verdict. Fail-closed nên
+  "an toàn" (không mất tiền) nhưng 100% giải ngân làn LAB bắt người ký — giết luận điểm tự động
+  hoá, sống 1 tháng không ai biết vì hoàn toàn câm (không log). Repro thật: APP08 (300tr, consumer,
+  ready_to_disburse, human_approval=not_required) qua `ops_disburse` vẫn ra `approval_required` —
+  lẽ ra tầng-1 (<500tr) auto. Sửa (CHỈ vỏ, `backend/app/orch/verdict.py` — KHÔNG đụng `roles/**`,
+  test guard byte/AST-identical LAB giữ xanh): `disburse_decision` đọc `amount` HOẶC `amount_vnd`;
+  `latest_verdict(loan_id=None, application_id=None)` resolve owner qua HAI đường — `loans.owner_id`
+  (loan_id, tương thích ngược — positional call cũ vẫn map đúng) HOẶC `applications.owner_id`
+  (application_id) — cùng bảng `assessments` match theo owner, semantics không đổi. Thêm
+  `log.warning` khi amount không parse được (trước đây câm hoàn toàn — chính là lý do bug sống 1
+  tháng). Test mới `test_verdict_brake_t73.py` (7 case: tier1/tier3/amount-thiếu qua application_id,
+  key cũ vẫn thắng khi lẫn cả 2, verdict-aware ĐẦY ĐỦ qua application_id green/red, tái hiện đúng
+  ca APP08 thật). **3 test tiền-fix ở `test_ops_disburse_gated_t123b.py` + 2 ở
+  `test_products_ops_port_t123.py` SỬA amount 200-400tr → 2.5 tỷ (tầng-3)** — các test này vô tình
+  ĐÚNG chỉ vì bug (luôn human bất kể tầng); sau fix, tầng-1 KHÔNG-verdict giờ tự nhiên đi auto
+  trước — nếu app bị block ở auto path thì CẢ transaction rollback (kể cả phiếu vừa insert trong
+  cùng `_branch_auto`), không còn phiếu 'pending' bền để test approve/claim/rollback — bump lên
+  tầng-3 (>2e9, luôn human bất kể verdict) giữ ĐÚNG Ý test (kiểm máy móc approve/claim/rollback,
+  không phải kiểm tầng quyết — việc đó đã có `test_verdict_brake_t73.py` riêng), ghi rõ lý do
+  trong từng test. Verify live: `disburse_decision` gọi trực tiếp (read-only, không side-effect)
+  trên `shb` thật với đúng ca APP08 (application_id/300tr) → `('auto', 'Tự động duyệt theo rule:
+  số tiền dưới ngưỡng 500,000,000 VND')` — khớp kỳ vọng dispatch. — Đổi: nếu có tool gated thứ 3
+  dùng key khác nữa, mở rộng `disburse_decision`/`latest_verdict` theo cùng pattern (đọc cả 2 hình
+  dạng, không đoán ngầm).
 - **D-89 · `roles/credit/functions.py` (485 LOC) và `roles/legal/functions.py` (473 LOC) VƯỢT
   chuẩn PROD ≤400 LOC (kể cả biên mềm ±10%=440) — CHẤP NHẬN, KHÔNG tách file** (architect quyết
   lúc review lô entity-name-leads-id/K10/K13-K14, 23-24/8) — vì sao: 2 file này là LABPACK

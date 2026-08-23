@@ -45,13 +45,14 @@ log = logging.getLogger("orch.gated")
 # T12-3: + ops_disburse (LAB operations port, roles/operations/functions.py) — GATED THỨ HAI,
 # ĐỘC LẬP với "disburse" (action-key khác nhau trong payload_hash/approvals/GATED_TOOLS) — KHÔNG
 # đụng đường "disburse"/loans/loan_id/amount hiện có (30 money-test neo vào đó, xem test_gated.py
-# + test_gate_s3_gated_disburse_tester.py). Verdict matrix (disburse_decision) đọc args["amount"]
-# + args["loan_id"] — ops_disburse mang args["amount_vnd"]/["application_id"] (khác key) →
-# disburse_decision tự nhiên rơi ('human', None) (amount thiếu/parse lỗi, xem verdict.py docstring)
-# → ops_disburse LUÔN qua _branch_human (chờ người), KHÔNG qua tầng auto — cố ý, KHÔNG phải bug
-# (verdict matrix chưa hiểu schema applications, siết chặt an toàn hơn nới lỏng). cross_owner_refusal
-# cũng chỉ áp action=="disburse" → ops_disburse chưa có owner-scope khách (bảng applications chưa
-# tồn tại T12-2 — ghi seam, KHÔNG tự vá ở đây).
+# + test_gate_s3_gated_disburse_tester.py).
+# D-91 (đợt fix chung, phải đi CÙNG NHAU — team-lead §ràng buộc thứ tự): verdict matrix
+# (disburse_decision, app/orch/verdict.py) TRƯỚC đây chỉ đọc args["amount"]/["loan_id"] → ops_disburse
+# (args["amount_vnd"]/["application_id"]) LUÔN rơi ('human', None) LẶNG LẼ — ĐÃ SỬA, đọc được cả 2
+# hình dạng. cross_owner_refusal (disburse_guard.py) TRƯỚC đây chỉ áp action=="disburse" → ops_disburse
+# đi thẳng qua KHÔNG owner-scope — ĐÃ SỬA, generalize qua OWNER_SOURCE cho MỌI action gated (2 fix
+# này PHẢI vào cùng đợt commit: fix verdict một mình → tầng auto sống dậy mà chưa có owner-scope →
+# khách A giải ngân hồ sơ khách B tự động, không ai chắn).
 GATED_WHITELIST = {"disburse", "ops_disburse"}
 
 # Field phi-nghiệp-vụ bỏ khỏi payload_hash (ts/ghi chú không đổi danh tính hành động).
@@ -291,14 +292,16 @@ def _gated_txn(action: str, conv_id: str, task_id: str | None, args: dict[str, A
     conn = psycopg2.connect(DATABASE_URL)  # conn RIÊNG (mirror store/D-34 — KHÔNG mount pool adapter)
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-            # GUARD CROSS-OWNER (T9-4, money-adjacent): ca creator KHÁCH → loan PHẢI thuộc hồ sơ creator.
-            # TRƯỚC advisory-lock + 4-step (không phí lock/phiếu cho ca bị chặn). fail-closed. Ca bank →
-            # qua như cũ. Chỉ disburse. (KHÔNG phải 1 trong 5 nhánh — early-exit thứ 6 giữ tại chỗ.)
-            if action == "disburse":
-                refusal = cross_owner_refusal(cur, conv_id, args.get("loan_id"))
-                if refusal is not None:
-                    conn.rollback()  # chưa ghi gì — rollback sạch, không giữ lock
-                    return _GatedResult(refusal)
+            # GUARD CROSS-OWNER (T9-4 → D-91 generalize MỌI action gated): ca creator KHÁCH → record
+            # (loans/applications, theo OWNER_SOURCE[action]) PHẢI thuộc hồ sơ creator. TRƯỚC
+            # advisory-lock + 4-step (không phí lock/phiếu cho ca bị chặn). fail-closed. Ca bank →
+            # qua như cũ. TRƯỚC ÁP CHO MỌI action (không chỉ "disburse" — ops_disburse trước đây đi
+            # thẳng qua, lý do hoãn "bảng applications chưa tồn tại T12-2" đã hết hiệu lực).
+            # (KHÔNG phải 1 trong 5 nhánh — early-exit thứ 6 giữ tại chỗ.)
+            refusal = cross_owner_refusal(cur, conv_id, action, args)
+            if refusal is not None:
+                conn.rollback()  # chưa ghi gì — rollback sạch, không giữ lock
+                return _GatedResult(refusal)
 
             # SERIALIZE per-key (chống race phiếu-rác): advisory-xact-lock deterministic (sha256, KHÔNG
             # hash() Python — PYTHONHASHSEED). tx-scoped → release ở commit/rollback. Chi tiết D-40.
