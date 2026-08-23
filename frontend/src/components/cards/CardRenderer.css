@@ -92,10 +92,17 @@
 .card-metric__head th:last-child { text-align: right; }
 .card-metric tr:last-child td { border-bottom: none; }
 .card-metric__name { color: var(--dim); }
-.card-metric__value { font: 700 12.5px var(--mono); color: var(--tx); white-space: nowrap; }
+.card-metric__value {
+  font: 700 12.5px var(--mono); color: var(--tx);
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+}
 .card-metric__thr { font: 500 10px var(--mono); color: var(--mute); white-space: nowrap; }
 .card-metric__pass { white-space: nowrap; }
 .card-metric__src { text-align: right; }
+/* basis="declared" (EVAL-Q02: lời khai ≠ bằng chứng) — TRỤC RIÊNG với pass/fail, dùng tone warn
+   (vàng, cùng họ với ⚑ case_file flags/HỒ SƠ YELLOW) — KHÔNG đụng xanh/đỏ của badge Kết quả. */
+.card-metric__row--declared { background: var(--tone-warn-bg); }
+.card-metric__basis { font: 700 9.5px var(--font); white-space: nowrap; cursor: help; }
 
 /* ── checklist ── */
 .card-checklist {

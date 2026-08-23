@@ -86,27 +86,7 @@
   padding: 60px 20px;
   line-height: 1.6;
 }
-.canvas__cite-banner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 12px;
-  padding: 8px 12px;
-  border-radius: 9px;
-  font-size: 11px;
-  color: var(--run);
-  background: rgba(95, 178, 201, 0.1);
-  border: 1px solid rgba(95, 178, 201, 0.3);
-}
-.canvas__cite-banner b { color: var(--tx); }
-.canvas__cite-close {
-  margin-left: auto;
-  background: none;
-  border: none;
-  color: var(--mute);
-  cursor: pointer;
-  font-size: 12px;
-}
+/* citation banner tĩnh cũ đã thay bằng CiteTrace.tsx/.css (T-cite, EVAL-Q02) — trỏ về audit thật. */
 
 .canvas__cards {
   display: grid;

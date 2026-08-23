@@ -1,9 +1,12 @@
 // Canvas.test.tsx — S16 T16-4 polish: ConvMetricsPanel DỜI sang tab "Công việc" (cột phải), KHỎI
 // cột chat. Verify: panel ở tab Công việc (không tab Đội làm việc); backward null → ẩn.
-import { render, screen, fireEvent, act } from '@testing-library/react';
-import { describe, it, expect } from 'vitest';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { Canvas } from './Canvas';
+import { conversationApi } from '../api';
 import type { Card, Message, OrchTask, TraceItem } from '../types';
+
+afterEach(() => { vi.restoreAllMocks(); });
 
 function formCard(id: string): Card {
   return { id, conv_id: 'c', task_id: null, type: 'form', ts: '2026-07-19T10:00:00', title: 'Hồ sơ vay', items: [], status: 'pending' };
@@ -113,5 +116,31 @@ describe('Canvas UX-2 auto-switch (epoch seed)', () => {
     // đang ở work (từ turn 1) → switchToWork false (đã ở work) nhưng KHÔNG phải do frequency-block.
     // Reset verify chính ở unit shouldAutoSwitch (already=false → switch). Đây chỉ smoke: không crash.
     expect(screen.getByTestId('canvas-tab-work')).toBeInTheDocument();
+  });
+});
+
+// ── T-cite (EVAL-Q02): citation chip trên card → CiteTrace tra audit thật, đúng taskId/convId ──
+describe('Canvas — citation chip mở CiteTrace (T-cite)', () => {
+  it('bấm chip nguồn trên card metric → CiteTrace mount với đúng source/taskId, tra qua convId của Canvas', async () => {
+    const spy = vi.spyOn(conversationApi, 'auditByTask').mockResolvedValue([
+      { id: 'au1', task_id: 't1', conv_id: 'conv-9', ts: '2026-08-23T06:00:00', actor: 'credit', tool: 'cust_get', input: { id: 'C902' }, output: {}, cost: null },
+    ]);
+    const metric: Card = { id: 'm1', conv_id: 'conv-9', task_id: 't1', type: 'metric', ts: '', title: 'Chỉ số', items: [{ name: 'Lương', value: '45tr', source: 'cust_get' }] };
+    render(<Canvas cards={[metric]} tasks={[]} convId="conv-9" />);
+    openWorkTab();
+    fireEvent.click(screen.getByTestId('cite-cust_get'));
+    expect(screen.getByTestId('cite-trace')).toBeInTheDocument();
+    await waitFor(() => expect(spy).toHaveBeenCalledWith('t1')); // taskId của card, không phải convId
+  });
+
+  it('bấm nút đóng trong CiteTrace → panel biến mất', async () => {
+    vi.spyOn(conversationApi, 'auditByTask').mockResolvedValue([]);
+    const metric: Card = { id: 'm1', conv_id: 'conv-9', task_id: 't1', type: 'metric', ts: '', title: 'Chỉ số', items: [{ name: 'Lương', value: '45tr', source: 'cust_get' }] };
+    render(<Canvas cards={[metric]} tasks={[]} convId="conv-9" />);
+    openWorkTab();
+    fireEvent.click(screen.getByTestId('cite-cust_get'));
+    expect(screen.getByTestId('cite-trace')).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Đóng'));
+    expect(screen.queryByTestId('cite-trace')).not.toBeInTheDocument();
   });
 });

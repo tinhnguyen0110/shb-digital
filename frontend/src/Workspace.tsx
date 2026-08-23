@@ -197,7 +197,7 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
             onBack={() => setFocusSub(null)}
           />
         ) : (
-          <Canvas cards={cards} tasks={tasks} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
+          <Canvas cards={cards} tasks={tasks} convId={activeId ?? ''} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
             formDrafts={formDrafts} onFormDraftChange={handleFormDraftChange} onSelectSub={setFocusSub} />
         )}
       </div>

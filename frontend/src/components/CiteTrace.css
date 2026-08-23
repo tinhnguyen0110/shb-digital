@@ -1,0 +1,71 @@
+/* CiteTrace.css — panel trace-ngược citation chip (T-cite). Tông giống canvas__cite-banner cũ
+   (đã bỏ) nhưng nở ra chứa input/output JSON thay vì chỉ 1 dòng text tĩnh. */
+.cite-trace {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 11px;
+  color: var(--run);
+  background: rgba(95, 178, 201, 0.1);
+  border: 1px solid rgba(95, 178, 201, 0.3);
+}
+.cite-trace__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.cite-trace__head b { color: var(--tx); }
+.cite-trace__close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: var(--mute);
+  cursor: pointer;
+  font-size: 12px;
+}
+.cite-trace__state {
+  margin-top: 6px;
+  color: var(--mute);
+}
+.cite-trace__state--err { color: var(--tone-warn-fg); }
+.cite-trace__rows {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cite-trace__row {
+  background: var(--p1);
+  border: 1px solid var(--bd);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+.cite-trace__meta {
+  font: 600 9.5px var(--mono);
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-bottom: 6px;
+}
+.cite-trace__json {
+  margin: 4px 0 0;
+  padding: 6px 8px;
+  background: var(--bg);
+  border-radius: 6px;
+  font: 10.5px var(--mono);
+  color: var(--dim);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 160px;
+  overflow: auto;
+}
+.cite-trace__label {
+  display: block;
+  font: 700 9px var(--font);
+  color: var(--faint);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+.cite-trace__empty { color: var(--faint); font-size: 10.5px; }
+.cite-trace__more { color: var(--faint); font-size: 10.5px; }

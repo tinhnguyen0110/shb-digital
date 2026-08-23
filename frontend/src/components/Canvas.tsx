@@ -10,6 +10,7 @@ import { TaskBadge } from './TaskBadge';
 import { Lobby3D, type LobbyStatus, type HeadPositions } from './Lobby3D';
 import { LobbyBubbles } from './LobbyBubbles';
 import { ConvMetricsPanel } from './stats/ConvMetricsPanel';
+import { CiteTrace } from './CiteTrace';
 import { shouldAutoSwitch, isNewCard } from './canvasAutoSwitch';
 import './Canvas.css';
 
@@ -19,6 +20,7 @@ const SUB_ROLES = ['credit', 'legal', 'products', 'ops'] as const;
 interface Props {
   cards: Card[];
   tasks: OrchTask[];
+  convId?: string; // T-cite: cần cho CiteTrace tra auditByConv khi card.task_id=null (card của Main)
   cardsEpoch?: number; // S16 UX-2 fix: bump mỗi applyFullState → phân biệt full-state-replace vs SSE-upsert
   teamWorking?: boolean; // FIX-3/chọn-lọc: turn-window cho luật max-1-switch/turn (false→true = turn mới → reset)
   messages?: Message[]; // S16 T16-4 (polish): conv-wide data cho ConvMetricsPanel (dời từ cột chat sang đây)
@@ -42,11 +44,11 @@ function latestTaskOfRole(tasks: OrchTask[], role: string): OrchTask | undefined
   return tasks.filter((t) => t.role === role).at(-1);
 }
 
-export function Canvas({ cards, tasks, cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub }: Props) {
+export function Canvas({ cards, tasks, convId = '', cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub }: Props) {
   const [tab, setTab] = useState<'lobby' | 'work'>('lobby');
-  // citation chip bấm — S2: hiện banner tên tool (tooltip đã có). Trace view mở tool-call = S4.
-  const [cited, setCited] = useState<string | null>(null);
-  const onCite = (_taskId: string | null, source: string) => setCited(source);
+  // citation chip bấm (T-cite, EVAL-Q02): tra ngược audit thật qua CiteTrace, KHÔNG còn banner tĩnh.
+  const [cited, setCited] = useState<{ taskId: string | null; source: string } | null>(null);
+  const onCite = (taskId: string | null, source: string) => setCited({ taskId, source });
   // LOBBY-1: toạ độ đầu agent (từ Lobby3D project) → overlay LobbyBubbles định vị. jsdom no-WebGL → {}.
   const [headPositions, setHeadPositions] = useState<HeadPositions>({});
 
@@ -169,10 +171,7 @@ export function Canvas({ cards, tasks, cardsEpoch = 0, teamWorking = false, mess
       ) : (
         <div className="canvas__work" data-scroll ref={workScrollRef}>
           {cited && (
-            <div className="canvas__cite-banner" role="status">
-              ⛬ Nguồn: <b>{cited}</b> — trace tool-call đầy đủ ở Sprint 4.
-              <button type="button" className="canvas__cite-close" onClick={() => setCited(null)} aria-label="Đóng">✕</button>
-            </div>
+            <CiteTrace source={cited.source} taskId={cited.taskId} convId={convId} onClose={() => setCited(null)} />
           )}
           {cards.length === 0 ? (
             <div className="canvas__empty">

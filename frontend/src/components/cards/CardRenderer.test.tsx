@@ -156,4 +156,43 @@ describe('CardRenderer — defensive N3', () => {
     expect(screen.getByText('Nhân thân (Định danh)')).toBeInTheDocument(); // dịch
     expect(screen.getByText('Chỉ số lạ XYZ')).toBeInTheDocument(); // giữ nguyên
   });
+
+  // T-cite (EVAL-Q02 finding): basis="declared"|"verified"|thiếu — TRỤC RIÊNG với pass, 3 nhánh.
+  describe('metric — basis (lời khai vs xác minh, EVAL-Q02)', () => {
+    it('thiếu field basis → render Y HỆT trước đây, KHÔNG có badge ⚠ Kê khai (backward-compat card cũ)', () => {
+      const c = card('metric', { items: [{ name: 'Lương tháng', value: '45.000.000 VND', pass: true, source: 'cust_get' }] });
+      render(<CardRenderer card={c} />);
+      expect(screen.getByText('45.000.000 VND')).toBeInTheDocument();
+      expect(screen.getByText(/✓ Đạt/)).toBeInTheDocument();
+      expect(screen.queryByText(/Kê khai/)).not.toBeInTheDocument();
+    });
+
+    it('basis="declared" → badge ⚠ Kê khai hiện CẠNH giá trị, KHÔNG thay/xoá badge pass', () => {
+      const c = card('metric', { items: [
+        { name: 'Lương tháng', value: '45.000.000 VND', pass: true, source: 'cust_get', basis: 'declared' },
+      ] });
+      render(<CardRenderer card={c} />);
+      expect(screen.getByText('45.000.000 VND')).toBeInTheDocument();
+      expect(screen.getByText(/✓ Đạt/)).toBeInTheDocument(); // pass giữ nguyên — 2 trục KHÔNG gộp
+      expect(screen.getByText(/Kê khai/)).toBeInTheDocument();
+    });
+
+    it('basis="verified" → KHÔNG có badge Kê khai (chỉ "declared" mới cảnh báo)', () => {
+      const c = card('metric', { items: [
+        { name: 'CIC', value: 'Nhóm 1', pass: true, source: 'credit_cic_get', basis: 'verified' },
+      ] });
+      render(<CardRenderer card={c} />);
+      expect(screen.getByText(/✓ Đạt/)).toBeInTheDocument();
+      expect(screen.queryByText(/Kê khai/)).not.toBeInTheDocument();
+    });
+
+    it('basis="declared" + pass=false → vẫn hiện cả 2 badge (Không đạt + Kê khai), không loại trừ nhau', () => {
+      const c = card('metric', { items: [
+        { name: 'DSCR', value: 0.9, pass: false, threshold: '>= 1.2', basis: 'declared' },
+      ] });
+      render(<CardRenderer card={c} />);
+      expect(screen.getByText(/✗ Không đạt/)).toBeInTheDocument();
+      expect(screen.getByText(/Kê khai/)).toBeInTheDocument();
+    });
+  });
 });

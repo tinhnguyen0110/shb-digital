@@ -115,10 +115,26 @@ function MetricBody({ card, onCite }: { card: Card; onCite?: CiteFn }) {
           const source = itemField<string>(it, 'source');
           const threshold = itemField(it, 'threshold');
           const nameRaw = renderValue(itemField(it, 'name'));
+          // basis (EVAL-Q02 finding, T-cite): "verified"|"declared"|"system"|thiếu. TRỤC RIÊNG với pass —
+          // 1 chỉ tiêu có thể pass=true (đạt ngưỡng) NHƯNG basis="declared" (đạt theo số KHÁCH TỰ KHAI,
+          // chưa qua xác minh hệ thống) — 2 màu KHÔNG được gộp làm 1. Thiếu field / verified / system →
+          // render Y HỆT trước đây (backward-compat N3, card cũ Q01..Q20 không đổi 1 pixel).
+          const basis = itemField<string>(it, 'basis');
+          const declared = basis === 'declared';
           return (
-            <tr key={i}>
+            <tr key={i} className={declared ? 'card-metric__row--declared' : undefined}>
               <td className="card-metric__name">{mapMetricLabel(nameRaw)}</td>
-              <td className="card-metric__value">{renderValue(itemField(it, 'value'))}</td>
+              <td className="card-metric__value">
+                {renderValue(itemField(it, 'value'))}
+                {declared && (
+                  <span
+                    className="badge badge--warn card-metric__basis"
+                    title="Số do khách/RM tự khai — CHƯA qua xác minh bằng tool/hồ sơ hệ thống"
+                  >
+                    ⚠ Kê khai
+                  </span>
+                )}
+              </td>
               {hasThreshold && <td className="card-metric__thr">{threshold != null ? renderValue(threshold) : ''}</td>}
               <td className="card-metric__pass">
                 {pass === true && <span className="badge badge--pass">✓ Đạt</span>}
