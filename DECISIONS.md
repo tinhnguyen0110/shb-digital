@@ -4,6 +4,26 @@
 > Format: `quyết gì — vì sao — cách đổi`. NGƯỜI đọc lại async + override (human-wins).
 > Entry đã tiêu hóa vào kit thì xoá — sổ chỉ giữ quyết định CÒN SỐNG (lịch sử đầy đủ: git log).
 
+- **D-74 · Đổi DEV SERVER canonical: BE `:8888`, FE `:5555` — THAY THẾ D-38 (`:8000`/`:5173`), không
+  phải thêm port thứ hai** (user lệnh trực tiếp trong phiên eval 23/8 — §8 lệnh user thắng CLAUDE.md;
+  architect thi hành theo yêu cầu team-lead) — vì sao: D-38 chốt `:8000`/`:5173` làm canonical, nhưng
+  phiên chạy bộ eval 20 câu qua agent thật 23/8 user đổi sang `:8888`/`:5555` và giữ nguyên suốt phiên
+  — CLAUDE.md không cập nhật kịp khiến tài liệu tự mâu thuẫn với thực tế đang chạy: architect review
+  lô fix income-verification cùng ngày đọc D-38 → thấy `:8888`/`:5555` LISTEN lạ → SUÝT kết luận
+  "debris mồ côi" rồi định dọn (team-lead chặn kịp — server đó đang phục vụ chính ca eval). Đây đúng
+  là cái D-38 muốn ngăn ("mọc port") xảy ra theo hướng NGƯỢC: tài liệu sai khiến người đọc sau tưởng
+  server canonical đã chết rồi tự dựng cái mới. Giữ NGUYÊN tinh thần D-38 (1 canonical duy nhất, cấm
+  mọc port, `--reload --timeout-graceful-shutdown 5` bắt buộc, nghi treo → kill cả cây rồi dựng lại)
+  — chỉ đổi SỐ. Thêm luật mới rút từ sự cố: **port lạ đang LISTEN không rõ chủ → HỎI trước, đừng tự
+  suy ra bỏ hoang** (khác với D-38 gốc chỉ nói "server cũ lạc → backend dọn" — giờ phải phân biệt
+  "cũ lạc" (biết chắc, có evidence — vd log cho thấy process crash) với "lạ không rõ chủ" (không có
+  bằng chứng, phải hỏi)). Cũng nhân dịp ghi thêm bẫy MOCK API: `npm run dev` trần mặc định
+  `VITE_USE_MOCK_API=true` — 2 người (team-lead lúc đầu phiên, architect lúc review) đều dính, không
+  phải do ẩu mà do luật thiếu dòng nhắc. — cách đổi: nếu port lại đổi (vd trả về `:8000`/`:5173` sau
+  khi hết nhu cầu chạy song song với phiên eval khác), sửa lại `CLAUDE.md §1` (câu lệnh BE, health-
+  check, dòng FE dev, ghi chú e2e/browser) + thêm entry DECISIONS mới nói rõ THAY THẾ D-74, đừng chỉ
+  sửa tại chỗ không ghi log — bài học chính của entry này là "đổi mà không ghi" gây hại thật.
+
 - **D-70 · T-cite (EVAL-Q02 finding): card metric `basis` field + citation chip trỏ về audit thật —
   2 quyết gu-thẩm-mỹ/kỹ thuật FE (frontend tự quyết 23/8, theo yêu cầu team-lead)** — (a) **field tên
   `basis: "verified"|"declared"|"system"`** (team-lead chốt tên, KHÔNG phải `verified: bool` — mở

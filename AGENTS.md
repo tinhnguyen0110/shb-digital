@@ -29,13 +29,13 @@ docker compose up -d db                                  # PG15 @ :5432 (shb/shb
 uv sync
 uv run alembic upgrade head
 uv run python -m app.db.seed_from_lab && uv run python -m app.db.seed_users
-uv run uvicorn app.main:app --port 8000 --reload         # DUY NHẤT :8000 — không mọc port mới
+uv run uvicorn app.main:app --port 8888 --reload         # DUY NHẤT :8888 — không mọc port mới (D-74)
 uv run pytest                                            # set TEST_DATABASE_URL=...  để tách DB test
 uv run ruff check . && uv run ruff format --check .
 
 # Frontend — làm việc từ frontend/
 npm install
-VITE_USE_MOCK_API=false npm run dev                      # :5173, proxy /api → :8000
+VITE_API_PROXY_TARGET=http://localhost:8888 VITE_USE_MOCK_API=false npm run dev -- --port 5555 --strictPort   # :5555, proxy /api → :8888 (D-74; vite.config.ts mặc định port 5173, phải truyền --port để lên đúng canonical)
 npm run test && npm run typecheck
 ```
 

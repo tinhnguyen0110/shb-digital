@@ -344,21 +344,21 @@ cd shb-digital
 # 1) Database — Postgres 15 tại localhost:5432 (db/user/pass: shb/shb/shb)
 docker compose up -d db
 
-# 2) Backend — http://localhost:8000
+# 2) Backend — http://localhost:8888
 cd backend
 uv sync                                    # cài dependencies
 uv run alembic upgrade head                # tạo schema
 uv run python -m app.db.seed_from_lab      # seed data nghiệp vụ (fallback snapshot deploy/seed/)
 uv run python -m app.db.seed_users         # seed tài khoản demo
-uv run uvicorn app.main:app --port 8000 --reload
+uv run uvicorn app.main:app --port 8888 --reload
 
-# 3) Frontend — http://localhost:5173 (proxy /api → :8000)
+# 3) Frontend — http://localhost:5555 (proxy /api → :8888)
 cd ../frontend
 npm install
-VITE_USE_MOCK_API=false npm run dev
+VITE_API_PROXY_TARGET=http://localhost:8888 VITE_USE_MOCK_API=false npm run dev -- --port 5555 --strictPort
 ```
 
-Mở http://localhost:5173 và đăng nhập bằng tài khoản đã seed.
+Mở http://localhost:5555 và đăng nhập bằng tài khoản đã seed.
 
 Ghi chú:
 
