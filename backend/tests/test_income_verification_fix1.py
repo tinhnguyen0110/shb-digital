@@ -165,6 +165,27 @@ def test_override_bypasses_employment_lookup():
 
 
 @requires_db
+def test_verified_at_null_gives_clean_message():
+    """NIT 2 (architect review 23/8): verified_at IS NULL (schema cho phép — migration
+    a1f7c2e93b04) + status='active' → age_months=None. Câu lý do KHÔNG được in "None" ra
+    (vd "xác minh đã None tháng") — phải nói rõ "chưa có ngày xác minh"."""
+    _seed(50_000_000, {"verified_income_vnd": 50_000_000, "status": "active", "verified_at": None})
+    pg = acquire()
+    ad = PGConnAdapter(pg)
+    try:
+        out = credit_assess(ad, owner_id=_CUST, loan_amount_vnd=100_000_000)["item"]
+        pg.commit()
+        assert out["verdict"] != "eligible"
+        reasons = out["missing"]
+        assert any("chưa có ngày xác minh" in m for m in reasons)
+        assert not any("None" in m for m in reasons)  # KHÔNG lọt "None" ra câu chữ
+    finally:
+        ad.close_cursors()
+        release(pg)
+        _cleanup()
+
+
+@requires_db
 def test_business_kind_unaffected_no_employment_record_needed():
     """DN (kind=business) KHÔNG có employment_records là BÌNH THƯỜNG — không bị chặn eligible,
     dùng declared (businesses.annual_revenue/12), income_source nói rõ nguồn DN."""

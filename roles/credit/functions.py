@@ -153,12 +153,17 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
                 stale = True
         verified_ok = bool(emp) and emp.get("status") == "active" and not stale
         if not verified_ok:
-            income_unverified_reason = (
-                "chưa có bản ghi xác minh việc làm (employment_records rỗng)" if not emp else
-                f"xác nhận việc làm KHÔNG còn hiệu lực (status={emp.get('status')})"
-                if emp.get("status") != "active" else
-                f"xác minh đã {age_months} tháng, quá hạn {max_age_months:g} tháng"
-                f" (verified_at={emp.get('verified_at')})")
+            if not emp:
+                income_unverified_reason = "chưa có bản ghi xác minh việc làm (employment_records rỗng)"
+            elif emp.get("status") != "active":
+                income_unverified_reason = f"xác nhận việc làm KHÔNG còn hiệu lực (status={emp.get('status')})"
+            elif age_months is None:
+                # verified_at NULL (schema cho phép — migration a1f7c2e93b04): không có ngày để tính
+                # tuổi xác minh, KHÔNG in "None" ra câu chữ trước mặt cán bộ tín dụng.
+                income_unverified_reason = "chưa có ngày xác minh (verified_at rỗng) — không xác định được còn hiệu lực"
+            else:
+                income_unverified_reason = (f"xác minh đã {age_months} tháng, quá hạn {max_age_months:g} tháng"
+                                            f" (verified_at={emp.get('verified_at')})")
 
     if income_override_vnd is not None:
         monthly_income = income_override_vnd

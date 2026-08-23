@@ -108,7 +108,7 @@ def wiki_search(conn: sqlite3.Connection, q: str, role: str | None = None,
                          "status": h["status"], "snippet": snip(h["body"]),
                          "anchor": ({"so_hieu": h["so_hieu"], "dieu": h["dieu"]}
                                     if h["so_hieu"] and h["dieu"] else None),
-                         "cite_as": h["cite_as"]} for h in hits],
+                         "cite_as": h.get("cite_as")} for h in hits],
             **({} if hits else {"hint": "không trang nào khớp — thử từ khoá khác hoặc wiki_lookup(index-<role>)"})}
 
 
