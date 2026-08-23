@@ -23,7 +23,7 @@ from typing import Any
 from app.mount.mount_role import ROLES_DIR, mount_role
 from app.orch import registry, store
 from app.orch.audit_emit import _audit_main_tool_call, _audit_tool_call, _emit_thinking  # S8: tách audit/SSE
-from app.orch.main_prompts import _build_event_prompt, _customer_prompt_block  # S8: tách prompt-building
+from app.orch.main_prompts import _build_event_prompt, _runtime_context_block  # S8: tách prompt-building
 from app.orch.main_skill import MAIN_SKILL  # S8: tách MAIN_SKILL ra module (main_session <400 LOC)
 from app.orch.store import Task
 
@@ -59,6 +59,9 @@ def _build_sub_options(task: Task, provider_env: dict[str, str] | None = None, m
 
     skill, server, allowed = mount_role(task.role)
     from app.orch.common_tools import COMMON_ALLOWED, COMMON_SERVER
+    from app.orch.instrument import log_prompt_size
+
+    log_prompt_size(actor="sub", role=task.role, conv_id=task.conv_id, skill=skill)  # D-85
 
     return ClaudeAgentOptions(
         system_prompt=skill,
@@ -166,11 +169,14 @@ def _build_main_options(
     from claude_agent_sdk import ClaudeAgentOptions
 
     from app.orch.common_tools import COMMON_ALLOWED, COMMON_SERVER
+    from app.orch.instrument import log_prompt_size
     from app.orch.orch_tools import ORCH_ALLOWED, build_orch_server
 
-    # D-56 MAIN identity inject: ca creator = KHÁCH → prepend block khách (xưng anh/chị, mặc định về
-    # khách này, KHÔNG tra hồ sơ người khác). creator = ngân hàng → MAIN_SKILL như cũ (không block).
-    skill = MAIN_SKILL + _customer_prompt_block(conv_id)
+    # D-56 MAIN identity inject: ca creator = KHÁCH → khối khách (xưng anh/chị, mặc định về khách
+    # này, KHÔNG tra hồ sơ người khác). creator = ngân hàng → không khối khách. D-86: khối này +
+    # session new|continued nay BỌC trong <runtime_context> (xem _runtime_context_block).
+    skill = MAIN_SKILL + _runtime_context_block(conv_id, resume)
+    log_prompt_size(actor="main", role=None, conv_id=conv_id, skill=skill)  # D-85
 
     return ClaudeAgentOptions(
         system_prompt=skill,

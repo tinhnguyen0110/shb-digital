@@ -200,3 +200,67 @@ def test_main_inject_missing_owner_fallback():
         conn.autocommit = True
         conn.cursor().execute("DELETE FROM users WHERE username='ztest'")
         conn.close()
+
+
+# ── D-86: <runtime_context> bọc + session new|continued ──────────────────────
+
+
+@requires_db
+def test_runtime_context_wraps_customer_block_in_tag():
+    """ca customer → khối khách (D-56) nằm LỒNG TRONG <runtime_context>, không còn prose trần."""
+    from app.orch.main_prompts import _runtime_context_block
+
+    conv = _mk_conv("c001")
+    try:
+        block = _runtime_context_block(conv, resume=None)
+        assert block.startswith("\n\n<runtime_context>\n")
+        assert block.rstrip().endswith("</runtime_context>")
+        assert "KHÁCH HÀNG HIỆN TẠI" in block
+        assert "C001" in block
+        # đúng 1 cặp thẻ mở/đóng — khối khách KHÔNG lọt ra ngoài thẻ
+        assert block.count("<runtime_context>") == 1
+        assert block.count("</runtime_context>") == 1
+    finally:
+        _rm_conv(conv)
+
+
+@requires_db
+def test_runtime_context_session_new_when_no_resume():
+    from app.orch.main_prompts import _runtime_context_block
+
+    conv = _mk_conv("admin")
+    try:
+        block = _runtime_context_block(conv, resume=None)
+        assert "session: new" in block
+    finally:
+        _rm_conv(conv)
+
+
+@requires_db
+def test_runtime_context_session_continued_when_resume_present():
+    from app.orch.main_prompts import _runtime_context_block
+
+    conv = _mk_conv("admin")
+    try:
+        block = _runtime_context_block(conv, resume="fake-sdk-session-id-123")
+        assert "session: continued" in block
+        assert "session: new" not in block
+    finally:
+        _rm_conv(conv)
+
+
+@requires_db
+def test_runtime_context_present_even_for_bank_conv_no_customer_block():
+    """ca bank (không có khối khách D-56) → vẫn có <runtime_context> + session status — khác
+    _customer_prompt_block (có thể rỗng), _runtime_context_block LUÔN non-rỗng."""
+    from app.orch.main_prompts import _customer_prompt_block, _runtime_context_block
+
+    conv = _mk_conv("admin")
+    try:
+        assert _customer_prompt_block(conv) == ""  # tiền đề: bank → block khách rỗng
+        block = _runtime_context_block(conv, resume=None)
+        assert "<runtime_context>" in block and "</runtime_context>" in block
+        assert "session: new" in block
+        assert "KHÁCH HÀNG" not in block  # không lộ khối khách khi ca bank
+    finally:
+        _rm_conv(conv)

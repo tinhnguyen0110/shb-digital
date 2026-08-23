@@ -18,6 +18,39 @@ from typing import Any
 
 log = logging.getLogger("orch.instrument")
 _turn_log = logging.getLogger("orch.turn")  # per-turn structured log (T15-2 evidence)
+_prompt_log = logging.getLogger("orch.promptsize")  # D-85: đo system_prompt MỌI lượt spawn
+
+# D-85 (adapt fulfill-app/backend-v3): họ log system_prompt_size MỌI lượt vì "creeping prompt
+# bloat (re-processed every agent turn) was invisible until it hit the threshold" — phình tới
+# 282KB mới phát hiện. Mình CHƯA ĐO BAO GIỜ. Ngưỡng cảnh báo 60KB (KHÔNG phải trần cứng — chỉ
+# tiếng chuông sớm; đo trước, quyết cơ chế tràn-ra-file SAU khi có số thật, chưa cần bây giờ).
+# TRẦN CỨNG THẬT (không đổi được, không phải config): Linux MAX_ARG_STRLEN — SDK truyền system
+# prompt qua MỘT argv execve(); vượt 128KiB/argv → E2BIG CHẾT TRƯỚC KHI CLI kịp khởi động (lỗi
+# tầng process, KHÔNG phải lỗi model, log khó đọc — mù nếu không đo).
+PROMPT_WARN_BYTES = 60 * 1024
+PROMPT_HARD_LIMIT_BYTES = 128 * 1024  # Linux MAX_ARG_STRLEN — chỉ để ghi log, KHÔNG enforce ở đây
+
+
+def log_prompt_size(*, actor: str, role: str | None, conv_id: str, skill: str) -> None:
+    """Log kích thước system prompt (UTF-8 bytes) mỗi lần spawn MAIN/SUB. actor='main'|'sub',
+    role=None cho MAIN (SUB truyền role thật). >PROMPT_WARN_BYTES → log.warning (tiếng chuông sớm,
+    KHÔNG chặn lượt — S1 CHƯA có cơ chế tràn-ra-file, chỉ đo). Không bao giờ raise (đo không vỡ turn)."""
+    try:
+        size = len(skill.encode("utf-8"))
+        _prompt_log.info("prompt_size actor=%s role=%s conv=%s bytes=%d", actor, role or "-", conv_id, size)
+        if size > PROMPT_WARN_BYTES:
+            _prompt_log.warning(
+                "system_prompt VƯỢT NGƯỠNG CẢNH BÁO actor=%s role=%s conv=%s bytes=%d (ngưỡng %d, trần cứng "
+                "OS %d — vượt trần là execve() E2BIG chết câm, xem instrument.py D-85 docstring)",
+                actor,
+                role or "-",
+                conv_id,
+                size,
+                PROMPT_WARN_BYTES,
+                PROMPT_HARD_LIMIT_BYTES,
+            )
+    except Exception:  # noqa: BLE001 — đo không bao giờ vỡ turn
+        log.warning("log_prompt_size lỗi (bỏ qua): actor=%s conv=%s", actor, conv_id, exc_info=True)
 
 
 def extract_metrics(msg: Any) -> dict[str, Any]:

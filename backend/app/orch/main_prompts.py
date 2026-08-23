@@ -67,6 +67,79 @@ def _customer_prompt_block(conv_id: str) -> str:
         return ""
 
 
+def _turn_signal(conv_id: str) -> tuple[int, int]:
+    """D-88 (eval nhiều-lượt MT01/c906 — "hỏi nhỏ giọt"): biến SỐ LƯỢT ĐÃ HỎI thành DỮ KIỆN đếm
+    được, không phải lời dặn SKILL (N2: dữ kiện đổi-theo-lượt ăn ~100%, lời dặn SKILL chỉ ~27% —
+    xem `.claude/agent-memory/backend/doi-hinh-dang-du-lieu-manh-hon-loi-dan-skill.md`). KHÔNG có
+    hàm tất định nào đứng sau bước "hỏi khách" (khác credit_assess/incomeSource) — model tự lặp
+    câu hỏi vì không dữ kiện nào đổi giữa các lượt để nó nhận ra.
+
+    ĐO ĐÚNG (team-lead sửa 23/8 sau khi đo nhiều-lượt): tiêu chí KHÔNG phải "hỏi bao nhiêu câu"
+    (r2 hỏi ngược 2 lần nhưng đòi 'giá trị căn nhà' 4 LẦN vẫn PASS tiêu chí đếm-câu cũ — sai) mà là
+    "có hỏi LẠI CÙNG một thứ không". `asked_back` ở đây vẫn là ĐẾM SỐ LƯỢT (không phải số trường) —
+    con số này ĐÚNG và DÙNG ĐƯỢC (team-lead xác nhận), nhưng câu NHẮC đi kèm (xem
+    _runtime_context_block) phải nhắm đúng hành vi "đừng hỏi lại thứ đã hỏi", KHÔNG phải "hỏi ít
+    câu hơn" — 2 tiêu chí khác nhau, chỉ tiêu chí sau đúng với repro thật.
+
+    turn = số message sender='user' (kể cả lượt ĐANG xử — persist TRƯỚC khi build prompt, xem
+    api/conversations.py chat() "persist TRƯỚC (§5)"). asked_back = số message sender='assistant'
+    CÁC LƯỢT TRƯỚC có chứa '?' (đại diện rẻ cho "đã hỏi ngược khách mấy LƯỢT" — KHÔNG có tool nào
+    track việc này, đếm dấu hỏi là xấp xỉ tất định, không cần chính xác tuyệt đối). 1 query duy
+    nhất (strpos thay LIKE — tránh escape '%' trong SQL literal). conv_id::text cast (giống
+    _customer_prompt_block) — conv_id test fixture đôi khi không phải chuỗi UUID hợp lệ, tránh
+    'invalid input syntax for uuid'. KHÔNG cache (đúng §0 D-56/D-86 — đổi mỗi lượt). Lỗi DB →
+    (0, 0) best-effort (không chặn MAIN)."""
+    import psycopg2
+
+    from app.db.config import DATABASE_URL
+
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+        try:
+            with conn.cursor() as cur:
+                cur.execute(
+                    "SELECT count(*) FILTER (WHERE sender='user') AS turn, "
+                    "count(*) FILTER (WHERE sender='assistant' AND strpos(content, '?') > 0) AS asked_back "
+                    "FROM messages WHERE conv_id::text=%s",
+                    (conv_id,),
+                )
+                row = cur.fetchone()
+                return (int(row[0]), int(row[1])) if row else (0, 0)
+        finally:
+            conn.close()
+    except psycopg2.Error as e:
+        log.warning("MAIN inject turn_signal lỗi (bỏ qua, dùng 0/0): %s", e)
+        return (0, 0)
+
+
+def _runtime_context_block(conv_id: str, resume: str | None) -> str:
+    """D-86 (adapt fulfill-app/backend-v3 `<runtime_context>`): bọc DỮ KIỆN PHIÊN NÀY trong thẻ
+    riêng, tách khỏi LUẬT CHUNG (MAIN_SKILL trần) — model phân biệt "áp cho lượt này" vs "áp mọi
+    lượt". session=continued khi có resume (sdk_session_id đã lưu — MAIN đang nối transcript cũ);
+    session=new khi lượt đầu conv (resume=None) — trước đây model KHÔNG biết mình đang nối ca dở
+    hay mở ca mới. D-88: + turn/đã-hỏi-ngược-khách (_turn_signal) — asked_back>0 kèm câu nhắc, ĐÍCH
+    NHẮM ĐÚNG hành vi lỗi (team-lead sửa sau khi đo nhiều-lượt): KHÔNG phải "hỏi ít câu hơn" (đếm-
+    câu sai — mẫu r2 hỏi ít câu hơn r1 nhưng đòi CÙNG 1 trường 4 lần, nặng hơn) mà là "ĐỪNG HỎI
+    LẠI đúng thứ đã hỏi rồi" — soát lịch sử trước khi hỏi tiếp, hỏi GỘP phần CÒN THIẾU (chỉ hiện
+    khi ĐÃ từng hỏi — turn đầu chưa có gì để soát). Khối khách (D-56, _customer_prompt_block) —
+    nếu ca creator=customer — nằm LỒNG TRONG cùng thẻ (vẫn là "dữ kiện phiên này"). Luôn trả
+    non-rỗng (khác _customer_prompt_block có thể rỗng) — mọi lượt MAIN đều có session status, kể
+    cả ca bank."""
+    session_status = "continued" if resume else "new"
+    turn, asked_back = _turn_signal(conv_id)
+    customer = _customer_prompt_block(conv_id)  # "" (bank/ca cũ) hoặc "\n\n## ..." (đã có leading \n\n)
+    body = f"session: {session_status}\nturn: {turn}\nđã hỏi ngược khách: {asked_back} lần"
+    if asked_back > 0:
+        body += (
+            " — TRƯỚC KHI hỏi thêm: soát lại chính xác đã hỏi những gì và khách đã trả lời gì "
+            "(xem lại tin nhắn trước). TUYỆT ĐỐI KHÔNG hỏi lại CÙNG một thứ đã hỏi rồi (kể cả đổi "
+            "cách diễn đạt) — còn thiếu gì thì hỏi GỘP MỘT lượt duy nhất cho phần CÒN THIẾU."
+        )
+    if customer:
+        body += "\n" + customer.strip()
+    return f"\n\n<runtime_context>\n{body}\n</runtime_context>"
+
+
 def _build_event_prompt(event: str, data: dict) -> str:
     if event == "user_message":
         return f"Tin nhắn người dùng: {data['content']}"
