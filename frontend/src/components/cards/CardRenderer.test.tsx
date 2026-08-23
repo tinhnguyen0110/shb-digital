@@ -195,4 +195,54 @@ describe('CardRenderer — defensive N3', () => {
       expect(screen.getByText(/Kê khai/)).toBeInTheDocument();
     });
   });
+
+  // T-glossary (D-71): persona-aware — bank giữ thuật ngữ raw, customer dịch. Citation pill dịch CẢ 2 cửa.
+  describe('metric — persona-aware term/status (T-glossary)', () => {
+    it('persona bank (mặc định) → tên chỉ tiêu + value enum GIỮ RAW (RM muốn thấy thuật ngữ gốc)', () => {
+      const c = card('metric', { items: [{ name: 'DSCR', value: 'eligible', pass: true, source: 'credit_assess' }] });
+      render(<CardRenderer card={c} />);
+      expect(screen.getByText('DSCR')).toBeInTheDocument();
+      expect(screen.getByText('eligible')).toBeInTheDocument();
+      expect(screen.queryByText('Khả năng trả nợ')).not.toBeInTheDocument();
+      expect(screen.queryByText('Đủ điều kiện')).not.toBeInTheDocument();
+    });
+
+    it('persona customer + tên CHỈ chứa thuật ngữ trần → dịch hẳn; value enum biết → dịch hẳn', () => {
+      const c = card('metric', { items: [{ name: 'DSCR', value: 'eligible', pass: true, source: 'credit_assess' }] });
+      render(<CardRenderer card={c} persona="customer" />);
+      expect(screen.getByText('Khả năng trả nợ')).toBeInTheDocument();
+      expect(screen.getByText('Đủ điều kiện')).toBeInTheDocument();
+      expect(screen.queryByText('DSCR')).not.toBeInTheDocument();
+    });
+
+    it('persona customer + tên có câu chữ khác quanh thuật ngữ → GIỮ NGUYÊN (N3, tránh mangle câu agent tự soạn)', () => {
+      const c = card('metric', { items: [{ name: 'DSCR vượt xa ngưỡng yêu cầu', value: 1.9, pass: true }] });
+      render(<CardRenderer card={c} persona="customer" />);
+      expect(screen.getByText('DSCR vượt xa ngưỡng yêu cầu')).toBeInTheDocument();
+    });
+
+    it('persona customer + value là SỐ (không phải enum string) → renderValue bình thường, KHÔNG đụng', () => {
+      const c = card('metric', { items: [{ name: 'DSCR', value: 1.513, pass: true }] });
+      render(<CardRenderer card={c} persona="customer" />);
+      expect(screen.getByText('1.513')).toBeInTheDocument();
+    });
+
+    it('persona customer + KHOÁ LẠ (tên/value không có trong glossary) → fallback nguyên bản, không nuốt', () => {
+      const c = card('metric', { items: [{ name: 'Chỉ số lạ ABC', value: 'trạng_thái_mới_lạ', pass: true }] });
+      render(<CardRenderer card={c} persona="customer" />);
+      expect(screen.getByText('Chỉ số lạ ABC')).toBeInTheDocument();
+      expect(screen.getByText('trạng_thái_mới_lạ')).toBeInTheDocument();
+    });
+
+    it('citation pill: hiện nhãn Việt CẢ HAI persona, nhưng data-testid + onCite vẫn dùng tên tool THÔ (không đứt trace)', () => {
+      const onCite = vi.fn();
+      const c = card('metric', { items: [{ name: 'X', value: 1, source: 'cust_get' }] });
+      const { rerender } = render(<CardRenderer card={c} onCite={onCite} persona="bank" />);
+      expect(screen.getByTestId('cite-cust_get')).toHaveTextContent('Tra hồ sơ khách hàng');
+      fireEvent.click(screen.getByTestId('cite-cust_get'));
+      expect(onCite).toHaveBeenCalledWith('t1', 'cust_get'); // key trace vẫn raw
+      rerender(<CardRenderer card={c} onCite={onCite} persona="customer" />);
+      expect(screen.getByTestId('cite-cust_get')).toHaveTextContent('Tra hồ sơ khách hàng'); // giống bank — pill dịch cả 2 cửa
+    });
+  });
 });

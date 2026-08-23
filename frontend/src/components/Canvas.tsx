@@ -11,6 +11,7 @@ import { Lobby3D, type LobbyStatus, type HeadPositions } from './Lobby3D';
 import { LobbyBubbles } from './LobbyBubbles';
 import { ConvMetricsPanel } from './stats/ConvMetricsPanel';
 import { CiteTrace } from './CiteTrace';
+import type { Persona } from '../glossary';
 import { shouldAutoSwitch, isNewCard } from './canvasAutoSwitch';
 import './Canvas.css';
 
@@ -21,6 +22,7 @@ interface Props {
   cards: Card[];
   tasks: OrchTask[];
   convId?: string; // T-cite: cần cho CiteTrace tra auditByConv khi card.task_id=null (card của Main)
+  persona?: Persona; // T-glossary (D-71): bank giữ thuật ngữ raw+hover; customer dịch hẳn. Default 'bank'.
   cardsEpoch?: number; // S16 UX-2 fix: bump mỗi applyFullState → phân biệt full-state-replace vs SSE-upsert
   teamWorking?: boolean; // FIX-3/chọn-lọc: turn-window cho luật max-1-switch/turn (false→true = turn mới → reset)
   messages?: Message[]; // S16 T16-4 (polish): conv-wide data cho ConvMetricsPanel (dời từ cột chat sang đây)
@@ -44,7 +46,7 @@ function latestTaskOfRole(tasks: OrchTask[], role: string): OrchTask | undefined
   return tasks.filter((t) => t.role === role).at(-1);
 }
 
-export function Canvas({ cards, tasks, convId = '', cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub }: Props) {
+export function Canvas({ cards, tasks, convId = '', persona = 'bank', cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub }: Props) {
   const [tab, setTab] = useState<'lobby' | 'work'>('lobby');
   // citation chip bấm (T-cite, EVAL-Q02): tra ngược audit thật qua CiteTrace, KHÔNG còn banner tĩnh.
   const [cited, setCited] = useState<{ taskId: string | null; source: string } | null>(null);
@@ -182,7 +184,7 @@ export function Canvas({ cards, tasks, convId = '', cardsEpoch = 0, teamWorking 
               {cards.map((card) => (
                 // UX-2: data-card-id để scroll tới card mới; highlight 1 nhịp khi vừa auto-switch
                 <div key={card.id} data-card-id={card.id} className={`canvas__card-wrap${highlightId === card.id ? ' canvas__card-wrap--flash' : ''}`}>
-                  <CardRenderer card={card} onCite={onCite} onDecide={onDecide} canDecide={canDecide} onFormSubmit={onFormSubmit}
+                  <CardRenderer card={card} onCite={onCite} onDecide={onDecide} canDecide={canDecide} persona={persona} onFormSubmit={onFormSubmit}
                     formDrafts={formDrafts} onFormDraftChange={onFormDraftChange} />
                 </div>
               ))}

@@ -23,6 +23,7 @@ import { TraceBlock } from './components/TraceBlock';
 import { SubAgentView } from './components/SubAgentView';
 import { roleLabel } from './roles';
 import { taskReason } from './workspaceUtil';
+import { personaOf } from './glossary';
 import type { AuthUser, ConversationStatus } from './types';
 import './App.css';
 
@@ -197,7 +198,7 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
             onBack={() => setFocusSub(null)}
           />
         ) : (
-          <Canvas cards={cards} tasks={tasks} convId={activeId ?? ''} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
+          <Canvas cards={cards} tasks={tasks} convId={activeId ?? ''} persona={personaOf(user.role)} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}
             formDrafts={formDrafts} onFormDraftChange={handleFormDraftChange} onSelectSub={setFocusSub} />
         )}
       </div>

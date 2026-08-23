@@ -5,6 +5,7 @@
 // vỏ-inject trên card (approval_id / phieu_id / id) — đọc defensive nhiều tên (chờ backend chốt).
 import { useState } from 'react';
 import type { Card } from '../../types';
+import { toolLabel, fieldLabel } from '../../glossary';
 import { cardItems, cardField, itemField, renderValue } from './cardUtil';
 import './ApprovalPanel.css';
 
@@ -34,7 +35,10 @@ export function ApprovalPanel({ card, onDecide, canDecide = true }: { card: Card
   const items = cardItems(card);
   const status = approvalStatus(card);
   const id = approvalId(card);
-  const action = renderValue(cardField(card, 'action') ?? 'Hành động cần duyệt');
+  // T-glossary (D-71): action = tên tool thô (ops_disburse/disburse…) — dịch CHO CẢ HAI CỬA (khoá
+  // kỹ thuật, không phải thuật ngữ RM cần giữ). raw tool name còn trong tooltip để đối chiếu.
+  const actionRaw = cardField<string>(card, 'action');
+  const action = actionRaw ? toolLabel(actionRaw) : 'Hành động cần duyệt';
   const pending = status === 'pending';
 
   const decide = (decision: ApprovalDecision) => {
@@ -48,18 +52,22 @@ export function ApprovalPanel({ card, onDecide, canDecide = true }: { card: Card
     <div className="approval">
       <div className="approval__head">
         <span className="approval__icon" aria-hidden="true">🔒</span>
-        <span className="approval__action">{action}</span>
+        <span className="approval__action" title={actionRaw ?? undefined}>{action}</span>
         <ApprovalBadge status={status} />
       </div>
 
       {items.length > 0 && (
         <div className="approval__items">
-          {items.map((it, i) => (
-            <div key={i} className="approval__item">
-              <span className="approval__label">{renderValue(itemField(it, 'label') ?? itemField(it, 'name'))}</span>
-              <span className="approval__value">{renderValue(itemField(it, 'value'))}</span>
-            </div>
-          ))}
+          {items.map((it, i) => {
+            const labelRaw = itemField<string>(it, 'label') ?? itemField<string>(it, 'name');
+            const label = labelRaw != null ? fieldLabel(String(labelRaw)) : '';
+            return (
+              <div key={i} className="approval__item">
+                <span className="approval__label" title={labelRaw != null ? String(labelRaw) : undefined}>{label}</span>
+                <span className="approval__value">{renderValue(itemField(it, 'value'))}</span>
+              </div>
+            );
+          })}
         </div>
       )}
 

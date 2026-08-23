@@ -3,6 +3,8 @@
 // field thiếu → bỏ qua; value MIXED (number|string); pass NULLABLE → null=không badge.
 // Look-and-feel tham khảo design/workspace/cards.jsx (D-13).
 import type { Card } from '../../types';
+import type { Persona } from '../../glossary';
+import { findTerm, isBareTerm, termLabel, termExplain, statusLabel, statusExplain } from '../../glossary';
 import { cardItems, cardField, itemField, renderValue, collectSources } from './cardUtil';
 import { CitationChip } from './CitationChip';
 import { ApprovalPanel, type DecideFn } from './ApprovalPanel';
@@ -16,6 +18,7 @@ interface CardProps {
   onCite?: CiteFn;
   onDecide?: DecideFn;
   canDecide?: boolean;
+  persona?: Persona; // T-glossary (D-71): bank giữ thuật ngữ raw+hover, customer dịch hẳn. Default 'bank' (backward).
   onFormSubmit?: FormSubmitFn; // T9-3 — khách nộp hồ sơ (card type 'form')
   formDrafts?: Record<string, Record<string, string>>; // DF-A-04 — form values sống qua đổi tab (theo card.id)
   onFormDraftChange?: (cardId: string, values: Record<string, string>) => void;
@@ -24,7 +27,7 @@ interface CardProps {
 // card chiếm cả 2 cột (rộng) cho case_file/document/approval/form; còn lại 1 cột.
 const WIDE = new Set(['case_file', 'document', 'approval', 'form']);
 
-export function CardRenderer({ card, onCite, onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange }: CardProps) {
+export function CardRenderer({ card, onCite, onDecide, canDecide, persona = 'bank', onFormSubmit, formDrafts, onFormDraftChange }: CardProps) {
   const wide = WIDE.has(card.type);
   return (
     <div className={`card${wide ? ' card--wide' : ''}`} id={`card-${card.id}`} data-testid={`card-${card.type}`}>
@@ -33,17 +36,17 @@ export function CardRenderer({ card, onCite, onDecide, canDecide, onFormSubmit, 
         <span className="card__type">{card.type}</span>
       </div>
       <div className="card__body">
-        <CardBody card={card} onCite={onCite} onDecide={onDecide} canDecide={canDecide} onFormSubmit={onFormSubmit}
+        <CardBody card={card} onCite={onCite} onDecide={onDecide} canDecide={canDecide} persona={persona} onFormSubmit={onFormSubmit}
           formDrafts={formDrafts} onFormDraftChange={onFormDraftChange} />
       </div>
     </div>
   );
 }
 
-function CardBody({ card, onCite, onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange }: CardProps) {
+function CardBody({ card, onCite, onDecide, canDecide, persona = 'bank', onFormSubmit, formDrafts, onFormDraftChange }: CardProps) {
   switch (card.type) {
     case 'metric':
-      return <MetricBody card={card} onCite={onCite} />;
+      return <MetricBody card={card} onCite={onCite} persona={persona} />;
     case 'checklist':
       return <ChecklistBody card={card} />;
     case 'options':
@@ -93,7 +96,7 @@ function mapMetricLabel(raw: string): string {
   return out;
 }
 
-function MetricBody({ card, onCite }: { card: Card; onCite?: CiteFn }) {
+function MetricBody({ card, onCite, persona = 'bank' }: { card: Card; onCite?: CiteFn; persona?: Persona }) {
   const items = cardItems(card);
   if (items.length === 0) return <EmptyBody />;
   // có item nào có threshold không → hiện cột Ngưỡng + header phân tách (DF-A-06: value vs threshold dính nhau).
@@ -121,11 +124,24 @@ function MetricBody({ card, onCite }: { card: Card; onCite?: CiteFn }) {
           // render Y HỆT trước đây (backward-compat N3, card cũ Q01..Q20 không đổi 1 pixel).
           const basis = itemField<string>(it, 'basis');
           const declared = basis === 'declared';
+          // T-glossary (D-71): tên chỉ tiêu — bank giữ raw + hover explain; customer dịch nếu tên
+          // CHỈ chứa thuật ngữ trần ("DSCR"/"DSCR (...)"); tên có câu chữ khác quanh thuật ngữ →
+          // giữ nguyên (N3 — tránh mangle câu agent tự soạn không theo pattern lường trước).
+          const term = findTerm(nameRaw);
+          const nameLabel = mapMetricLabel(nameRaw);
+          const showTranslatedName = term && persona === 'customer' && isBareTerm(nameRaw, term);
+          const nameTitle = term && persona === 'bank' ? termExplain(term) : undefined;
+          // value dạng enum/status THÔ (string, vd "ELIGIBLE") — bank giữ raw+hover; customer dịch.
+          // value SỐ (DSCR=1.513…) không khớp khoá nào trong STATUS_LABEL → renderValue bình thường.
+          const rawValue = itemField(it, 'value');
+          const valueIsStatusStr = typeof rawValue === 'string' && statusExplain(rawValue) != null;
+          const valueDisplay = valueIsStatusStr ? statusLabel(rawValue as string, persona) : renderValue(rawValue);
+          const valueTitle = valueIsStatusStr && persona === 'bank' ? statusExplain(rawValue as string) : undefined;
           return (
             <tr key={i} className={declared ? 'card-metric__row--declared' : undefined}>
-              <td className="card-metric__name">{mapMetricLabel(nameRaw)}</td>
-              <td className="card-metric__value">
-                {renderValue(itemField(it, 'value'))}
+              <td className="card-metric__name" title={nameTitle}>{showTranslatedName ? termLabel(term, persona) : nameLabel}</td>
+              <td className="card-metric__value" title={valueTitle}>
+                {valueDisplay}
                 {declared && (
                   <span
                     className="badge badge--warn card-metric__basis"
