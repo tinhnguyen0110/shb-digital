@@ -3,6 +3,52 @@
 > ① VƯỢT-SPEC: tình huống spec không lường. ② TỰ-QUYẾT: phương án agent chốt khi vắng người.
 > Format: `quyết gì — vì sao — cách đổi`. NGƯỜI đọc lại async + override (human-wins).
 > Entry đã tiêu hóa vào kit thì xoá — sổ chỉ giữ quyết định CÒN SỐNG (lịch sử đầy đủ: git log).
+> **Số hiệu D-NN là DUY NHẤT, không tái dùng** (D-74 §3: cấp số lúc COMMIT, không lúc viết —
+> tránh đua số giữa agent song song). Quyết định RIÊNG BIỆT liên quan tới decision cũ dùng hậu
+> tố chữ (`D-28b`, `D-28c`, `D-68c`) — vẫn là entry ĐỘC LẬP, không phải cùng 1 quyết định.
+> Ghi chú/đóng-lại của CHÍNH decision cũ (không phải quyết định mới) → viết THÊM VÀO entry gốc,
+> không mở bullet `D-NN` mới cùng số (kể cả kèm nhãn ĐÓNG/THI HÀNH) — tránh false-duplicate khi
+> rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
+> cùng số bare (không hậu tố chữ).
+
+- **D-71 · T-glossary: Việt-hoá mặt hiển thị — persona-aware, nguồn từ glossary.md, KHÔNG parse lời
+  văn agent** (frontend tự quyết theo yêu cầu team-lead 23/8) — user chốt "trả ra user những viết
+  tắt/id không hiểu, nên mapping thân thiện". Đo 20 transcript: 445 lượt rò rỉ/20 ca (mã C9xx/L0xx/
+  COL9xx/APPxx · enum CIC/DSCR/LTV/eligible/lane/needs_info/human_review_required · tên tool
+  cust_get/credit_assess/...). Module mới `frontend/src/glossary.ts` (cạnh `roles.ts`, cùng pattern
+  `Record<string,string> + ?? raw`), 4 nhóm khoá:
+  - `FIELD_LABEL`/`TOOL_LABEL` — dịch **CẢ HAI CỬA** (khoá kỹ thuật snake_case, không phải "tiếng
+    nghề" RM cần giữ — application_id→"Mã hồ sơ", cust_get→"Tra hồ sơ khách hàng"...). Áp ở
+    `ApprovalPanel` (action + item label) và `CitationChip` (pill nguồn — team-lead chốt rõ "hiện
+    nhãn Việt, GIỮ tên tool làm khoá trace": text hiển thị đổi, `data-testid`/`onClick` param VẪN
+    raw `source` → CiteTrace (D-81/T-cite) KHÔNG đứt đường trace, verify bằng test + Chrome thật).
+  - `STATUS_LABEL`/`TERM_LABEL` (+ `*_EXPLAIN` cho hover) — **persona-aware** (team-lead chốt):
+    cửa ngân hàng (role `user`/`admin`) GIỮ RAW + hover giải thích; cửa khách (role `customer`) DỊCH
+    HẲN. `personaOf(role)` 1 hàm dùng chung, thread qua `Workspace→Canvas→CardRenderer→MetricBody`
+    (prop `persona`, default `'bank'` — backward-compat card/test cũ không truyền persona).
+  - Định nghĩa *_EXPLAIN rút từ `deploy/seed/wiki/chung/glossary.md` (nguồn sự thật, KHÔNG viết
+    định nghĩa thứ hai) — chép ý ngắn gọn, không đổi nghĩa.
+  - **An toàn chống mangle (N3/§15):** `TERM_LABEL` chỉ áp khi tên chỉ tiêu CHỈ chứa thuật ngữ trần
+    (`isBareTerm` — "DSCR" hoặc "DSCR (...)"); tên có câu chữ agent tự soạn quanh thuật ngữ → GIỮ
+    NGUYÊN, không đoán/cắt ghép. `STATUS_LABEL` chỉ khớp value EXACT (case-insensitive, so sánh cả
+    chuỗi) — value dạng cụm dài agent tự soạn (vd thực tế gặp `"Consumer (unsecured)"` thay vì
+    `"consumer"` trần) → KHÔNG khớp, fallback nguyên bản. **Biết trước, chấp nhận:** độ phủ hẹp hơn
+    lý tưởng (vd "Nhóm CIC" không dịch vì không phải CIC trần, "Consumer (unsecured)" không dịch) —
+    đổi lại: KHÔNG BAO GIỜ mangle câu chữ agent tự soạn thành vô nghĩa. Siết coverage sau nếu cần
+    (thêm pattern khớp), không phải việc phá vỡ safety-first.
+  - **KHÔNG map lời văn bong bóng chat** (SPEC §15 "Parse text agent ra card") — CHỈ áp field có cấu
+    trúc (card.items[].name/value, card.action, approval.items[].label, citation source). Tờ trình/
+    document card (nội dung agent soạn) GIỮ NGUYÊN — việc dịch prose là backend-2/SKILL, không phải
+    FE.
+  - **Mã thực thể → tên (C902→Trần Minh Khoa):** KHÔNG làm — kiểm thấy card/approval payload hiện
+    tại (Workspace canvas, khác `ApprovalDisplay` của Control Tower đã enrich sẵn T14) KHÔNG có field
+    tên đi kèm id để FE ghép (đúng "KHÔNG hardcode bảng mã→tên ở FE" — không tự bịa). Card *title*
+    ĐÃ có tên do SKILL tự viết ("Thẩm định tín dụng — Trần Minh Khoa (C902)") — đủ dùng, không cần
+    FE ghép thêm ở field khác. Nếu sau này BE emit thêm field tên đi kèm id trong item cấu trúc →
+    làm tiếp, không cần đổi kiến trúc (chỉ thêm 1 nhánh đọc field trong cardUtil).
+  — cách đổi: nới độ phủ STATUS_LABEL/TERM_LABEL bằng cách thêm pattern trong `glossary.ts` (regex
+  lỏng hơn `isBareTerm`), hoặc đổi field/tool nào không dịch nữa — 1 dòng trong map tương ứng.
+
 
 - **D-74 · Đổi DEV SERVER canonical: BE `:8888`, FE `:5555` — THAY THẾ D-38 (`:8000`/`:5173`), không
   phải thêm port thứ hai** (user lệnh trực tiếp trong phiên eval 23/8 — §8 lệnh user thắng CLAUDE.md;
@@ -24,7 +70,7 @@
   check, dòng FE dev, ghi chú e2e/browser) + thêm entry DECISIONS mới nói rõ THAY THẾ D-74, đừng chỉ
   sửa tại chỗ không ghi log — bài học chính của entry này là "đổi mà không ghi" gây hại thật.
 
-- **D-70 · T-cite (EVAL-Q02 finding): card metric `basis` field + citation chip trỏ về audit thật —
+- **D-81 · T-cite (EVAL-Q02 finding): card metric `basis` field + citation chip trỏ về audit thật —
   2 quyết gu-thẩm-mỹ/kỹ thuật FE (frontend tự quyết 23/8, theo yêu cầu team-lead)** — (a) **field tên
   `basis: "verified"|"declared"|"system"`** (team-lead chốt tên, KHÔNG phải `verified: bool` — mở
   đường nguồn khác sau). Hình thức hiển thị do FE tự chọn: badge `⚠ Kê khai` (tone `--warn`, cùng họ
@@ -46,8 +92,12 @@
   (không crash, theo đúng pattern SubAgentView đã có), không giả vờ có dữ liệu. — cách đổi: đổi
   vị trí/hình badge (CSS 1 chỗ `.card-metric__basis`); muốn điều hướng sang Control Tower thay vì
   trace tại chỗ → đổi `CiteTrace.tsx` thành `<a href>`, cần nới quyền audit cho khách trước (D-56).
+  *(Renumber 23/8: entry này ban đầu ghi nhầm là D-70, đụng số với D-70 thật "S16 spark shape"
+  (dưới, nhiều tham chiếu code — `backend/app/api/stats.py`/`test_cost_stats_t162.py`/
+  `sprints/end_sprint_16.md`) — đổi D-81 thay vì đổi cái cũ, không đổi nội dung. Architect
+  tự phát hiện lúc review, tự sửa lúc commit — theo luật mới §3 trên.)*
 
-- **D-69 · Repo private mới `shb-digital-private`, remote `private`** (user chốt 22/8, architect
+- **D-82 · Repo private mới `shb-digital-private`, remote `private`** (user chốt 22/8, architect
   thi hành) — user lệnh trực tiếp "skip repo cũ, setup repo mới private và push, đừng đụng git
   cũ": 6 commit treo (a057600 demo-polish + 5 commit docs) chỉ tồn tại ở local/working-tree VM,
   chưa lên GitHub → nguy cơ mất nếu VM bị `git checkout .`/hỏng đĩa; `origin` (repo public cũ)
@@ -60,6 +110,11 @@
   để user chốt riêng (binary vào history là một-chiều). — cách đổi: `git remote remove private`
   (gỡ liên kết) hoặc `gh repo delete tinhnguyen0110/shb-digital-private` (xoá hẳn repo, cần
   confirm) nếu user đổi ý.
+  *(Renumber 23/8: entry này ban đầu ghi nhầm là D-69, đụng số với D-69 thật "S16 T16-3 window"
+  (dưới, nhiều tham chiếu code — `backend/app/api/stats.py`/`cost.py`/`test_stats_t131.py`/
+  `sprints/end_sprint_16.md`) — đổi D-82, không đổi nội dung. Phát hiện khi rà soát trùng số
+  toàn sổ (team-lead yêu cầu 23/8) — 0 tham chiếu code ngoài nào dùng "D-69" cho nghĩa này,
+  đổi rẻ.)*
 
 - **D-68 · Retrieval PG-adapt + read-scope (T12-2)** (architect chốt 19/7, backend thi hành) —
   (a) **memoryview→bytes**: psycopg2 trả cột bytea = memoryview; fn LAB notes_search làm
@@ -496,7 +551,7 @@
   từ commit HEAD mới nhất, FE + tester cùng trỏ. Kill server cũ trước khi khởi mới (tránh code cũ
   + stomp). — Đổi: nếu cần nhiều server dev song song → scope `_cleanup_orphans` theo instance-id
   (thêm cột/env), nhưng KHÔNG cần cho demo 1-worker.
-- **D-33 ĐÓNG (T2-2 concurrency test GREEN) · inline-await giữ, KHÔNG cần §6-spawn** (backend
+- **D-33b ĐÓNG (T2-2 concurrency test GREEN) · inline-await giữ, KHÔNG cần §6-spawn** (backend
   T2-2 — advisor: green đóng note, chỉ red mới license convert) — test STAGGERED 3× (`tests/
   test_concurrency_d33.py`): main-turn CHẬM giữ slot in-flight → 2 sub delay khác nhau báo
   task_done KHI main busy → mỗi task_done ĐÚNG 1 main wake, no lost/double, board consistent.
@@ -510,7 +565,7 @@
   1 tool/role, SKILL vỏ CÓ present type=options/timeline — D-35). discovered_roles = {credit,
   legal, products, operations}. Legal skill LAB KHÔNG present → legal real-card = bonus (không
   provisional cho legal S2 — D-35 nợ LAB). — Đổi: LAB đẻ products/ops thật → xoá stub (mount không đổi).
-- **D-36 THI HÀNH · Provisional present-skill `roles/<role>/SKILL.present.md` (vỏ viết, file CẠNH)
+- **D-36b THI HÀNH · Provisional present-skill `roles/<role>/SKILL.present.md` (vỏ viết, file CẠNH)
   → real-sub card GATING** (user nới ranh D-35; backend thi hành T2-1, verify live trong timebox)
   — vỏ ĐƯỢC viết bản mồi dạy sub gọi present, NHƯNG file TÁCH (`SKILL.present.md`) mark
   `<!-- PROVISIONAL — LAB đè -->`, KHÔNG sửa `SKILL.md` gốc LAB (N1 giữ). `mount_role` đọc
@@ -774,7 +829,7 @@
   đọc optional → thiếu thì không vẽ (backward). BE T16-2 khớp shape này. — Đổi: BE trả shape khác
   thì sửa `sparks` type + chỗ truyền `spark={sp?.xxx}` trong StatsOverview.
 
-- **D-71 · Ngưỡng "còn hiệu lực" xác minh việc làm = 12 tháng (eval 23/8 FIX 1)** — `credit_assess`
+- **D-75 · Ngưỡng "còn hiệu lực" xác minh việc làm = 12 tháng (eval 23/8 FIX 1)** — `credit_assess`
   giờ TỰ tra `employment_records`; `verified_at` cũ hơn ngưỡng này (dù `status='active'`) → coi
   như CHƯA xác minh, cấm `verdict=eligible`. Lưu ở `assumptions.employment_verification_max_age_months`
   (đã INSERT vào `shb`, KHÔNG đụng `shb_test` — code có default 12 khi thiếu row nên `shb_test`
@@ -783,13 +838,16 @@
   tháng đủ rộng để không tự phá seed cũ, đủ hẹp để bắt case `expired`/2024 thật). — Đổi: sửa 1
   dòng `UPDATE assumptions SET value=... WHERE key='employment_verification_max_age_months'`
   trên `shb` (và `shb_test` nếu muốn, dù không bắt buộc) — không cần sửa code.
-- **D-72 · DN (kind=business) KHÔNG bị chặn bởi bất biến FIX 1** — `employment_records` chỉ áp cho
+  *(Renumber 23/8: entry này ban đầu ghi nhầm là D-71, đụng số với D-71 thật của frontend
+  T-glossary cùng ngày — đổi D-75, không đổi nội dung.)*
+- **D-76 · DN (kind=business) KHÔNG bị chặn bởi bất biến FIX 1** — `employment_records` chỉ áp cho
   khách CÁ NHÂN (hint tool đã ghi "DN thường không có" từ trước). DN tiếp tục dùng
   `businesses.annual_revenue/12` làm income, `incomeSource` chỉ đổi chữ nói rõ "hệ chưa có xác
   minh BCTC" — KHÔNG có primitive xác minh BCTC nào được thêm (ngoài SPEC §14, giữ nguyên hiện
   trạng, chỉ vá đúng khe hở khách cá nhân mà eval bắt được). — Đổi: nếu sau này SPEC thêm xác
   minh BCTC DN, sửa nhánh `elif kind == "business"` trong `credit_assess`.
-- **D-73 · Sửa `credit.py`/`retrieval.py` Ở LAB TRƯỚC rồi re-sync byte-identical sang vỏ (đúng
+  *(Renumber 23/8, từ D-72 — xem D-75.)*
+- **D-77 · Sửa `credit.py`/`retrieval.py` Ở LAB TRƯỚC rồi re-sync byte-identical sang vỏ (đúng
   nghi thức D-58), KHÔNG commit trong repo LAB** — áp cho cả 2 fix chạm vùng khoá: FIX 1
   (`credit_assess` — test `test_f2_credit_section_byte_identical_lab` canh) và FIX 3 (`_cite()`
   + `SCHEMAS_RETRIEVAL` trong `retrieval.py`, không có test khoá tự động nhưng theo đúng tinh
@@ -808,3 +866,4 @@
   KHÔNG có C901-C910 (vd sau khi export/backup riêng chúng) nếu cần đồng bộ hoàn toàn nguồn
   LAB↔`shb`; hiện tại `shb` là hợp lưu 2 nguồn (seed_from_lab cho phần cũ + insert tay cho
   C901-C910) — chấp nhận được vì mục đích là data lab, không phải data thật.
+  *(Renumber 23/8, từ D-73 — xem D-75.)*
