@@ -78,6 +78,25 @@ def _owner_name(c: sqlite3.Connection, owner_id: str) -> str:
     return r["n"] if r else owner_id
 
 
+# eval 23/8 (1) — SPEC §15 "TÊN cho model, ID cho code": P0xx/COL9xx trần rò ra lời văn agent
+# (đo 16 + 8 lượt/20 ca). ops_app_get kèm tên gói + nhãn tài sản, id vẫn giữ nguyên cho code/trace.
+def _product_name(c: sqlite3.Connection, product_id: str | None) -> str | None:
+    if not product_id:
+        return None
+    r = _one(c, "SELECT name AS n FROM products WHERE id=?", (product_id,))
+    return r["n"] if r else product_id
+
+
+_COLLATERAL_TYPE_VN = {"house": "Nhà", "land": "Đất", "car": "Ô tô"}
+
+
+def _collateral_label(c: sqlite3.Connection, collateral_id: str | None) -> str | None:
+    if not collateral_id:
+        return None
+    r = _one(c, "SELECT type AS t FROM collaterals WHERE id=?", (collateral_id,))
+    return _COLLATERAL_TYPE_VN.get(r["t"], r["t"]) if r else collateral_id
+
+
 def _gate_check(conn: sqlite3.Connection, app: dict) -> tuple[list[str], list[dict], dict | None]:
     """Trả (blockers, steps, executed_dsb) — 1 nguồn sự thật cho cả ops_plan lẫn ops_disburse."""
     blockers: list[str] = []
@@ -109,15 +128,21 @@ def ops_app_get(conn: sqlite3.Connection, application_id: str) -> dict[str, Any]
     """Hồ sơ vận hành MỘT application: trạng thái + cổng + thủ tục + biên nhận đã có."""
     app = _one(conn, "SELECT * FROM applications WHERE id=?", (application_id,))
     if not app:
-        ids = [r["id"] for r in _rows(conn, "SELECT id FROM applications ORDER BY id")]
+        # eval 23/8 (thói quen nguy hiểm — architect/team-lead bắt trước khi lộ): KHÔNG liệt kê
+        # TOÀN BỘ mã application trong hint — đó là rò rỉ danh sách hồ sơ người khác chờ sẵn, chỉ
+        # cần 1 tool mới quên bọc read_scope là lộ. Không nêu id nào cả, chỉ hướng dẫn cách tra đúng.
         return {"found": False, "asOf": _now(),
-                "hint": f"Không có application '{application_id}'. Hiện có: {ids}."}
+                "hint": f"Không có application '{application_id}'. Kiểm lại mã hồ sơ; nếu không rõ "
+                        "mã, dùng ops_my_applications (không cần mã) hoặc ops_plan."}
     blockers, steps, dsb = _gate_check(conn, app)
     return {"found": True, "asOf": _now(),
-            "item": {"applicationId": app["id"], "ownerId": app["owner_id"],
-                     "ownerName": _owner_name(conn, app["owner_id"]),
+            "item": {"ownerName": _owner_name(conn, app["owner_id"]), "applicationId": app["id"],
+                     "ownerId": app["owner_id"],
+                     "productName": _product_name(conn, app["product_id"]),
                      "productId": app["product_id"], "loanAmountVnd": app["loan_amount_vnd"],
-                     "loanType": app["loan_type"], "collateralId": app["collateral_id"],
+                     "loanType": app["loan_type"],
+                     "collateralLabel": _collateral_label(conn, app["collateral_id"]),
+                     "collateralId": app["collateral_id"],
                      "status": app["status"],
                      "gates": {"creditOk": bool(app["credit_ok"]), "legalOk": bool(app["legal_ok"]),
                                "humanApproval": app["human_approval"],
@@ -125,7 +150,61 @@ def ops_app_get(conn: sqlite3.Connection, application_id: str) -> dict[str, Any]
                      "procedureSteps": steps, "disbursement": dsb,
                      "blockers": blockers, "computedBy": "server"},
             "hint": ("Lộ trình còn lại + việc kế → ops_plan. Giải ngân → ops_disburse (server tự "
-                     "gác cổng — đừng tự kết luận đủ/thiếu điều kiện).")}
+                     "gác cổng — đừng tự kết luận đủ/thiếu điều kiện). Với KHÁCH: CẤM hứa THỜI GIAN "
+                     "xử lý ('nhanh nhất có thể'/'trong ngày') — hệ không có SLA nào ở đây.")}
+
+
+def _next_action(app: dict, blockers: list[str], steps: list[dict], dsb: dict | None) -> str:
+    """1 nguồn sự thật cho câu 'bước kế tiếp' — DÙNG CHUNG bởi ops_plan VÀ ops_my_applications
+    (eval 23/8 K13/K14) để 2 tool không kể 2 câu chuyện khác nhau về cùng 1 hồ sơ."""
+    if dsb:
+        return "không còn gì — hồ sơ ĐÃ giải ngân, lưu biên nhận"
+    if app["status"] == "rejected" or app["human_approval"] == "denied":
+        return "đóng hồ sơ — đã từ chối; muốn vay lại phải mở hồ sơ mới"
+    if not app["legal_ok"] or not app["credit_ok"]:
+        return "chờ phòng chuyên môn xử lý xong cổng đang thiếu (xem blockers) — Ops không làm hộ"
+    if app["human_approval"] == "pending":
+        return "chờ cấp thẩm quyền ký phiếu duyệt — không được vượt"
+    if any(s["status"] != "done" for s in steps):
+        pend = [s["step"] for s in steps if s["status"] != "done"]
+        return f"hoàn tất thủ tục: {pend} → rồi mới ops_disburse"
+    return "đủ điều kiện — thực hiện ops_disburse (số tiền phải khớp hồ sơ)"
+
+
+def ops_my_applications(conn: sqlite3.Connection, owner_id: str | None = None) -> dict[str, Any]:
+    """Liệt kê TOÀN BỘ hồ sơ vay của MỘT chủ — 'hồ sơ (của tôi) tới đâu rồi', KHÔNG cần biết mã
+    application (eval 23/8 K13/K14: khách không bao giờ biết APP0xx/L0xx, hỏi mã = ngõ cụt).
+    owner_id: ca KHÁCH — VỎ TỰ BƠM từ phiên đăng nhập (mount/read_scope.py OWNER_INJECT_TOOLS),
+    agent gọi TRỐNG là đủ, tham số này bị GHI ĐÈ nếu có (không truyền được id thì không truyền
+    SAI id). Ca NGÂN HÀNG — truyền owner_id như tool khác (không bị vỏ đụng, is_customer=False)."""
+    if not owner_id:
+        return {"code": "bad_param", "message": "owner_id rỗng",
+                "hint": "Ca NGÂN HÀNG: truyền owner_id của khách cần xem. Ca KHÁCH: hệ tự bơm từ "
+                        "phiên đăng nhập — rỗng nghĩa là tài khoản CHƯA gắn hồ sơ khách (dùng "
+                        "present_form để thu hồ sơ trước).",
+                "retryable": True, "asOf": _now()}
+    owner_name = _owner_name(conn, owner_id)
+    apps = _rows(conn, "SELECT * FROM applications WHERE owner_id=? ORDER BY created_at DESC", (owner_id,))
+    if not apps:
+        return {"found": True, "asOf": _now(), "ownerName": owner_name, "ownerId": owner_id,
+                "applications": [],
+                "hint": f"'{owner_name}' ({owner_id}) hiện KHÔNG có hồ sơ vay nào trong hệ thống."}
+    items = []
+    for app in apps:
+        blockers, steps, dsb = _gate_check(conn, app)
+        items.append({
+            "productName": _product_name(conn, app["product_id"]),
+            "applicationId": app["id"], "productId": app["product_id"],
+            "loanAmountVnd": app["loan_amount_vnd"], "loanType": app["loan_type"],
+            "status": app["status"], "blockers": blockers,
+            "nextAction": _next_action(app, blockers, steps, dsb), "computedBy": "server",
+        })
+    return {"found": True, "asOf": _now(), "ownerName": owner_name, "ownerId": owner_id,
+            "applications": items,
+            "hint": ("blockers/nextAction do SERVER tính — trích thẳng. Nhiều hồ sơ → liệt kê HẾT, "
+                     "KHÔNG tự chọn 1 cái. Chi tiết pháp lý/cổng đầy đủ 1 hồ sơ → ops_app_get(applicationId). "
+                     "Giấy tờ cần chuẩn bị theo loanType → legal_check_docs (Legal). Với KHÁCH: CẤM "
+                     "hứa THỜI GIAN xử lý — hệ không có SLA nào ở đây.")}
 
 
 def ops_plan(conn: sqlite3.Connection, application_id: str) -> dict[str, Any]:
@@ -135,19 +214,7 @@ def ops_plan(conn: sqlite3.Connection, application_id: str) -> dict[str, Any]:
         return {"found": False, "asOf": _now(),
                 "hint": f"Không có application '{application_id}'. Tra danh sách: ops_app_get."}
     blockers, steps, dsb = _gate_check(conn, app)
-    if dsb:
-        next_action = "không còn gì — hồ sơ ĐÃ giải ngân, lưu biên nhận"
-    elif app["status"] == "rejected" or app["human_approval"] == "denied":
-        next_action = "đóng hồ sơ — đã từ chối; muốn vay lại phải mở hồ sơ mới"
-    elif not app["legal_ok"] or not app["credit_ok"]:
-        next_action = "chờ phòng chuyên môn xử lý xong cổng đang thiếu (xem blockers) — Ops không làm hộ"
-    elif app["human_approval"] == "pending":
-        next_action = "chờ cấp thẩm quyền ký phiếu duyệt — không được vượt"
-    elif any(s["status"] != "done" for s in steps):
-        pend = [s["step"] for s in steps if s["status"] != "done"]
-        next_action = f"hoàn tất thủ tục: {pend} → rồi mới ops_disburse"
-    else:
-        next_action = "đủ điều kiện — thực hiện ops_disburse (số tiền phải khớp hồ sơ)"
+    next_action = _next_action(app, blockers, steps, dsb)
     return {"found": True, "asOf": _now(),
             "item": {"applicationId": app["id"], "status": app["status"], "blockers": blockers,
                      "remainingSteps": [s["step"] for s in steps if s["status"] != "done"],
@@ -155,7 +222,9 @@ def ops_plan(conn: sqlite3.Connection, application_id: str) -> dict[str, Any]:
                      "assumptionsUsed": {"disburse_requires":
                                          "credit_ok, legal_ok, human_approval_resolved, procedures_done"
                                          " (assumptions, gia-thuyet-ops)"}},
-            "hint": "nextAction do server tính — trích thẳng, không tự chế lộ trình."}
+            "hint": "nextAction do server tính — trích thẳng, không tự chế lộ trình. Với KHÁCH: CẤM "
+                    "hứa THỜI GIAN xử lý ('nhanh nhất có thể'/'trong ngày') — chỉ nói nextAction + "
+                    "blockers đúng như trên, không thêm cam kết tốc độ hệ không có."}
 
 
 def ops_disburse(conn: sqlite3.Connection, application_id: str, amount_vnd: float,
@@ -232,10 +301,18 @@ def ops_disburse(conn: sqlite3.Connection, application_id: str, amount_vnd: floa
 # ── Aggregate REGISTRY/ANNOTATIONS/SCHEMAS (từ missions/shb-132/tools/server.py — nguyên văn) ──
 # ops_disburse trong app/orch/gated.GATED_WHITELIST (name-match) → mount_role áp gated() wrapper,
 # KHÔNG chạy qua run_labpack_fn thường (xem docstring seam trên). ops_app_get/ops_plan read-only.
-REGISTRY = {"ops_app_get": ops_app_get, "ops_plan": ops_plan, "ops_disburse": ops_disburse}
+# ops_my_applications (eval 23/8 K13/K14, TỰ VIẾT ở vỏ — LAB chưa có, KHÔNG phải re-sync): owner_id
+# ca KHÁCH do mount/read_scope.py OWNER_INJECT_TOOLS bơm — xem docstring hàm.
+REGISTRY = {
+    "ops_app_get": ops_app_get,
+    "ops_plan": ops_plan,
+    "ops_my_applications": ops_my_applications,
+    "ops_disburse": ops_disburse,
+}
 ANNOTATIONS = {
     "ops_app_get": {"readOnlyHint": True},
     "ops_plan": {"readOnlyHint": True},
+    "ops_my_applications": {"readOnlyHint": True},
     "ops_disburse": {"readOnlyHint": False, "idempotentHint": False},  # gated (§4.4)
 }
 SCHEMAS: dict[str, Any] = {
@@ -244,6 +321,14 @@ SCHEMAS: dict[str, Any] = {
                   "người-ký/thủ-tục) + biên nhận đã có + blockers server-tính. KHÔNG trả lộ-trình-"
                   "việc-kế (ops_plan) · KHÔNG giải ngân (ops_disburse). Read-only."),
         "params": {"application_id": {"type": "str", "required": True, "desc": "vd 'APP01'"}}},
+    "ops_my_applications": {
+        "mô tả": ("LIỆT KÊ TOÀN BỘ hồ sơ vay của MỘT chủ — dùng khi khách hỏi 'hồ sơ (của tôi) tới "
+                  "đâu rồi' mà KHÔNG có mã application. Ca KHÁCH: BỎ TRỐNG owner_id — hệ TỰ BƠM chủ "
+                  "hồ sơ từ phiên đăng nhập, không cần và KHÔNG ĐƯỢC tự đoán/hỏi khách mã hồ sơ. Ca "
+                  "NGÂN HÀNG: truyền owner_id của khách cần xem. Trả nextAction/blockers từng hồ sơ "
+                  "— cùng logic ops_plan. Chi tiết đầy đủ 1 hồ sơ → ops_app_get. Read-only."),
+        "params": {"owner_id": {"type": "str", "default": None,
+                                "desc": "CA KHÁCH: bỏ trống (hệ tự bơm). CA NGÂN HÀNG: id khách/DN cần xem."}}},
     "ops_plan": {
         "mô tả": ("LỘ TRÌNH còn lại tới giải ngân — server tính blockers + remainingSteps +"
                   " nextAction từ 4 cổng. Trích nguyên văn, cấm tự chế lộ trình. Read-only."),
@@ -291,3 +376,17 @@ SCHEMAS["disburse"] = {
         "amount": {"type": "float", "required": True,
                    "desc": "số tiền giải ngân (VND) — BẮT BUỘC số thật; thiếu → hỏi lại, KHÔNG truyền 0"},
     }}
+
+
+# D-87 (adapt fulfill-app/backend-v3): hướng dẫn ĐI CÙNG tool — mount_role() CHỈ append block này
+# vào skill khi tool tương ứng THỰC SỰ có trong REGISTRY đang mount (N3: mount_role chỉ NỐI CHUỖI,
+# không hiểu nội dung). Bắt đầu HẸP — chỉ ops_my_applications (eval khách 23/8 K13/K14), không
+# refactor cả SKILL.md. Xem roles/credit/functions.py cho cặp cust_get.
+MOUNT_HINTS: dict[str, str] = {
+    "ops_my_applications": (
+        "\n\n## LƯU Ý TOOL ops_my_applications\nKhách hỏi hồ sơ vay của mình 'tới đâu rồi' mà "
+        "KHÔNG cho mã hồ sơ (khách không biết mã APP0xx/L0xx) → gọi ops_my_applications NGAY, "
+        "KHÔNG hỏi khách mã hồ sơ, KHÔNG tự đoán/bịa mã. Ca khách: BỎ TRỐNG owner_id (hệ tự bơm "
+        "chủ hồ sơ từ phiên đăng nhập — truyền tay cũng bị ghi đè)."
+    ),
+}

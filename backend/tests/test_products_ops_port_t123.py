@@ -115,7 +115,11 @@ def test_mount_operations_exposes_three_tools_v1_skill_branded():
     tool_names = {a.rsplit("__", 1)[-1] for a in allowed}
     # HOTFIX F3: +disburse (loans-based, đường demo chính) re-mount cạnh 3 ops CERTIFIED. Đổi 3→4
     # CÓ CHỦ ĐÍCH (T12-3 làm mất disburse khỏi mount → demo money-path L001 gãy).
-    assert tool_names == {"ops_app_get", "ops_plan", "ops_disburse", "disburse"}, f"phải đủ 4 tool: {tool_names}"
+    # eval 23/8 K13/K14: +ops_my_applications (chủ hồ sơ → hồ sơ của họ, owner_id vỏ tự bơm ca
+    # khách) — đổi 4→5 CÓ CHỦ ĐÍCH.
+    assert tool_names == {"ops_app_get", "ops_plan", "ops_my_applications", "ops_disburse", "disburse"}, (
+        f"phải đủ 5 tool: {tool_names}"
+    )
     assert "v1" in skill[:200], "SKILL phải là bản v1 (LAB certify version)"
     _assert_no_shb_outside_d61_comment(skill)
     assert "BANK Digital" in skill, "D-61: danh xưng phải là 'BANK Digital'"

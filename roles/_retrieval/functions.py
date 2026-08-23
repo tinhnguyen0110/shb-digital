@@ -196,8 +196,8 @@ def legal_related_exposure(conn: sqlite3.Connection, owner_id: str,
     if new_loan_vnd < 0:
         return {"code": "bad_param", "message": "new_loan_vnd âm — không có khoản vay âm",
                 "hint": "truyền số VND ≥ 0", "retryable": False, "asOf": _now()}
-    ent = _one(conn, "SELECT id FROM customers WHERE id=?", (owner_id,)) or \
-          _one(conn, "SELECT id FROM businesses WHERE id=?", (owner_id,))
+    ent = _one(conn, "SELECT id, full_name AS name FROM customers WHERE id=?", (owner_id,)) or \
+          _one(conn, "SELECT id, name FROM businesses WHERE id=?", (owner_id,))
     if not ent:
         return {"found": False, "asOf": _now(),
                 "hint": f"Không có owner '{owner_id}'. Lấy id: cust_search(q=...)."}
@@ -217,6 +217,12 @@ def legal_related_exposure(conn: sqlite3.Connection, owner_id: str,
         (owner_id, owner_id))
     members = [owner_id] + [e["node"] for e in edges]
     q = ",".join("?" * len(members))
+    # eval 23/8 (1) — SPEC §15 "TÊN cho model, ID cho code": tên từng thành viên nhóm liên quan,
+    # id vẫn giữ nguyên cho code/trace.
+    member_names = {r["id"]: r["name"] for r in _rows(
+        conn, f"SELECT id, full_name AS name FROM customers WHERE id IN ({q})", tuple(members))}
+    member_names.update({r["id"]: r["name"] for r in _rows(
+        conn, f"SELECT id, name FROM businesses WHERE id IN ({q})", tuple(members))})
     loans = _rows(conn, f"SELECT owner_id, loan_id, outstanding FROM loans"
                         f" WHERE owner_id IN ({q}) AND status='active'", tuple(members))
     group_outstanding = sum(l["outstanding"] for l in loans)
@@ -228,8 +234,9 @@ def legal_related_exposure(conn: sqlite3.Connection, owner_id: str,
     group_cap = float(a.get("related_group_cap_pct", 0.25)) * equity
     own = sum(l["outstanding"] for l in loans if l["owner_id"] == owner_id)
     total_if = group_outstanding + float(new_loan_vnd or 0)
-    return {"found": True, "asOf": _now(), "owner": owner_id,
-            "group_members": [{"id": e["node"], "relation": e["via"], "level": e["lvl"]}
+    return {"found": True, "asOf": _now(), "ownerName": ent["name"], "owner": owner_id,
+            "group_members": [{"name": member_names.get(e["node"], e["node"]), "id": e["node"],
+                               "relation": e["via"], "level": e["lvl"]}
                               for e in edges],
             "loans_in_group": loans,
             "own_outstanding_vnd": own,

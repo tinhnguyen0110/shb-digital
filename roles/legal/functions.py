@@ -37,6 +37,12 @@ def _one(c: sqlite3.Connection, sql: str, args: tuple) -> dict | None:
     return dict(r) if r else None
 
 
+# eval 23/8 (1) — SPEC §15 "TÊN cho model, ID cho code" áp cho THỰC THỂ: C9xx/COL9xx trần rò
+# ra lời văn agent (đo 74 + 8 lượt/20 ca). Mọi tool legal_* dưới đây kèm ownerName dẫn đầu —
+# id vẫn giữ nguyên cho code/trace. Tài sản không có tên riêng — dịch type sang tiếng Việt.
+_COLLATERAL_TYPE_VN = {"house": "Nhà", "land": "Đất", "car": "Ô tô"}
+
+
 def legal_check_docs(conn: sqlite3.Connection, owner_id: str, loan_type: str = "consumer",
                      collateral_id: str | None = None) -> dict[str, Any]:
     """Checklist giấy tờ 2 TẦNG (nhân thân owner + tài sản) + pháp lý tài sản. Server đối chiếu
@@ -44,8 +50,8 @@ def legal_check_docs(conn: sqlite3.Connection, owner_id: str, loan_type: str = "
     if loan_type not in ("consumer", "secured"):
         return {"code": "bad_enum", "message": f"loan_type '{loan_type}' không hợp lệ",
                 "hint": "consumer | secured", "retryable": False, "asOf": _now()}
-    ent = _one(conn, "SELECT id FROM customers WHERE id=?", (owner_id,)) or \
-          _one(conn, "SELECT id FROM businesses WHERE id=?", (owner_id,))
+    ent = _one(conn, "SELECT id, full_name AS name FROM customers WHERE id=?", (owner_id,)) or \
+          _one(conn, "SELECT id, name FROM businesses WHERE id=?", (owner_id,))
     if not ent:
         return {"found": False, "asOf": _now(),
                 "hint": f"Không có owner '{owner_id}'. Lấy id: cust_search(q=...)."}
@@ -63,7 +69,7 @@ def legal_check_docs(conn: sqlite3.Connection, owner_id: str, loan_type: str = "
     legal_flags: list[str] = []
     col_info = None
     if collateral_id:
-        col = _one(conn, "SELECT id, owner_id, docs_status FROM collaterals WHERE id=?", (collateral_id,))
+        col = _one(conn, "SELECT id, owner_id, type, docs_status FROM collaterals WHERE id=?", (collateral_id,))
         if not col:
             return {"found": False, "asOf": _now(),
                     "hint": f"Không có collateral '{collateral_id}'. Xem tài sản của owner trong cust_get."}
@@ -73,7 +79,8 @@ def legal_check_docs(conn: sqlite3.Connection, owner_id: str, loan_type: str = "
                     "hint": "Dùng tài sản của chính owner (cust_get).", "retryable": False, "asOf": _now()}
         cl = _one(conn, "SELECT dispute_status, zoning_status, note FROM collateral_legal "
                         "WHERE collateral_id=?", (collateral_id,))
-        col_info = {"id": collateral_id, "docs_status": col["docs_status"], **(cl or {})}
+        col_info = {"typeLabel": _COLLATERAL_TYPE_VN.get(col["type"], col["type"]),
+                    "id": collateral_id, "type": col["type"], "docs_status": col["docs_status"], **(cl or {})}
         if col["docs_status"] != "complete":
             legal_flags.append(f"collateral_docs:{col['docs_status']}")
         if cl and cl["dispute_status"] == "disputed":
@@ -85,7 +92,7 @@ def legal_check_docs(conn: sqlite3.Connection, owner_id: str, loan_type: str = "
     verdict = "blocked" if blocked else ("needs_docs" if (hard_missing or legal_flags) else "clear")
     return {
         "found": True, "asOf": _now(),
-        "item": {"ownerId": owner_id, "loanType": loan_type, "verdict": verdict,
+        "item": {"ownerName": ent["name"], "ownerId": owner_id, "loanType": loan_type, "verdict": verdict,
                  "docChecklist": {"required": [r["doc_code"] for r in reqs],
                                   "missing": missing},
                  "collateral": col_info, "legalFlags": legal_flags, "computedBy": "server"},
@@ -103,8 +110,8 @@ def legal_check_compliance(conn: sqlite3.Connection, owner_id: str, purpose_code
         return {"code": "invalid_param", "message": "purpose_code rỗng",
                 "hint": "Truyền mã mục đích thật, vd 'business_expansion'/'bds_speculation'.",
                 "retryable": True, "asOf": _now()}
-    ent = _one(conn, "SELECT id FROM customers WHERE id=?", (owner_id,)) or \
-          _one(conn, "SELECT id FROM businesses WHERE id=?", (owner_id,))
+    ent = _one(conn, "SELECT id, full_name AS name FROM customers WHERE id=?", (owner_id,)) or \
+          _one(conn, "SELECT id, name FROM businesses WHERE id=?", (owner_id,))
     if not ent:
         return {"found": False, "asOf": _now(), "hint": f"Không có owner '{owner_id}'."}
     all_codes = [r["purpose_code"] for r in _rows(conn, "SELECT purpose_code FROM restricted_purposes")]
@@ -112,14 +119,15 @@ def legal_check_compliance(conn: sqlite3.Connection, owner_id: str, purpose_code
                      "FROM restricted_purposes WHERE purpose_code=?", (purpose_code,))
     if not rec:
         return {"found": True, "asOf": _now(),
-                "item": {"ownerId": owner_id, "purposeCode": purpose_code, "restriction": "not_restricted",
+                "item": {"ownerName": ent["name"], "ownerId": owner_id, "purposeCode": purpose_code,
+                         "restriction": "not_restricted",
                          "verdict": "clear", "computedBy": "server"},
                 "hint": f"'{purpose_code}' không nằm trong danh mục hạn chế ({all_codes}) → về pháp lý "
                         "mục đích là CLEAR. Nếu đây là cách gọi khác của một mục trong danh mục, dùng "
                         "đúng purpose_code danh mục để chắc."}
     verdict = "blocked" if rec["restriction"] == "banned" else "conditional"
     return {"found": True, "asOf": _now(),
-            "item": {"ownerId": owner_id, "purposeCode": purpose_code,
+            "item": {"ownerName": ent["name"], "ownerId": owner_id, "purposeCode": purpose_code,
                      "purposeName": rec["purpose_name"], "restriction": rec["restriction"],
                      "verdict": verdict, "legalBasis": rec["legal_basis"], "computedBy": "server"},
             "hint": ("banned → TỪ CHỐI theo căn cứ; conditional → nêu rõ điều kiện phải đáp ứng, "
@@ -189,7 +197,8 @@ def legal_check_police(conn: sqlite3.Connection, owner_id: str) -> dict[str, Any
                              f"CHƯA quá hạn {expiry} năm — thẩm định kỹ, không tự duyệt")
     return {
         "found": True, "asOf": _now(),
-        "item": {"ownerId": owner_id, "identityMatch": not mismatches, "mismatches": mismatches,
+        "item": {"ownerName": bank["full_name"], "ownerId": owner_id, "identityMatch": not mismatches,
+                 "mismatches": mismatches,
                  "criminalStatus": crim, "recordType": rec["record_type"],
                  "recordYear": rec["record_year"], "notes": rec["notes"], "flags": flags,
                  "computedBy": "server"},
@@ -225,7 +234,8 @@ def legal_verify_employment(conn: sqlite3.Connection, owner_id: str) -> dict[str
                      "bằng verified_income")
     return {
         "found": True, "asOf": _now(),
-        "item": {"ownerId": owner_id, "employer": rec["employer"], "position": rec["position"],
+        "item": {"ownerName": bank["full_name"], "ownerId": owner_id, "employer": rec["employer"],
+                 "position": rec["position"],
                  "tenureMonths": rec["tenure_months"], "status": rec["status"],
                  "declaredIncomeVnd": declared, "verifiedIncomeVnd": verified,
                  "mismatchPct": mismatch_pct, "withinThreshold": within, "flags": flags,
@@ -356,14 +366,17 @@ def legal_classify_profile(conn: sqlite3.Connection, owner_id: str, loan_amount_
 
     return {
         "found": True, "asOf": _now(),
-        "item": {"assessmentId": cur.lastrowid, "ownerId": owner_id, "loanType": eff_type,
+        "item": {"assessmentId": cur.lastrowid, "ownerName": bank["full_name"], "ownerId": owner_id,
+                 "loanType": eff_type,
                  "loanAmountVnd": loan_amount_vnd, "lane": lane, "decision": decision,
                  "criteria": criteria, "basis": basis, "computedBy": "server",
                  "recordedTo": "assessments"},
         "hint": ("Lane + decision do SERVER tính từ tiêu chí máy-đọc và ĐÃ GHI sổ assessments — "
                  "trích NGUYÊN VĂN, cấm tự phán xanh/đỏ. decision=auto_approve_eligible nghĩa là đủ "
                  "điều kiện TỰ ĐỘNG theo phân cấp; human_* → chuyển cấp thẩm quyền, bạn chỉ ĐỀ XUẤT. "
-                 "Thực thi giải ngân là việc Operations."),
+                 "Thực thi giải ngân là việc Operations. Với KHÁCH: CẤM hứa THỜI GIAN xử lý ('duyệt "
+                 "nhanh nhất có thể'/'trong ngày'/'chắc chắn được') — hệ KHÔNG có cam kết SLA nào ở "
+                 "tool này; chỉ nói ĐÚNG trạng thái/decision + bước kế, không thêm lời hứa tốc độ."),
     }
 
 

@@ -75,10 +75,15 @@ def run_labpack_fn(
         # fn LAB (N1). CHỈ role toolpack (customer-profile tool). Common retrieval (wiki/notes) KHÔNG
         # qua read_scope (T12-1 scope OUT; notes_search owner-scope là việc T12-2 — ghi note báo cáo).
         if apply_read_scope:
-            from app.mount.read_scope import read_scope_refusal
+            from app.mount.read_scope import inject_owner_arg, read_scope_refusal
             from app.orch import registry
 
-            refusal = read_scope_refusal(pg_conn, registry.CTX_CONV.get(), name, args)
+            conv_id = registry.CTX_CONV.get()
+            # eval 23/8 K13/K14: tool ∈ OWNER_INJECT_TOOLS (vd ops_my_applications) → VỎ ghi đè
+            # owner_id = chủ phiên cho ca khách TRƯỚC khi soát scope (no-op cho tool khác/ca bank —
+            # xem docstring inject_owner_arg). read_scope chạy SAU trên args ĐÃ bơm.
+            args = inject_owner_arg(pg_conn, conv_id, name, args)
+            refusal = read_scope_refusal(pg_conn, conv_id, name, args)
             if refusal is not None:
                 pg_conn.rollback()  # chưa gọi fn — rollback sạch (finally vẫn release)
                 return refusal
@@ -203,6 +208,15 @@ def mount_role(role: str) -> tuple[str, McpSdkServerConfig, list[str]]:
     present_path = ROLES_DIR / role / "SKILL.present.md"
     if present_path.exists():
         skill = skill + "\n\n" + present_path.read_text()
+
+    # D-87 (adapt fulfill-app/backend-v3): tool nào MOUNT thì hướng dẫn của tool đó mới xuất hiện
+    # trong skill — bịt drift SKILL↔tool (SKILL nói "dùng tool X" mà role hiện tại không có X).
+    # N3: chỉ NỐI CHUỖI theo REGISTRY thật (thứ tự REGISTRY, deterministic) — không hiểu nội dung
+    # mod.MOUNT_HINTS (dict rỗng nếu role chưa khai — hầu hết role hiện KHÔNG có, cố ý HẸP).
+    mount_hints: dict[str, str] = getattr(mod, "MOUNT_HINTS", {})
+    for name in mod.REGISTRY:
+        if name in mount_hints:
+            skill += mount_hints[name]
 
     from app.orch.gated import GATED_WHITELIST, gated
 

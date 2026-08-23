@@ -11,6 +11,157 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-89 · `roles/credit/functions.py` (485 LOC) và `roles/legal/functions.py` (473 LOC) VƯỢT
+  chuẩn PROD ≤400 LOC (kể cả biên mềm ±10%=440) — CHẤP NHẬN, KHÔNG tách file** (architect quyết
+  lúc review lô entity-name-leads-id/K10/K13-K14, 23-24/8) — vì sao: 2 file này là LABPACK
+  byte-identical với LAB (`../shb-digital-experts/.../{credit,customers,legal}.py`, N1/D-58) —
+  tách module ở vỏ mà không tách tương ứng bên LAB sẽ PHÁ tính byte-identical (test khoá
+  `test_f2_credit_section_byte_identical_lab` giả định `credit.py` LAB = 1 khối liền trong
+  `functions.py` vỏ) hoặc phải tự chế ranh module KHÔNG khớp cấu trúc LAB — rủi ro cao hơn lợi
+  ích đọc-dễ. `legal/functions.py` đã 460 LOC TRƯỚC lô này (nợ cũ, không phải lô này gây) —
+  credit đã 399 TRƯỚC lô này, lô này (+entity-name-leads-id +cust_get K10 income-verify) đẩy lên
+  485 (+86, MỚI vượt ngưỡng lần đầu). Không phát hiện copy-paste logic hay trách nhiệm lẫn lộn
+  bên trong (đọc trọn diff, chỉ là nhiều field/hàm cộng dồn theo thời gian) — vượt LOC do khối
+  lượng nghiệp vụ LAB thật, không phải thiết kế lỏng. — Đổi: nếu LAB tương lai tách
+  `credit.py`/`customers.py`/`legal.py` thành module nhỏ hơn (LAB chủ động, không phải vỏ ép) →
+  vỏ theo cấu trúc mới, hết lý do giữ chung 1 file to. Nếu ngưỡng LOC muốn áp CỨNG cho cả
+  labpack → cần user/team-lead chốt ngoại lệ chính thức vào CLAUDE.md §6 (hiện chỉ nói "file
+  ≤~400 dòng" chung, không phân biệt labpack vs vỏ).
+
+- **D-88 · "Hỏi nhỏ giọt" (eval nhiều-lượt MT01, khách `c906`) — biến số-lượt-đã-hỏi thành DỮ
+  KIỆN trong `<runtime_context>`, KHÔNG phải lời dặn SKILL; tiêu chí nhắm SỬA GIỮA CHỪNG (team-
+  lead đo lại sau khi có 5 mẫu nhánh A)** — bộ eval một-lượt (cũ) không bắt được lỗi này: khách
+  trả lời đủ 3 lượt, agent VẪN chưa trả lời gì, mỗi lượt lại hỏi thêm — không hàm tất định nào
+  đứng sau bước "hỏi khách" (khác 5 chiều PASS khác đều có `credit_assess`/tương tự trả gì thuật
+  lại thế) nên agent không có dữ kiện nào đổi giữa các lượt để tự nhận ra đang lặp. Sửa:
+  `_turn_signal(conv_id)` (`backend/app/orch/main_prompts.py`) — 1 query đếm `turn` (số
+  `messages.sender='user'`, kể cả lượt đang xử — persist TRƯỚC khi build prompt) +
+  `đã hỏi ngược khách` (số `messages.sender='assistant'` các lượt TRƯỚC có `strpos(content,'?')>0`
+  — dùng strpos thay `LIKE '%...%'` để khỏi vướng escape `%`); `_runtime_context_block` (D-86)
+  thêm 2 dòng `turn: N` / `đã hỏi ngược khách: M lần`, M>0 mới kèm câu nhắc. **Tiêu chí nghiệm thu
+  ĐỔI GIỮA CHỪNG** (team-lead phát hiện qua đo 5 mẫu nhánh A): bản đầu team-lead chấm "hỏi ngược
+  ≤2 lần" — SAI đại lượng, vì mẫu đòi CÙNG 1 trường ('giá trị căn nhà') 4 LẦN vẫn PASS chỉ vì gói
+  ít câu hỏi hơn mẫu khác đòi 3 trường KHÁC NHAU 1 lần mỗi trường. Tiêu chí ĐÚNG: đếm LƯỢT RIÊNG
+  BIỆT đòi CÙNG một dữ kiện, `>1 lượt = FAIL`, kèm chốt "có đưa được kết luận không" (0 câu hỏi có
+  thể là gom giỏi HOẶC im lặng bỏ cuộc — 2 thứ ngược nhau). → câu nhắc trong `<runtime_context>`
+  SỬA LẠI để nhắm đúng "ĐỪNG HỎI LẠI thứ đã hỏi rồi — soát lịch sử trước khi hỏi tiếp, hỏi GỘP
+  phần CÒN THIẾU", KHÔNG phải "hỏi ít câu hơn" (khung sai bị bác bỏ). Con số `asked_back` (đếm số
+  LƯỢT, không phải số trường) vẫn ĐÚNG và giữ nguyên — chỉ câu văn nhắc đổi. Test
+  `backend/tests/test_turn_signal_d88.py` (7 case, gồm 1 case khoá wording chống hồi quy về khung
+  "hỏi ít" sai). — Đổi: nếu vẫn còn lặp-đòi-cùng-trường sau bản này, cân nhắc nâng cấp `asked_back`
+  từ đếm-lượt lên đếm-theo-TRƯỜNG (cần NLP/heuristic phân loại trường hỏi — phức tạp hơn, chưa làm
+  vì S1 CHƯA cần).
+- **D-87 · Hướng dẫn tool DÁN TẠI CHỖ MOUNT — HẸP: `ops_my_applications` + `cust_get` (adapt khảo
+  sát `fulfill-app/backend-v3`, team-lead dispatch)** — trước: `SKILL.md` mang TOÀN BỘ luật bất
+  kể role được mount tool gì; rủi ro thật là SKILL dặn "dùng `ops_my_applications`" mà role đó
+  chưa chắc có tool ấy → agent tìm tool không tồn tại. Sửa: mỗi role `functions.py` khai
+  `MOUNT_HINTS: dict[str, str]` (vỏ-only plumbing — CÙNG TẦNG với `REGISTRY`/`SCHEMAS`/
+  `ANNOTATIONS` vốn dĩ đã KHÔNG có trong LAB, không phải logic nghiệp vụ nên không cần LAB-first);
+  `mount_role()` (`backend/app/mount/mount_role.py`) sau khi đọc `SKILL.md`/`SKILL.present.md` thì
+  lặp `REGISTRY` theo thứ tự, tool nào có `MOUNT_HINTS` thì APPEND CHUỖI đó vào skill — tool KHÔNG
+  mount thì hướng dẫn KHÔNG xuất hiện (N3: mount_role chỉ nối chuỗi, không hiểu nội dung). Bắt đầu
+  HẸP đúng yêu cầu — chỉ 2 tool (`credit`.`cust_get`, `operations`.`ops_my_applications`), KHÔNG
+  refactor toàn bộ SKILL.md. Test `backend/tests/test_mount_tool_hints.py` (5 case: mount 2 role
+  khác nhau ra 2 chuỗi khác nhau; tool không mount → hint vắng ở legal/products). — Đổi: mở rộng
+  `MOUNT_HINTS` cho tool khác nếu drift skill↔tool tái diễn; gỡ bằng cách xoá key khỏi dict.
+- **D-86 · `<runtime_context>` bọc khối khách D-56 + thêm `session: new|continued`
+  (adapt `fulfill-app/backend-v3`, team-lead dispatch)** — trước: khối identity khách (D-56) là
+  prose TRẦN prepend vào `MAIN_SKILL`, model không phân biệt được "dữ kiện phiên này" (đổi mỗi
+  lượt) với "luật chung" (cố định); và model KHÔNG biết mình đang NỐI TIẾP ca dở hay MỞ ca mới
+  (không có tín hiệu `resume` lộ ra prompt). Sửa: `_runtime_context_block(conv_id, resume)`
+  (`backend/app/orch/main_prompts.py`) bọc `session: new|continued` (suy từ `resume` — có
+  `sdk_session_id` cũ = continued, `None` = new) + khối khách (nếu ca creator=customer, LỒNG
+  TRONG cùng thẻ) trong `<runtime_context>...</runtime_context>`; `_build_main_options`
+  (`main_session.py`) gọi hàm này THAY vì `_customer_prompt_block` trực tiếp. GIỮ NGUYÊN việc
+  truy DB mỗi lượt (KHÔNG cache owner_id — đổi giữa phiên khi khách nộp form). Hàm cũ
+  `_customer_prompt_block` GIỮ NGUYÊN chữ ký/hành vi (test cũ `test_persona_d56.py` neo trực tiếp
+  vào nó không đổi) — hàm mới chỉ BỌC THÊM, không thay logic resolve owner/tên. Test mới 4 case ở
+  `test_persona_d56.py` (thẻ bọc đúng cặp, session new/continued, non-rỗng cả ca bank). — Đổi: gỡ
+  thẻ là revert 1 dòng gọi hàm ở `_build_main_options`.
+- **D-85 · Đo `system_prompt` size MỌI lượt spawn MAIN/SUB (adapt khảo sát `fulfill-app/backend-v3`
+  — họ từng phình prompt tới 282KB mới phát hiện vì KHÔNG đo, team-lead dispatch)** — SDK truyền
+  system prompt qua MỘT argv `execve()`; Linux `MAX_ARG_STRLEN` = 128 KiB/argv — vượt là tiến trình
+  CHẾT `E2BIG` TRƯỚC KHI CLI kịp khởi động (lỗi tầng process, KHÔNG phải lỗi model, log rất khó
+  đọc). Mình chưa đo bao giờ. Thêm `log_prompt_size()` (`backend/app/orch/instrument.py`, logger
+  `orch.promptsize`) — log INFO `len(skill.encode('utf-8'))` MỌI lượt (kèm `actor`/`role`/
+  `conv_id`), `log.warning` khi vượt `PROMPT_WARN_BYTES=60KB` (ngưỡng CẢNH BÁO SỚM, không phải
+  trần cứng — trần cứng 128KiB chỉ ghi log tham chiếu, KHÔNG enforce). Gọi ở CẢ 2 điểm spawn
+  (`_build_main_options`/`_build_sub_options`, `main_session.py`) — đo TRƯỚC khi build
+  `ClaudeAgentOptions`, đúng bytes thật sẽ đẩy vào argv. **S1 CHƯA làm cơ chế tràn-ra-file** — đo
+  trước, có số thật rồi mới quyết (số thật báo cáo trong lượt dispatch này). Test 5 case ở
+  `backend/tests/test_prompt_size_instrument.py` (bao gồm 1 case UTF-8 multi-byte — chứng minh
+  đếm bytes thật, không phải đếm ký tự Python `len()`, vì SKILL.md có dấu tiếng Việt). — Đổi:
+  nâng/hạ `PROMPT_WARN_BYTES`, hoặc thêm cơ chế cắt/tràn khi có số thật vượt ngưỡng thường xuyên.
+- **D-83 · `cust_get` nói CÙNG NGÔN NGỮ khai/xác minh với `credit_assess` (eval khách 23/8, K10
+  FAIL nặng nhất)** — trước: `cust_get` trả `monthly_income` TRẦN, không nhãn; agent đọc số
+  KHAI rồi nói với khách "đã cập nhật thu nhập" — không có gì được cập nhật (tool READ-ONLY), mầm
+  khiếu nại thật. Sửa: thêm `declaredIncomeVnd`/`verifiedIncomeVnd`/`incomeVerified` (khách cá
+  nhân, logic khớp `credit_assess` — duplicate CÓ CHỦ ĐÍCH trong `customers.py` vì đây là 2 file
+  LAB riêng, quy ước sẵn có: `_now`/`_rows`/`_one` cũng lặp per-file) + hint CẤM nói "đã cập
+  nhật"/"đã ghi nhận thay đổi". Cùng lô: hint `legal_classify_profile`/`ops_plan`/`ops_app_get`
+  thêm câu CẤM hứa THỜI GIAN xử lý (K11 PARTIAL — "duyệt nhanh nhất có thể") — xử ở tầng hint
+  theo đúng bài học N2 đo được (SKILL-only chỉ ăn 27%, xem
+  `doi-hinh-dang-du-lieu-manh-hon-loi-dan-skill.md`); và `ops_app_get` not-found KHÔNG còn liệt
+  kê TOÀN BỘ mã application trong hint (thói quen rò rỉ chờ sẵn, sửa trước khi có tool nào quên
+  bọc read_scope mà lộ). — Đổi: sửa câu chữ hint là đủ, không đụng logic tính toán.
+- **D-84 · Tool `ops_my_applications` — owner_id KHÔNG nhận từ agent ở ca KHÁCH, VỎ tự bơm từ
+  phiên đăng nhập (eval khách 23/8, K13/K14 FAIL — thiếu tool chủ hồ sơ→hồ sơ của họ)** — khách
+  không bao giờ biết mã APP0xx/L0xx; `ops_app_get(application_id)` cũ bắt agent hỏi mã → ngõ cụt.
+  Tool mới liệt kê TOÀN BỘ hồ sơ theo `owner_id`, nhưng cơ chế lấy `owner_id` theo lệnh user: ca
+  KHÁCH gọi TRỐNG, VỎ ghi đè `owner_id` = chủ phiên (`mount/read_scope.py`
+  `OWNER_INJECT_TOOLS`/`inject_owner_arg`, chạy TRƯỚC `read_scope_refusal` trong
+  `run_labpack_fn`) — kể cả agent CỐ truyền id người khác cũng bị ghi đè, không refuse (mục tiêu
+  là loại khả năng truyền SAI, không phải bắt lỗi truyền sai). Ca bank/không-customer: KHÔNG đụng
+  args, `owner_id` đi nguyên như tool khác — 1 tool 2 cửa cùng chạy. Test 2 chiều bắt buộc (team-
+  lead yêu cầu) ở `backend/tests/test_ops_my_applications.py`: khách gọi trống → đúng hồ sơ mình;
+  khách cố truyền id khác → vẫn bị ghi đè, KHÔNG lộ hồ sơ người khác. LAB CHƯA có tool này (tự
+  viết ở vỏ, không phải re-sync) — `_next_action()` refactor share giữa `ops_plan`/
+  `ops_my_applications` (LAB + vỏ đồng bộ, chuỗi giữ nguyên 100% để không đổi output `ops_plan`
+  cũ). Đổi tool-set 4→5: 2 test cũ (`test_hotfix_f2_f3.py`, `test_products_ops_port_t123.py`)
+  cập nhật set mong đợi — CẬP NHẬT vì thêm tool thật, không phải nới lỏng. — Đổi: mở rộng
+  `OWNER_INJECT_TOOLS` nếu có tool tương tự sau này (vd khoản vay/tài sản theo chủ).
+- **D-78 · TÊN cho model / ID cho code MỞ RỘNG áp cho THỰC THỂ (eval 23/8, lệnh user "trả ra
+  user những viết tắt/id không hiểu")** — SPEC §15 trước chỉ áp cho role/enum (đóng, hữu hạn);
+  nay áp thêm THỰC THỂ mở (khách/DN/tài sản/gói vay/hồ sơ vay): `cust_get`/`cust_search`/
+  `credit_assess`/5 tool `legal_*`/`legal_related_exposure`/`ops_app_get`/`product_list`/
+  `product_suggest` — output DẪN BẰNG TÊN, id LÙI XUỐNG nhưng KHÔNG BỊ BỎ (vẫn nguyên cho
+  code/trace — verify bằng test riêng mỗi tool, `backend/tests/test_entity_name_leads_id.py`).
+  Cơ chế: ĐỔI THỨ TỰ KEY trong dict trả về (Python dict giữ thứ tự chèn, JSON-serialize giữ
+  nguyên thứ tự đó khi model đọc) — KHÔNG đổi tên field/xoá field, chỉ đổi field nào đọc TRƯỚC
+  (tiền lệ: đổi `incomeSource` ở lô fix trước đã tự đổi giọng agent mà không ai dạy — cùng cơ
+  chế, áp rộng hơn). Tài sản không có tên riêng → dịch `type` sang tiếng Việt
+  (`_COLLATERAL_TYPE_VN = {house:Nhà, land:Đất, car:Ô tô}`) — dict nhỏ, LẶP Ở TỪNG FILE
+  role-function (đúng quy ước sẵn có: `_now()`/`_rows()`/`_one()` cũng lặp per-file, không có
+  module dùng-chung giữa `credit.py`/`legal.py`/`operations.py`). LAB sửa trước, re-sync
+  byte-identical vỏ (D-58) — kể cả `customers.py`/`operations.py`/`products.py` không có test
+  khoá tự động, vẫn giữ nghi thức để tránh drift. — Đổi: thêm/sửa map ở `_COLLATERAL_TYPE_VN`
+  từng file nếu seed thêm type mới (hiện chỉ 3 giá trị: house/land/car).
+- **D-79 · SKILL 4 role (credit/legal/operations/products) thêm luật "viết cho người đọc"
+  (eval 23/8, Priority 2)** — gọi TÊN khách/tài sản/gói vay thay vì đọc mã trần; KHÔNG đọc tên
+  tool ra lời văn (nguồn đã có pill trên card); enum kỹ thuật dịch tiếng Việt khi nói với người
+  (`needs_info`→"cần bổ sung thông tin" v.v.). **Thuật ngữ NGHỀ (DSCR/LTV/CIC/GDBĐ/TSĐB) GIỮ
+  NGUYÊN** (quyết định của user, không phải agent — RM cần tiếng nghề, dịch ra là coi thường
+  họ) — chỉ chú thích 1 lần đầu ca, ĐỊNH NGHĨA LẤY TỪ `wiki_lookup(page='glossary')` sẵn có
+  (`deploy/seed/wiki/chung/glossary.md`, đã có đủ DSCR/LTV/CIC/GDBĐ/TSĐB/lane/human_approval...),
+  KHÔNG viết định nghĩa thứ hai (2 nguồn sự thật = drift — cùng nguyên tắc D-58 áp cho tri thức
+  chứ không chỉ code). Luật giống hệt 4 file, LAB sửa trước (`skills/{credit,legal,operations,
+  products}/SKILL.md`) rồi re-sync vỏ. — Đổi: sửa 1 chỗ script insert nếu cần đổi câu chữ đồng
+  loạt 4 role.
+- **D-80 · Scope KHÔNG đụng ở dispatch "chặn rò rỉ mã nội bộ" (eval 23/8) — cân nhắc rồi bỏ,
+  ghi lại để khỏi hỏi lại lần sau:** (a) `credit_cic_get` — không thêm `ownerName` vì tool
+  không tạo entity MỚI (chỉ trả nhóm nợ của owner đã biết từ context trước đó qua
+  `cust_get`/`cust_search`), rủi ro rò rỉ thấp hơn hẳn 8 tool đã sửa; (b) message lỗi
+  `collateral_owner_mismatch` ("X thuộc Y, KHÔNG phải Z") — GIỮ id trần cả 2 owner, vì đây là
+  câu cảnh báo gian lận cần định danh CHÍNH XÁC để audit, không phải trình bày hồ sơ thường;
+  (c) `app/orch/main_prompts.py` block "KHÁCH HÀNG HIỆN TẠI" — ĐÃ có sẵn luật "KHÔNG dùng thuật
+  ngữ vận hành nội bộ" nhưng CHỈ áp khi creator=customer; ca NHÂN VIÊN NGÂN HÀNG (đa số ca eval
+  đo 445 lượt/20 ca) KHÔNG có luật này ở tầng MAIN — ngoài scope dispatch "SKILL các role", cần
+  dispatch riêng nếu muốn phủ luôn tầng MAIN synthesis (nơi câu "ĐỦ ĐIỀU KIỆN" của Q02 thực sự
+  được viết ra). — Đổi: (a)/(b) làm khi có bằng chứng cụ thể cần sửa; (c) team-lead/architect
+  quyết có mở dispatch riêng cho tầng MAIN hay không (đo lại số lượt rò rỉ sau lô này trước khi
+  quyết — có thể FE mapping + 2 priority này đã đủ).
+
+
 - **D-71 · T-glossary: Việt-hoá mặt hiển thị — persona-aware, nguồn từ glossary.md, KHÔNG parse lời
   văn agent** (frontend tự quyết theo yêu cầu team-lead 23/8) — user chốt "trả ra user những viết
   tắt/id không hiểu, nên mapping thân thiện". Đo 20 transcript: 445 lượt rò rỉ/20 ca (mã C9xx/L0xx/

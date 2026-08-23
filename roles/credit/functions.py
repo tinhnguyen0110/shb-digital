@@ -250,7 +250,7 @@ def credit_assess(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: floa
     return {
         "found": True, "asOf": _now(),
         "item": {
-            "ownerId": owner_id, "kind": kind, "name": ent["name"], "verdict": verdict,
+            "name": ent["name"], "ownerId": owner_id, "kind": kind, "verdict": verdict,
             "metrics": {"dscr": dscr, "ltv": ltv, "cicGroup": cic_group,
                         "debtTotalOutstandingVnd": debt_total,
                         "monthlyPaymentTotalVnd": round(total_payment)},
@@ -283,6 +283,56 @@ def _rows(c: sqlite3.Connection, sql: str, args: tuple = ()) -> list[dict]:
     return [dict(r) for r in c.execute(sql, args).fetchall()]
 
 
+def _one(c: sqlite3.Connection, sql: str, args: tuple) -> dict | None:
+    r = c.execute(sql, args).fetchone()
+    return dict(r) if r else None
+
+
+# eval 23/8 (2) — SPEC §15 "TÊN cho model, ID cho code" áp cho THỰC THỂ (chưa chỉ role/enum):
+# tài sản không có tên riêng — dịch type sang tiếng Việt làm nhãn người-đọc-được thay id trần.
+_COLLATERAL_TYPE_VN = {"house": "Nhà", "land": "Đất", "car": "Ô tô"}
+
+
+# eval 23/8 K10 (FIX ưu tiên): credit_assess đã phân biệt khai/xác minh — cust_get TRƯỚC ĐÓ vẫn
+# trả monthly_income TRẦN, không nhãn. Agent đọc số đó rồi NÓI VỚI KHÁCH "đã cập nhật thu nhập"
+# — không có gì được cập nhật, cust_get READ-ONLY. Hai tool phải nói CÙNG NGÔN NGỮ (declared vs
+# verified) — agent tin cái nó gặp TRƯỚC, không phân biệt tool nào "đáng tin hơn". Logic khớp
+# credit_assess (duplicate có chủ đích — customers.py và credit.py là 2 file LAB riêng, quy ước
+# sẵn có: _now/_rows/_one cũng lặp per-file, không module dùng-chung).
+def _employment_verification_status(conn: sqlite3.Connection, owner_id: str) -> dict[str, Any]:
+    emp = _one(conn, "SELECT verified_income_vnd, status, verified_at FROM employment_records"
+                    " WHERE owner_id=?", (owner_id,))
+    if not emp:
+        return {"verifiedIncomeVnd": None, "verifiedOk": False,
+                "reason": "chưa có bản ghi xác minh việc làm (employment_records rỗng)"}
+    max_age_row = _one(conn, "SELECT value FROM assumptions WHERE key=?",
+                       ("employment_verification_max_age_months",))
+    try:
+        max_age_months = float(max_age_row["value"]) if max_age_row else 12
+    except (TypeError, ValueError):
+        max_age_months = 12
+    stale, age_months = True, None
+    if emp.get("verified_at"):
+        try:
+            v = datetime.strptime(str(emp["verified_at"])[:10], "%Y-%m-%d")
+            now = datetime.now(timezone.utc)
+            age_months = (now.year - v.year) * 12 + (now.month - v.month)
+            stale = age_months > max_age_months
+        except ValueError:
+            stale = True
+    verified_income = float(emp["verified_income_vnd"] or 0)
+    if emp.get("status") == "active" and not stale:
+        return {"verifiedIncomeVnd": verified_income, "verifiedOk": True, "reason": None}
+    reason = (
+        f"xác nhận việc làm KHÔNG còn hiệu lực (status={emp.get('status')})"
+        if emp.get("status") != "active"
+        else "chưa có ngày xác minh (verified_at rỗng) — không xác định được còn hiệu lực"
+        if age_months is None
+        else f"xác minh đã {age_months} tháng, quá hạn {max_age_months:g} tháng"
+    )
+    return {"verifiedIncomeVnd": verified_income, "verifiedOk": False, "reason": reason}
+
+
 def cust_search(conn: sqlite3.Connection, q: str, limit: int = 5) -> dict[str, Any]:
     q = (q or "").strip()
     if not q:
@@ -293,9 +343,10 @@ def cust_search(conn: sqlite3.Connection, q: str, limit: int = 5) -> dict[str, A
     custs = _rows(conn, "SELECT id, full_name, occupation, monthly_income, region FROM customers "
                         "WHERE full_name LIKE ?", (like,))
     bizs = _rows(conn, "SELECT id, name, sector, annual_revenue FROM businesses WHERE name LIKE ?", (like,))
-    items = ([{"id": r["id"], "kind": "customer", "name": r["full_name"], "occupation": r["occupation"],
+    # eval 23/8 (1): TÊN dẫn đầu, id lùi xuống — id vẫn còn nguyên cho code/trace dùng.
+    items = ([{"name": r["full_name"], "kind": "customer", "id": r["id"], "occupation": r["occupation"],
                "monthlyIncomeVnd": r["monthly_income"], "region": r["region"]} for r in custs]
-             + [{"id": r["id"], "kind": "business", "name": r["name"], "sector": r["sector"],
+             + [{"name": r["name"], "kind": "business", "id": r["id"], "sector": r["sector"],
                  "annualRevenueVnd": r["annual_revenue"]} for r in bizs])
     total = len(items)
     truncated = total > limit
@@ -311,10 +362,14 @@ def cust_search(conn: sqlite3.Connection, q: str, limit: int = 5) -> dict[str, A
 
 
 def cust_get(conn: sqlite3.Connection, id: str) -> dict[str, Any]:
-    ent = _rows(conn, "SELECT * FROM customers WHERE id=?", (id,))
+    # eval 23/8 (1): full_name/name DẪN ĐẦU cột SELECT — id lùi xuống ngay trong 'profile'
+    # (id vẫn còn nguyên, chỉ đổi thứ nổi bật đầu tiên model đọc được).
+    ent = _rows(conn, "SELECT full_name, id, age, occupation, monthly_income, region, id_number,"
+                      " address, segment FROM customers WHERE id=?", (id,))
     kind = "customer"
     if not ent:
-        ent = _rows(conn, "SELECT * FROM businesses WHERE id=?", (id,))
+        ent = _rows(conn, "SELECT name, id, sector, annual_revenue, equity, years_operating,"
+                          " tax_code, address FROM businesses WHERE id=?", (id,))
         kind = "business"
     if not ent:
         return {"found": False, "hint": f"Không có id '{id}'. Lấy id đúng bằng cust_search(q=<tên>).", "asOf": _now()}
@@ -322,9 +377,20 @@ def cust_get(conn: sqlite3.Connection, id: str) -> dict[str, Any]:
                         "FROM loans WHERE owner_id=?", (id,))
     active = [l for l in loans if l.get("status") == "active"]
     # ÁN-2 (epoch-0): trả kèm tài sản — trò cần collateral_id để credit_assess tính LTV
-    collaterals = _rows(conn, "SELECT id, type, appraised_value, docs_status "
-                              "FROM collaterals WHERE owner_id=?", (id,))
-    item = {"kind": kind, "profile": ent[0], "loans": loans,
+    # eval 23/8 (1): typeLabel (tiếng Việt) dẫn đầu mỗi tài sản — id/type gốc vẫn giữ nguyên sau.
+    collaterals = [{"typeLabel": _COLLATERAL_TYPE_VN.get(r["type"], r["type"]), **r}
+                   for r in _rows(conn, "SELECT id, type, appraised_value, docs_status "
+                                       "FROM collaterals WHERE owner_id=?", (id,))]
+    # eval 23/8 K10: cust_get nói CÙNG NGÔN NGỮ khai/xác minh với credit_assess — xem
+    # _employment_verification_status ở trên. Chỉ áp khách CÁ NHÂN (DN không có employment_records).
+    income_status = _employment_verification_status(conn, id) if kind == "customer" else None
+    declared_income = ent[0].get("monthly_income") if kind == "customer" else \
+        ((ent[0].get("annual_revenue") or 0) / 12.0 if ent[0].get("annual_revenue") is not None else None)
+    item = {"kind": kind, "name": ent[0].get("full_name") or ent[0].get("name"), "profile": ent[0],
+            "declaredIncomeVnd": declared_income,
+            "verifiedIncomeVnd": income_status["verifiedIncomeVnd"] if income_status else None,
+            "incomeVerified": bool(income_status and income_status["verifiedOk"]),
+            "loans": loans,
             "debtTotalOutstandingVnd": sum(l["outstanding"] or 0 for l in active),
             "monthlyPaymentTotalVnd": sum(l["monthly_payment"] or 0 for l in active),
             "activeLoans": len(active),
@@ -333,7 +399,13 @@ def cust_get(conn: sqlite3.Connection, id: str) -> dict[str, Any]:
             "hint": ("Totals do server tính từ khoản active — dùng thẳng, không tự cộng. "
                      "Vay THẾ CHẤP: lấy collateral id từ 'collaterals' ở đây truyền vào credit_assess "
                      "để server tính LTV. Muốn DSCR/khả-năng-trả (kể cả không vay thêm) → "
-                     "credit_assess(owner_id, loan_amount_vnd=0).")}
+                     "credit_assess(owner_id, loan_amount_vnd=0). "
+                     "declaredIncomeVnd là số KHÁCH TỰ KHAI (customers.monthly_income) — KHÔNG phải "
+                     "đã xác minh; incomeVerified=false nghĩa CHƯA xác minh (xem lý do trong "
+                     "verifiedIncomeVnd/employment_records). cust_get READ-ONLY — KHÔNG ghi/cập nhật "
+                     "gì cả. Khách báo số khai sai/muốn đổi → KHÔNG được nói 'đã cập nhật'/'đã ghi "
+                     "nhận thay đổi' (cust_get không làm việc đó); nói đúng sự thật là số đang chờ "
+                     "xác minh, và việc xác minh/ghi nhận lại là của Legal (legal_verify_employment).")}
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -396,4 +468,18 @@ SCHEMAS: dict[str, Any] = {
         "mô tả": ("Tra cứu CIC (lịch sử tín dụng) MỘT khách/DN: nhóm nợ 1-5 + ghi chú. Nhóm ≥3 = nợ xấu."
                   " Không có bản ghi → nói rõ 'chưa có bản ghi', KHÔNG suy đoán nhóm. Read-only."),
         "params": {"owner_id": {"type": "str", "required": True, "desc": "id khách/DN"}}},
+}
+
+# D-87 (adapt fulfill-app/backend-v3): hướng dẫn ĐI CÙNG tool — mount_role() CHỈ append block này
+# vào skill khi tool tương ứng THỰC SỰ có trong REGISTRY đang mount (N3: mount_role chỉ NỐI CHUỖI,
+# không hiểu nội dung). Khác `SCHEMAS[...]["mô tả"]` (model chỉ thấy KHI đã chọn xem tool đó) —
+# đây là NHẮC TRƯỚC ở tầng system prompt, để model biết PHẢI dùng tool nào TRƯỚC khi tự dò. Bắt
+# đầu HẸP theo yêu cầu — chỉ cust_get (eval khách 23/8 K10), không refactor cả SKILL.md.
+MOUNT_HINTS: dict[str, str] = {
+    "cust_get": (
+        "\n\n## LƯU Ý TOOL cust_get\ncust_get là READ-ONLY — không ghi/cập nhật bất cứ gì. Khách "
+        "báo số liệu (thu nhập, thông tin cá nhân...) sai hoặc muốn đổi → KHÔNG nói 'đã cập nhật'/"
+        "'đã ghi nhận thay đổi' (cust_get không làm việc đó). Nói đúng sự thật: số hiện tại là số "
+        "khách tự khai/CHỜ XÁC MINH; việc xác minh/ghi nhận lại thuộc về Legal (legal_verify_employment)."
+    ),
 }

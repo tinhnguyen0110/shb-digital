@@ -17,13 +17,15 @@ from .conftest import requires_db
 
 
 def test_f3_operations_mounts_disburse_gated():
-    """F3: mount operations = 4 tool (3 ops + disburse). disburse ∈ GATED_WHITELIST → gated-wrap."""
+    """F3: mount operations = 5 tool (3 ops + ops_my_applications + disburse). disburse ∈
+    GATED_WHITELIST → gated-wrap. (eval 23/8 K13/K14: +ops_my_applications, xem test riêng
+    tests/test_ops_my_applications.py cho hành vi tool này.)"""
     from app.mount.mount_role import mount_role
     from app.orch.gated import GATED_WHITELIST
 
     _, _, allowed = mount_role("operations")
     names = {a.rsplit("__", 1)[-1] for a in allowed}
-    assert names == {"ops_app_get", "ops_plan", "ops_disburse", "disburse"}
+    assert names == {"ops_app_get", "ops_plan", "ops_my_applications", "ops_disburse", "disburse"}
     assert "disburse" in GATED_WHITELIST  # → mount_role áp gated() wrapper
 
 

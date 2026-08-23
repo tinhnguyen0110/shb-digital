@@ -38,6 +38,12 @@ _NOT_YOUR_DATA = {
 _SEARCH_TOOLS = {"cust_search"}
 # tool có arg `id` là ĐỊNH DANH OWNER (cust_get) — phân biệt với id khác (không có hiện tại).
 _ID_IS_OWNER_TOOLS = {"cust_get"}
+# eval 23/8 K13/K14 — SPEC §15 mở rộng: tool "chủ hồ sơ → hồ sơ của họ" (ops_my_applications).
+# Ca KHÁCH KHÔNG được tự truyền owner_id — VỎ GHI ĐÈ owner_id = chủ phiên TRƯỚC khi gọi fn LAB,
+# bất kể agent truyền gì (kể cả không truyền). "Agent không truyền được id thì không thể truyền
+# SAI id" — cả 1 lớp lỗi biến mất thay vì bị bắt. Ca bank/không-customer: KHÔNG đụng args, tool
+# chạy y như mọi tool khác (owner_id đi nguyên theo agent truyền) — 1 tool, 2 cửa cùng chạy.
+OWNER_INJECT_TOOLS = {"ops_my_applications"}
 
 
 def _creator_customer_owner(pg_conn: Any, conv_id: str) -> tuple[bool, str | None]:
@@ -65,6 +71,25 @@ def _owner_of(pg_conn: Any, table: str, key_col: str, key_val: str) -> str | Non
     return r[0] if r else None
 
 
+def inject_owner_arg(pg_conn: Any, conv_id: str, tool: str, args: dict[str, Any]) -> dict[str, Any]:
+    """Trả args ĐÃ XỬ (dict mới, KHÔNG mutate args gốc). Ca KHÁCH (customer, có owner) + tool ∈
+    OWNER_INJECT_TOOLS → GHI ĐÈ owner_id = chủ phiên, BẤT KỂ agent truyền gì (kể cả không truyền,
+    kể cả truyền id người khác — ghi đè, không refuse, vì mục tiêu là loại bỏ khả năng truyền SAI
+    id chứ không phải bắt lỗi truyền sai). Ca bank/không-customer/khách-chưa-hồ-sơ (owner=None) →
+    KHÔNG đụng args — tool nhận nguyên như agent truyền, y hệt tool khác (N1: fn LAB không đổi).
+    Gọi TRƯỚC read_scope_refusal trong run_labpack_fn — refusal sau đó chạy trên args ĐÃ bơm nên
+    tự động PASS cho ca khách hợp lệ (owner_id lúc này luôn == chủ phiên)."""
+    if tool not in OWNER_INJECT_TOOLS:
+        return args
+    try:
+        is_customer, owner = _creator_customer_owner(pg_conn, conv_id)
+    except psycopg2.Error:
+        return args  # lỗi resolve → để nguyên; fn LAB tự báo owner_id rỗng/sai (bad_param quen thuộc)
+    if is_customer and owner:
+        return {**args, "owner_id": owner}
+    return args
+
+
 def read_scope_refusal(pg_conn: Any, conv_id: str, tool: str, args: dict[str, Any]) -> dict[str, Any] | None:
     """None = cho phép; dict 4-field = REFUSE. Kiểm MỌI arg định danh vs owner creator-khách.
 
@@ -75,9 +100,13 @@ def read_scope_refusal(pg_conn: Any, conv_id: str, tool: str, args: dict[str, An
             return None  # ca bank / không resolve → tool chạy như cũ (N1)
 
         # khách CHƯA có hồ sơ (owner NULL) mà gọi tool định danh → refuse (MAIN inject bảo present_form)
+        # OWNER_INJECT_TOOLS luôn coi là định danh (gọi trống vẫn ngầm hỏi "hồ sơ CỦA TÔI") dù
+        # args rỗng — không đợi agent tự truyền owner_id (đúng bản chất tool này: không truyền gì).
         if not owner:
-            if tool in _SEARCH_TOOLS or any(
-                k in args for k in ("owner_id", "id", "loan_id", "collateral_id", "application_id")
+            if (
+                tool in _SEARCH_TOOLS
+                or tool in OWNER_INJECT_TOOLS
+                or any(k in args for k in ("owner_id", "id", "loan_id", "collateral_id", "application_id"))
             ):
                 return dict(_NOT_YOUR_DATA)
             return None  # tool không định danh (calc/present) → qua

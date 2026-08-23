@@ -34,7 +34,9 @@ def _one(c: sqlite3.Connection, sql: str, args: tuple) -> dict | None:
 
 
 def _lean(p: dict) -> dict:
-    return {"id": p["id"], "name": p["name"], "loanType": p["loan_type"],
+    # eval 23/8 (1) — SPEC §15 "TÊN cho model, ID cho code": P0xx trần rò lời văn (16 lượt/20 ca)
+    # — tên gói dẫn đầu, id vẫn giữ nguyên cho code/trace.
+    return {"name": p["name"], "id": p["id"], "loanType": p["loan_type"],
             "rateAnnual": p["rate_annual"], "termMaxMonths": p["term_max_months"],
             "amountRangeVnd": [p["amount_min_vnd"], p["amount_max_vnd"]],
             "feePct": p["fee_pct"], "status": p["status"]}
@@ -143,12 +145,12 @@ def product_suggest(conn: sqlite3.Connection, owner_id: str, loan_amount_vnd: fl
 
     recommended = None
     if eligible:
-        recommended = {"id": eligible[0]["id"], "name": eligible[0]["name"],
+        recommended = {"name": eligible[0]["name"], "id": eligible[0]["id"],
                        "basis": "rate_annual thấp nhất trong các gói đủ điều kiện "
                                 "(assumptions.recommend_by=rate_annual_asc)"}
     return {
         "found": True, "asOf": _now(),
-        "item": {"ownerId": owner_id, "kind": kind, "ownerName": cu["name"],
+        "item": {"ownerName": cu["name"], "ownerId": owner_id, "kind": kind,
                  "eligibleOptions": eligible, "ineligible": inelig, "recommended": recommended,
                  "inputsUsed": {"monthlyIncomeVnd": income, "cicGroup": cic_group, "segment": seg,
                                 "loanAmountVnd": loan_amount_vnd or None,
