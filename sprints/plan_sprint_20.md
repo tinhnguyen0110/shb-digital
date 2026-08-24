@@ -1,4 +1,4 @@
-# Sprint 20 — Plan (DRAFT — thứ tự kickoff sau S19, sếp đổi được)
+# Sprint 20 — Plan
 
 **Objective:** Routing **per-ROLE**: mỗi phòng ban (credit/legal/products/operations) có thể chạy
 provider/model RIÊNG, config được không đụng code — mở đường cho tương lai "mỗi role một model
@@ -8,7 +8,7 @@ liệu pháp lý) — trong CÙNG một ca.
 
 **Theme:** Thêm đúng MỘT chiều (role) vào ma trận routing có sẵn — không phát minh hệ config mới.
 
-**Baseline test count:** (điền tại kickoff — ≥ số end_sprint_19)
+**Baseline test count:** 600 BE / 336 FE (tại kickoff 24/8 — sau T21-1 + leak-fix FE).
 
 ---
 
@@ -135,3 +135,22 @@ bao giờ lệch nửa:
   restart (trừ validation boot); không thêm cơ chế watch.
 
 <!-- Kickoff append khi đến lượt. -->
+
+---
+
+## Kickoff — 2026-08-24 (user lệnh "kích luôn" — chạy SONG SONG đuôi S21)
+
+**Drift since plan:** (1) Chuỗi ưu tiên/hàm resolve GIỮ NGUYÊN như thiết kế — code đã đọc lại,
+seam `_build_sub_options(task, env, model)` vẫn đúng chỗ; (2) S21 T21-2 (tester) ĐANG ĐO trên
+`:8888` → **ràng buộc lease D-107: backend-2 build S20 trong GIT WORKTREE RIÊNG** (tiền lệ bench
+S17) — cây chính CẤM save vào `backend/app/**` tới khi tester nhả; unit test chạy trong worktree
+với `shb_test` (tester đo trên `shb` live — không đụng nhau); T20-2 integration + merge về cây
+chính + T20-3 live chạy SAU khi tester xong. (3) Baseline 600/336.
+
+**Plan revisions:** none — 3 task nguyên trạng (T20-3 đã có yêu cầu bảng cost/latency per-role
+của team-lead từ trước kickoff).
+
+**Final task list:**
+- T20-1 → backend-2 (worktree) — `role_sub_route` + validate boot, ≥8 unit
+- T20-2 → backend-2 (worktree → merge khi lease nhả) — nối run_sub_turn + metrics + docs
+- T20-3 → tester (SAU T21-2 + merge) — live mixed-provider + bảng role|model|cost|duration
