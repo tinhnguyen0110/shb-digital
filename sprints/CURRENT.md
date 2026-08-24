@@ -1,5 +1,13 @@
 # Sprint hiện hành
 
+**Sprint 23 — ĐÓNG** (2026-08-24). Màn hình cho CÁI LỒNG: tờ khai quyền sinh-từ-code (+cửa
+khách wording-pending bám config) · 3 nút chính sách vào DB (tier-2 auto mặc định TẮT — ẩn số
+#11 hạ cấp) · vá lỗ fail-open notes_search (tester phá được — vào choke point duy nhất) ·
+/api/ready + runtime_security · audit kể chuyện cho thanh tra (2 luật trung thực khoá test) ·
+semantic search bật chân (env-only). **BE 701/16/717 hai-nguồn-khớp · FE 373 · D-120→D-127.**
+Commit d5cf357→71368cc, đã push private. Gate: team-lead kiêm architect (lệnh sếp). Chờ sếp:
+7 câu wording · tier-1-không-thẩm-định · backup LAB. Chi tiết: end_sprint_23.md.
+
 **Sprint 2 — ĐÓNG** (2026-07-18). Canvas + đội đủ 4 chuyên gia: present-tool thật + 7 card +
 credit/legal THẬT + products/ops stub song song + canvas render. Gate S2 PASS (browser evidence
 conv 17fe336a). 126 test.
