@@ -163,4 +163,87 @@ Ba dòng cuối cần test MỚI — đó là phần build thật của khối n
 
 ---
 
-<!-- Kickoff section append ở đây khi S22 đóng xong và lead duyệt plan. -->
+## HỢP ĐỒNG API (architect chốt — contract-first để BE/FE chạy SONG SONG, khuôn đã thắng ở S16 "ráp 0 lệch")
+
+`GET /api/agent-surface` — admin. Chỉ đọc, không tham số. **Mọi field DẪN XUẤT, không hằng viết tay.**
+```jsonc
+{
+  "generated_at": "2026-08-24T15:00:00Z",
+  "roles": [{
+    "role": "credit",
+    "tools": [{
+      "name": "credit_assess",
+      "desc": "<SCHEMAS[tool]['mô tả']>",
+      "params": ["owner_id", "loan_amount_vnd", "..."],
+      "write": false,                    // Khối 2 — SUY TỪ SQL
+      "declared_read_only": true,        // Khối 2 — từ ANNOTATIONS, null nếu LAB không khai
+      "mismatch": false,                 // true ⟺ declared_read_only=true NHƯNG write=true
+      "gated": false,                    // ∈ GATED_WHITELIST
+      "tables": ["customers", "cic_records"],   // Khối 3
+      "tables_source": "sql-static"      // hoặc "không trích được" — CẤM mảng rỗng im lặng
+    }]
+  }],
+  "vo_tools": [{ "name": "orch_dispatch", "server": "orch" }],
+  "guarantees": [{                       // Khối 4 — bộ ba, thiếu 1 trong 3 thì KHÔNG được xuất hiện
+    "claim_vi": "Không tự giải ngân — mọi lệnh tiền phải qua phiếu duyệt",
+    "mechanism": "GATED_WHITELIST + _gated_txn 4 bước",
+    "proof_tests": ["backend/tests/test_gated.py::<tên test>"]
+  }],
+  "counters": { "tools_total": 0, "tools_gated": 0, "tables_unresolved": 0, "mismatches": 0 }
+}
+```
+`GET /api/agent-surface/blocked?limit=&conv_id=` — admin. **Luôn trả CẢ MẪU SỐ:**
+```jsonc
+{ "total_tool_calls": 1234, "blocked_count": 7,
+  "rows": [{ "ts": "...", "conv_id": "...", "actor": "credit", "tool": "cust_get",
+             "code": "not_your_data", "message": "<message 4-field>", "story_vi": "<T23-4>" }] }
+```
+`rows` rỗng + `blocked_count: 0` + `total_tool_calls > 0` = "cái lồng chưa cần bật" (khác hẳn
+`total_tool_calls: 0` = phép đo hỏng). FE **phải hiển thị cả hai số**, không được chỉ vẽ danh sách.
+
+---
+
+## Kickoff — 2026-08-24
+
+**Drift since plan:** none về nội dung — plan viết cùng ngày, lead duyệt nguyên khung. **3 bổ sung
+của lead + 1 chốt kiến trúc của sếp** đã nhập vào plan (dưới). Baseline xác nhận lại tại kickoff:
+BE **622**/14-skip · FE **336** (số đóng S22, architect tự chạy).
+
+**Plan revisions (nhập từ duyệt của lead):**
+1. **Khối 4 — ràng buộc SIẾT của lead:** 3 test MỚI phải là **"đi qua CÙNG CÁI CỬA agent đi rồi bị
+   từ chối"**, KHÔNG phải unit-assert trên một hằng số. Lý do lead đưa và tao đồng ý: *bảng nói "nó
+   không làm được X" mà test chỉ khẳng định "biến X bằng false" thì mệnh đề phủ định vẫn là lời hứa,
+   chỉ là lời hứa có mã số.* Chấp nhận test đắt hơn ở đúng 3 dòng này.
+   **Giới hạn TRUNG THỰC architect phải nói rõ (đã báo lead):** "cửa agent đi" ở đây = **handler
+   THẬT do `mount_role()` dựng ra** (cùng đường mà SDK gọi), KHÔNG phải spawn một LLM sống để nó tự
+   thử vi phạm. Spawn LLM thật thì phi tất định, đắt, và FAIL của nó không phân biệt được "cơ chế
+   chặn" với "model không nghĩ ra cách". Đi qua handler thật là mức mạnh nhất mà vẫn tất định — và
+   nó vẫn mạnh hơn hẳn assert-trên-hằng-số vì nó chạy qua toàn bộ wrapper (param-guard →
+   `inject_owner_arg` → `read_scope_refusal` → gated). Ghi giới hạn này vào output của khối 4, đừng
+   để bảng ngụ ý nhiều hơn nó chứng minh được.
+2. **Bản khai quyền cho KHÁCH — câu chữ KHÔNG phải việc của đội build:** lead soạn → **sếp duyệt**
+   (đây là lời hứa của ngân hàng với người dùng, hướng-ra-ngoài). FE build tầng dữ liệu + **chỗ đặt
+   chữ với placeholder RÕ RÀNG**; **cấm để tiến độ chờ wording**.
+3. **Mẫu số ở T23-1b + không-build-nút-thử-chạm-lồng:** lead duyệt cả hai.
+
+**Chốt kiến trúc của sếp — ghi vào đây vì nó ĐỊNH HƯỚNG S24, không đổi task S23:**
+**KHÔNG xây bàn làm việc cho RM — NỐI vào hệ duyệt RM đã có.** RM đã có công cụ custom hỗ trợ tận
+răng; và bàn duyệt của PR#9 sinh ra để duyệt yêu cầu từ agent của KHÁCH — mà khách chưa có, tức
+con-gà-quả-trứng. Kiến trúc đúng có **hai đầu, không đầu nào là màn hình mới cho RM**: phía khách
+**NHÚNG** (SDK), phía ngân hàng **NỐI API / chuẩn hoá định dạng** đẩy thẳng vào hệ duyệt sẵn có.
+Hệ quả trực tiếp: `case_intake` của PR#9 là chiều **VÀO**, thứ mình cần là chiều **RA** → S24 phải
+thiết kế **HỢP ĐỒNG ĐẦU RA** (tờ trình + bằng chứng + đề xuất + dấu vết) như **công dân hạng nhất**,
+không phải phụ phẩm của một màn hình. **Màn duyệt tự làm hiện tại = GIÀN GIÁO DEMO** — ghi rõ để
+sau không ai đầu tư vào nó. Chi tiết: `handoff/04-luan-diem-san-pham.md`.
+
+**Final task list (chốt dispatch):**
+- T23-1a → backend (dẫn xuất + `GET /api/agent-surface`) — thêm 1 tool giả vào bản nháp thì bảng TỰ hiện nó.
+- T23-1a-fe → frontend (bảng admin + bản gọn cho khách, chữ placeholder) — theo hợp đồng trên.
+- T23-1b → backend (`/blocked` + mẫu số) → frontend (ghép cùng màn).
+- T23-2 → backend, **ĐI MỘT MÌNH** (vùng tiền, review riêng, không lẫn task khác).
+- T23-4 → backend (`story_vi`) → frontend, làm sau T23-1b một nhịp để dùng chung khung bảng.
+
+**Thứ tự thi hành:** T23-1a (BE) ∥ T23-1a-fe (FE, bám hợp đồng) khởi động NGAY, song song.
+T23-1b nối đuôi T23-1a ở BE. T23-2 dispatch riêng khi backend rảnh tay khỏi T23-1a. T23-4 cuối.
+Tester: verify T23-1a trước, **cô lập persona bằng cửa sổ ẩn danh/profile khác — KHÔNG bằng đổi
+port** (bẫy cookie, xem Rủi ro).
