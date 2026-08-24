@@ -10,21 +10,25 @@ import { useApprovalBadge } from '../hooks/useApprovalBadge';
 import { ThemeToggle } from './ThemeToggle';
 import { StatsOverview } from './stats/StatsOverview';
 import { AssessmentsView } from './stats/AssessmentsView';
+import { AgentSurfaceView } from './AgentSurfaceView';
+import { AuditStoryView } from './AuditStoryView';
 import { roleLabel } from '../roles';
 import type { ApprovalRow, AuditRow, CompareResult, CompareSide, Conversation } from '../types';
 import './ControlTower.css';
 
-type Tab = 'overview' | 'queue' | 'assessments' | 'audit' | 'agents' | 'compare';
+type Tab = 'overview' | 'surface' | 'story' | 'queue' | 'assessments' | 'audit' | 'agents' | 'compare';
 
 const TAB_LABEL: Record<Tab, string> = {
   overview: 'Tổng quan',
+  surface: 'Bảng khai quyền', // S23 T23-1a-fe — "cái lồng nhìn thấy được"
+  story: 'Audit câu chuyện', // S23 T23-9 — kể lại 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm
   queue: 'Hàng chờ duyệt',
   assessments: 'Hồ sơ + lý do AI',
   audit: 'Nhật ký tool',
   agents: 'Trạng thái đội',
   compare: 'So sánh 1 vs đội',
 };
-const TAB_ORDER: Tab[] = ['overview', 'queue', 'assessments', 'audit', 'agents', 'compare'];
+const TAB_ORDER: Tab[] = ['overview', 'surface', 'story', 'queue', 'assessments', 'audit', 'agents', 'compare'];
 
 export function ControlTower({ onBack }: { onBack: () => void }) {
   const [tab, setTab] = useState<Tab>('overview'); // T13-2: Tổng quan là tab ĐẦU, default
@@ -59,6 +63,8 @@ export function ControlTower({ onBack }: { onBack: () => void }) {
 
       <div className="ct__body" data-scroll>
         {tab === 'overview' && <StatsOverview onOpenAudit={openAudit} />}
+        {tab === 'surface' && <AgentSurfaceView />}
+        {tab === 'story' && <AuditStoryView />}
         {tab === 'queue' && <ApprovalQueue />}
         {tab === 'assessments' && <AssessmentsView />}
         {tab === 'audit' && <AuditView seedConvId={auditSeed} />}

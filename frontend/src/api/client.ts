@@ -2,7 +2,7 @@
 // Success = resource trần (không bọc {success,data}); error = 4-field {code,message,hint,retryable}.
 // Auth: S1 bypass (D-13/task T1-4 cho phép bypass + ghi deviation) — không gắn JWT header ở đây.
 
-import type { ApiError, ApprovalRow, Assessment, AuditRow, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
+import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -250,6 +250,19 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ target: taskId }),
     });
+  },
+
+  // S23 T23-1a — tờ khai quyền đội agent, DẪN XUẤT TỪ CODE (không hardcode phía BE). Chỉ đọc,
+  // không tham số. 2 mặt FE đọc chung endpoint này: bảng đầy đủ (Control Tower) + bản gọn khách.
+  getAgentSurface(): Promise<AgentSurface> {
+    return request<AgentSurface>('/api/agent-surface');
+  },
+
+  // S23 T23-9 — kể lại câu chuyện 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm (BE T23-8). key = mã hồ
+  // sơ (vd APP08) hoặc mã biên nhận (vd RC-2026-100004) — cùng 1 endpoint, BE tự nhận dạng. 404
+  // 4-field khi không tìm thấy.
+  getAuditStory(key: string): Promise<AuditStory> {
+    return request<AuditStory>(`/api/audit/story/${encodeURIComponent(key)}`);
   },
 
   // Send a user message into a conversation (202; streamed reply arrives via SSE).

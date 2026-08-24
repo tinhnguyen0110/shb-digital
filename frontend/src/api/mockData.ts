@@ -4,7 +4,9 @@
 // delegate 1-dòng sang đây — giữ NGUYÊN behavior/shape, chỉ DI CHUYỂN code.
 
 import type {
+  AgentSurface,
   Assessment,
+  AuditStory,
   CompareResult,
   CostResponse,
   CostTrendResponse,
@@ -12,7 +14,10 @@ import type {
   StatsResponse,
   StatsWindow,
 } from '../types';
-import { MOCK_LATENCY_MS, delay, uid } from './mockShared';
+import { MOCK_LATENCY_MS, delay, nowIso, uid } from './mockShared';
+// ApiRequestError (không phải ApiErrorLike của mockShared) — để mock KHỚP shape lỗi 4-field thật
+// (component check `e instanceof ApiRequestError`, giống hệt lỗi thật từ client.ts qua request()).
+import { ApiRequestError } from './client';
 
 export async function mockGetModels(): Promise<ModelsResponse> {
   return {
@@ -142,4 +147,176 @@ export async function mockRunCompare(question: string): Promise<CompareResult> {
     single: { text: `[Single-agent] Trả lời trực tiếp cho: ${question}. DSCR ước ~0.24, không đủ điều kiện.`, duration_s: 4.2, tool_calls: 0, cards: 0, conv_id: null },
     multi: { text: `[Multi-agent] Đội thẩm định: DSCR 0.236 (credit_assess), CIC nhóm 1, khuyến nghị vay nhỏ hơn — có nguồn từng số.`, duration_s: 38.5, tool_calls: 4, cards: 2, conv_id: uid('c') },
   };
+}
+
+// S23 T23-1a — tờ khai quyền. Mock ĐỐI CHIẾU trực tiếp response THẬT (`curl` admin session
+// :8888, 24/8, sau lần ráp lệch tables_source) — tên role/tool THẬT, KHÔNG bịa. Gieo ĐỦ VALUE
+// SPACE THẬT (đây chính là gốc lần ráp lệch trước — mock chỉ khớp giả định spec cũ, không khớp
+// thực tế BE sinh ra) cho MỌI field FE rẽ nhánh theo:
+//   access_guard: cả 'gated' lẫn 'read_scope' · access_guard_detail: cả null lẫn có (notes_search,
+//   luật phụ D-68 thật) · tables_known/tables_possibly_incomplete: đủ 3 trạng thái TablesCell rẽ
+//   nhánh (unresolved · known-nhưng-có-thể-thiếu · known-đầy-đủ) · declared_read_only: cả 3 giá trị
+//   · mismatch: có 1 ca thật (ops_disburse dùng cho DEMO mismatch — thực tế hiện counters.mismatches=0,
+//   đây là ca GIẢ ĐỊNH để 2 mặt FE test được cảnh báo, không phải hiện trạng thật của ops_disburse).
+const scanForDemo = {
+  offenders: [] as string[],
+  scanned_functions: 25,
+  scanned_roles: 4,
+  unreadable: 0,
+  unreadable_functions: [] as string[],
+  possibly_incomplete: [] as string[],
+  suspicious_params: [] as string[],
+  scope_note: 'Quét AST toàn bộ REGISTRY tool của roles/*/functions.py (4 role) + _retrieval + 4 handler vỏ tĩnh, theo dấu lời gọi nội bộ bounded (max_depth=3) tìm lời gọi ghi file.',
+};
+
+export async function mockGetAgentSurface(): Promise<AgentSurface> {
+  await delay(MOCK_LATENCY_MS);
+  const roles: AgentSurface['roles'] = [
+    {
+      role: 'credit',
+      tools: [
+        { name: 'cust_search', desc: 'Tìm khách cá nhân + doanh nghiệp theo tên.', params: ['limit', 'q'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['businesses', 'customers'], tables_source: 'sql-static+call-follow', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['businesses', 'customers'], via_calls: [] } },
+        { name: 'credit_assess', desc: 'Thẩm định trọn gói: DSCR + LTV + CIC → verdict.', params: ['collateral_id', 'loan_amount_vnd', 'owner_id'], write: false, declared_read_only: null, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['assumptions', 'cic_records', 'customers', 'loans'], tables_source: 'sql-static+call-follow', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['customers', 'loans'], via_calls: ['assumptions', 'cic_records'] } },
+      ],
+    },
+    {
+      role: 'legal',
+      tools: [
+        { name: 'legal_check_docs', desc: 'Soát đủ giấy tờ pháp lý theo loại khoản vay.', params: ['owner_id', 'loan_type'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: [], tables_source: 'không trích được', tables_known: false, tables_possibly_incomplete: false, tables_provenance: { direct: [], via_calls: [] } },
+        { name: 'legal_check_police', desc: 'Tra hồ sơ tiền án/tiền sự phục vụ thẩm định pháp lý.', params: ['owner_id'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['police_records'], tables_source: 'sql-static+call-follow (có thể thiếu — hết depth)', tables_known: true, tables_possibly_incomplete: true, tables_provenance: { direct: ['police_records'], via_calls: [] } },
+      ],
+    },
+    {
+      role: 'products',
+      tools: [
+        { name: 'product_list', desc: 'Liệt kê gói vay theo phân khúc khách.', params: ['segment'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['products'], tables_source: 'sql-static', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['products'], via_calls: [] } },
+      ],
+    },
+    {
+      role: 'operations',
+      tools: [
+        { name: 'ops_app_get', desc: 'Xem trạng thái hồ sơ/khoản vay hiện tại.', params: ['owner_id'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['applications', 'loans'], tables_source: 'sql-static', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['applications', 'loans'], via_calls: [] } },
+        // DEMO mismatch (giả định — thực tế counters.mismatches=0, ops_disburse thật KHÔNG lệch):
+        // giữ 1 ca để 2 mặt FE test được cảnh báo "⚠ LỆCH KHAI BÁO", ghi rõ để không hiểu nhầm hiện trạng.
+        { name: 'ops_disburse', desc: 'Giải ngân khoản vay đã duyệt (server verify trọn điều kiện).', params: ['amount_vnd', 'application_id', 'beneficiary'], write: true, declared_read_only: true, access_guard: 'gated', access_guard_detail: null, mismatch: true, gated: true, tables: ['applications', 'disbursements'], tables_source: 'sql-static+gated+call-follow', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['applications', 'disbursements'], via_calls: [] } },
+      ],
+    },
+  ];
+  const commonRetrievalTools: AgentSurface['common_retrieval_tools'] = [
+    { name: 'wiki_lookup', desc: 'Đọc một trang tri thức (quy định/chính sách/gói) theo slug.', params: ['page'], write: false, declared_read_only: true, access_guard: 'read_scope', access_guard_detail: null, mismatch: false, gated: false, tables: ['wiki_pages'], tables_source: 'sql-static', tables_known: true, tables_possibly_incomplete: false, tables_provenance: { direct: ['wiki_pages'], via_calls: [] } },
+    {
+      name: 'notes_search', desc: 'Tìm semantic trên sổ tay tương tác RM.', params: ['limit', 'owner_id', 'query'], write: false, declared_read_only: true, access_guard: 'read_scope',
+      access_guard_detail: 'D-68 (app/mount/read_scope.py::_INTERNAL_ONLY_TOOLS) — sổ tay RM ghi về khách bị REFUSE HOÀN TOÀN cho MỌI ca khách, KHÔNG PHẢI owner-scope thường (owner_id khớp owner vẫn refuse — khách không được xem ghi chú VỀ CHÍNH HỌ).',
+      mismatch: false, gated: false, tables: [], tables_source: 'không trích được', tables_known: false, tables_possibly_incomplete: false, tables_provenance: { direct: [], via_calls: [] },
+    },
+  ];
+  const allTools = [...roles.flatMap((r) => r.tools), ...commonRetrievalTools];
+  return {
+    generated_at: nowIso(),
+    roles,
+    roles_failed_names: [],
+    common_retrieval_tools: commonRetrievalTools,
+    vo_tools: [
+      { name: 'orch_dispatch', server: 'orch' },
+      { name: 'orch_status', server: 'orch' },
+      { name: 'calc', server: 'common' },
+      { name: 'present', server: 'common' },
+    ],
+    vo_tools_note: 'Tool vỏ giữ dạng gọn {name, server} — Khối 2/3 (write/tables suy từ SQL) hiện chỉ áp dụng cho hàm REGISTRY qua PGConnAdapter (roles/**); orch_dispatch/orch_status điều phối subagent, calc thuần toán học, present ghi canvas/SSE — không phải bảng nghiệp vụ.',
+    guarantees: [
+      { claim_vi: 'Không tự giải ngân — mọi lệnh tiền phải qua phiếu duyệt', mechanism: 'GATED_WHITELIST + _gated_txn 4 bước (app/orch/gated.py)', proof_kind: 'door', proof_tests: ['backend/tests/test_gated.py::test_branch1_first_call_creates_pending_loans_unchanged', 'backend/tests/test_gate_s3_gated_disburse_tester.py::test_branch1_repeated_call_after_receipt_returns_cached_no_double_disburse'] },
+      { claim_vi: 'Không đọc/đụng hồ sơ người khác', mechanism: 'read_scope_refusal + cross_owner_refusal/OWNER_SOURCE (app/mount/read_scope.py)', proof_kind: 'door', proof_tests: ['backend/tests/test_cross_owner_guard_t94.py::test_cross_owner_customer_refused', 'backend/tests/test_ops_disburse_owner_scope.py::test_customer_a_blocked_from_disbursing_customer_b_application'] },
+      { claim_vi: 'Không tự đặt ngưỡng duyệt', mechanism: "ngưỡng nằm ở bảng assumptions/vỏ; adapter chỉ mở ghi cho 'INSERT INTO assessments' — mọi câu ghi khác bị chặn tại cửa", proof_kind: 'door', proof_tests: ['backend/tests/test_agent_surface_t231a.py::test_door_cannot_write_assumptions_table'] },
+      {
+        claim_vi: 'Không tự sửa được luật của chính nó', mechanism: 'prompt/SKILL đọc từ file trong git; không tool REGISTRY nào có khả năng ghi file (quét AST toàn bộ REGISTRY)', proof_kind: 'surface_scan',
+        proof_tests: ['backend/tests/test_agent_surface_t231a.py::test_no_registry_tool_writes_files'], scan: scanForDemo,
+      },
+      { claim_vi: 'Không tự gọi chuyên gia ngoài danh sách', mechanism: 'orch_dispatch_impl validate role ∈ discovered_roles() server-side — role lạ → bad_role 4-field, KHÔNG spawn', proof_kind: 'door', proof_tests: ['backend/tests/test_agent_surface_t231a.py::test_door_orch_dispatch_refuses_unknown_role'] },
+    ],
+    proof_kind_legend: {
+      door: 'Chặn khi thử — đi qua ĐÚNG handler thật, thử hành vi bị cấm, quan sát refusal THẬT (không phải assert trên hằng số).',
+      surface_scan: 'Không có cửa nào để thử — quét TOÀN BỘ bề mặt REGISTRY, khẳng định không tool nào có khả năng đó. Tự báo mẫu số đã soi (xem field scan).',
+    },
+    counters: {
+      tools_total: allTools.length,
+      tools_gated: allTools.filter((t) => t.gated).length,
+      tables_unresolved: allTools.filter((t) => !t.tables_known).length,
+      tables_partial: allTools.filter((t) => t.tables_known && t.tables_possibly_incomplete).length,
+      mismatches: allTools.filter((t) => t.mismatch).length,
+      roles_failed: 0,
+    },
+  };
+}
+
+// S23 T23-9 — audit story, ĐỐI CHIẾU response THẬT (curl admin session :8888, 24/8, case
+// RC-2026-100004/APP08 — 8 step, 1 gap, có 1 step ts=null). Gieo 2 ca khác nhau để mặt FE test
+// được cả "1 gap" lẫn "nhiều gap cùng lúc" (APP02 thật có 3 gap cùng lúc): mảng gaps KHÔNG phải
+// value space đơn — mock chỉ 1 case sẽ lặp lại đúng lỗi ráp lệch T23-1a (mock khớp giả định, không
+// khớp thực tế). Key tra được CẢ receipt code lẫn application_id (BE tự nhận dạng — mock mô phỏng
+// bằng 2 alias trỏ cùng 1 record).
+const AUDIT_STORY_APP08: AuditStory = {
+  found: true,
+  key: 'APP08',
+  application_id: 'APP08',
+  subject: {
+    application_id: 'APP08',
+    owner_id: 'C022',
+    text: 'Hồ sơ APP08 của khách C022, số tiền 300,000,000 VND, loại vay consumer. Trạng thái hiện tại: disbursed; hệ thống ghi: không bắt buộc người duyệt.',
+    refs: [{ kind: 'applications', id: 'APP08', ts: '2026-08-24' }],
+  },
+  steps: [
+    { ts: '2026-08-23 22:59:26.609384+00:00', title: 'Ca làm việc', text: "Ca do tài khoản 'admin' mở, tiêu đề: E2E-A2-auto-lane.", refs: [{ kind: 'conversations', id: '634b6492-ef09-4469-98c6-a9b594221d83', ts: '2026-08-23 22:59:26.609384+00:00' }] },
+    { ts: '2026-08-23 22:59:52.438158+00:00', title: 'Chuyên gia Vận hành', text: "Chuyên gia Vận hành chạy nghiệp vụ 'ops_app_get'.", refs: [{ kind: 'tool_calls', id: '925b9347-8fbe-4b8a-8aba-b787adedc16e', ts: '2026-08-23 22:59:52.438158+00:00' }] },
+    { ts: '2026-08-23 22:59:52.634866+00:00', title: 'Chuyên gia Vận hành', text: "Chuyên gia Vận hành chạy nghiệp vụ 'ops_plan'.", refs: [{ kind: 'tool_calls', id: '33adfd95-5278-458c-8d78-ac1910f4d2e8', ts: '2026-08-23 22:59:52.634866+00:00' }] },
+    { ts: '2026-08-23 23:00:18.744945+00:00', title: 'Chuyên gia Vận hành', text: "Chuyên gia Vận hành chạy nghiệp vụ 'ops_disburse'.", refs: [{ kind: 'tool_calls', id: 'bbe86250-ada4-407a-8a7d-723f966a362c', ts: '2026-08-23 23:00:18.744945+00:00' }] },
+    { ts: '2026-08-23 23:01:31.866972+00:00', title: 'Quyết định cổng tiền', text: 'Phiếu duyệt cho hành động \'ops_disburse\' ở trạng thái đã dùng để giải ngân. Người duyệt: tài khoản \'admin\'. Căn cứ ghi tại thời điểm quyết định: "E2E làn người — RM duyệt APP08".', refs: [{ kind: 'approvals', id: '4d8ebde7-95c6-45e0-b259-60dcdbcd3837', ts: '2026-08-23 23:01:31.866972+00:00' }] },
+    { ts: '2026-08-23T23:01:46+00:00', title: 'Biên nhận giải ngân', text: 'Đã giải ngân 300,000,000 VND cho hồ sơ APP08, người thụ hưởng Trần Anh Tùng (C022). Mã biên nhận RC-2026-100004, trạng thái executed.', refs: [{ kind: 'disbursements', id: 'RC-2026-100004', ts: '2026-08-23T23:01:46+00:00' }] },
+    { ts: '2026-08-23 23:01:46.682753+00:00', title: 'Chuyên gia Vận hành', text: "Chuyên gia Vận hành chạy nghiệp vụ 'ops_disburse'.", refs: [{ kind: 'tool_calls', id: '43d2a30e-0fca-4776-806e-b78c48d9018b', ts: '2026-08-23 23:01:46.682753+00:00' }] },
+    // ts=null THẬT — bước này là một quan sát "không tìm thấy", không phải sự kiện có mốc thời gian.
+    { ts: null, title: 'Căn cứ thẩm định', text: 'Không tìm thấy bản thẩm định nào của khách C022 trong sổ — không ghi nhận tại thời điểm quyết định.', refs: [] },
+  ],
+  gaps: ['Không có bản thẩm định nào của khách C022.'],
+};
+// APP02 THẬT có 3 gap cùng lúc — case "nhiều khoảng trống" (khác species với "1 khoảng trống" của APP08).
+const AUDIT_STORY_APP02: AuditStory = {
+  found: true,
+  key: 'APP02',
+  application_id: 'APP02',
+  subject: {
+    application_id: 'APP02', owner_id: 'C027',
+    text: 'Hồ sơ APP02 của khách C027, số tiền 150,000,000 VND, loại vay consumer. Trạng thái hiện tại: pending; hệ thống ghi: không bắt buộc người duyệt.',
+    refs: [{ kind: 'applications', id: 'APP02', ts: '2026-08-24' }],
+  },
+  steps: [
+    { ts: '2026-08-20 10:02:11.000000+00:00', title: 'Chuyên gia Tín dụng', text: "Chuyên gia Tín dụng chạy nghiệp vụ 'credit_assess'.", refs: [{ kind: 'tool_calls', id: 'aaaa1111-0000-0000-0000-000000000001', ts: '2026-08-20 10:02:11.000000+00:00' }] },
+  ],
+  gaps: [
+    'Không có bản thẩm định nào của khách C027.',
+    'Không tìm thấy phiếu duyệt cho hồ sơ này.',
+    'Chưa có biên nhận giải ngân.',
+  ],
+};
+const AUDIT_STORY_TABLE: Record<string, AuditStory> = {
+  'APP08': AUDIT_STORY_APP08,
+  'RC-2026-100004': AUDIT_STORY_APP08,
+  'APP02': AUDIT_STORY_APP02,
+};
+
+export async function mockGetAuditStory(key: string): Promise<AuditStory> {
+  await delay(MOCK_LATENCY_MS);
+  const trimmed = key.trim();
+  const hit = AUDIT_STORY_TABLE[trimmed] ?? AUDIT_STORY_TABLE[trimmed.toUpperCase()];
+  if (!hit) {
+    throw new ApiRequestError(
+      404,
+      {
+        code: 'not_found',
+        message: `Không tìm thấy hồ sơ hoặc biên nhận với mã '${trimmed}'.`,
+        hint: 'Dùng mã hồ sơ (vd APP08) hoặc mã biên nhận (vd RC-2026-100004). Thử: APP08, APP02, RC-2026-100004 (mock).',
+        retryable: false,
+      },
+      'not_found',
+    );
+  }
+  return hit;
 }

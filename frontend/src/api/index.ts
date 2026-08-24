@@ -11,7 +11,8 @@
 
 import { apiClient, ApiRequestError } from './client';
 import { createMockEventSource, mockBackend, type MinimalEventSource } from './mock';
-import type { ApprovalRow, Assessment, AuditRow, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
+import { mockGetAgentSurface, mockGetAuditStory } from './mockData';
+import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
 
 // True when the app talks to the in-memory mock backend instead of the real REST API.
 const rawMockFlag = import.meta.env.VITE_USE_MOCK_API;
@@ -52,6 +53,11 @@ export interface ConversationApi {
   // Form intake + bell (T9-3)
   submitForm(convId: string, cardId: string, values: Record<string, string>): Promise<FormSubmitResult>;
   getNotifications(): Promise<NotificationItem[]>;
+  // Agent surface — tờ khai quyền dẫn xuất từ code (S23 T23-1a). Chung 1 endpoint cho bảng admin
+  // đầy đủ (Control Tower) lẫn bản gọn khách (chỉ đọc guarantees[].claim_vi).
+  getAgentSurface(): Promise<AgentSurface>;
+  // Audit story — kể lại câu chuyện 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm (S23 T23-9).
+  getAuditStory(key: string): Promise<AuditStory>;
   openEventSource(convId: string): MinimalEventSource;
 }
 
@@ -150,6 +156,12 @@ const mockApi: ConversationApi = {
   async getNotifications() {
     return mockBackend.getNotifications();
   },
+  async getAgentSurface() {
+    return mockGetAgentSurface();
+  },
+  async getAuditStory(key: string) {
+    return mockGetAuditStory(key);
+  },
   openEventSource(convId: string) {
     return createMockEventSource(convId);
   },
@@ -202,6 +214,8 @@ const realApi: ConversationApi = {
   listAssessments: apiClient.listAssessments,
   submitForm: apiClient.submitForm,
   getNotifications: apiClient.getNotifications,
+  getAgentSurface: apiClient.getAgentSurface,
+  getAuditStory: apiClient.getAuditStory,
   openEventSource: browserEventSource,
 };
 

@@ -1,0 +1,58 @@
+/* AgentSurfaceView.css — S23 T23-1a-fe. Tái dùng khung .ct__* (ControlTower.css) + tokens.css
+   (.pill, --tone-*) — KHÔNG đẻ hệ style mới, chỉ thêm phần Bảng khai quyền chưa có sẵn. */
+
+/* margin-top DƯƠNG, không âm — cùng lỗi và cùng lý do với `.asy__meta` (AuditStoryView.css):
+   `.ct__section-title` không có margin-bottom và ở đây đứng trần, nên margin-top âm kéo thẳng vào
+   hộp tiêu đề → đè 6px lên dòng mô tả. Sửa cùng lượt T23-10. */
+.asf__meta { font-size: 11px; color: var(--mute); margin: 2px 0 14px; }
+
+.asf__guarantees {
+  margin: 16px 0 22px;
+  padding: 14px 16px;
+  background: var(--p1);
+  border: 1px solid var(--tone-pass-bd);
+  border-radius: 12px;
+}
+.asf__guarantees-title { font-size: 13px; font-weight: 700; color: var(--pass); margin-bottom: 10px; }
+.asf__guarantee-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.asf__guarantee-row { padding: 10px 12px; background: var(--bg2); border: 1px solid var(--bd); border-radius: 9px; }
+.asf__guarantee-claim { font-size: 12.5px; font-weight: 600; color: var(--tx); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.asf__guarantee-mech { font-size: 11px; color: var(--dim); margin-top: 4px; }
+.asf__guarantee-tests { font-size: 10.5px; color: var(--mute); margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+/* test id PHẢI nhìn thấy được (không giấu sau tooltip) — bằng chứng của mệnh đề phủ định */
+.asf__test-id { font: 600 10px var(--mono); color: var(--acc); background: var(--acc-bg); padding: 2px 6px; border-radius: 5px; }
+/* proof_kind='surface_scan' — mẫu số đã quét, cùng nguyên tắc "luôn hiện mẫu số" (T23-1b) */
+.asf__scan { font-size: 10.5px; color: var(--mute); margin-top: 6px; font-style: italic; }
+.asf__scan [role="alert"] { color: var(--fail); font-style: normal; font-weight: 600; }
+
+.asf__role { margin-bottom: 20px; }
+.asf__role-title { font-size: 12.5px; font-weight: 700; color: var(--tx); margin-bottom: 8px; }
+.asf__table { margin-top: 0; }
+.asf__tool-name { font: 700 11px var(--mono); color: var(--acc); white-space: nowrap; }
+.asf__tool-desc { color: var(--dim); max-width: 260px; }
+.asf__tool-params { font: 500 10px var(--mono); color: var(--mute); }
+.asf__dim { color: var(--faint); }
+
+.asf__perm { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.asf__declared { font-size: 10px; color: var(--mute); }
+
+/* mismatch — CẢNH BÁO NỔI BẬT, không phải cột nhỏ (finding an toàn thật) */
+tr.asf__row--mismatch > td { background: var(--tone-fail-bg); }
+.asf__mismatch { font-size: 11.5px; font-weight: 600; color: var(--fail); padding: 6px 2px; }
+
+/* access_guard_detail — luật phụ NGOÀI access_guard chuẩn (vd D-68 notes_search), cùng mức nổi
+   bật với mismatch (finding/luật an toàn thật, không phải chi tiết phụ giấu được) */
+tr.asf__row--guardnote > td { background: var(--tone-warn-bg); }
+.asf__guardnote { font-size: 11px; color: var(--tx); padding: 6px 2px; line-height: 1.5; }
+
+/* tables_known=false — chữ RÕ, không phải ô trống (nói dối bằng khoảng trắng) */
+.asf__tables-unresolved { font-size: 11px; font-weight: 600; color: var(--warn); }
+.asf__tables { font-size: 11px; color: var(--dim); }
+
+.asf__vo { margin-top: 16px; padding: 12px 14px; background: var(--p1); border: 1px solid var(--bd); border-radius: 10px; }
+.asf__vo-title { font-size: 11.5px; font-weight: 700; color: var(--mute); margin-bottom: 8px; }
+.asf__vo-rows { display: flex; flex-wrap: wrap; gap: 8px; }
+.asf__vo-pill { font: 600 10.5px var(--mono); color: var(--dim); background: var(--bg2); padding: 4px 9px; border-radius: 7px; }
+.asf__vo-pill i { color: var(--faint); font-style: normal; }
+/* vo_tools_note — PHẢI hiện (giới hạn thật của tờ khai), không phải chữ trang trí ẩn được */
+.asf__vo-note { font-size: 10.5px; color: var(--mute); margin-top: 10px; line-height: 1.6; }

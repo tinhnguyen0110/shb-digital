@@ -21,6 +21,7 @@ import { TaskBadge } from './components/TaskBadge';
 import { Canvas } from './components/Canvas';
 import { TraceBlock } from './components/TraceBlock';
 import { SubAgentView } from './components/SubAgentView';
+import { CustomerGuarantees } from './components/CustomerGuarantees';
 import { roleLabel } from './roles';
 import { taskReason } from './workspaceUtil';
 import { personaOf } from './glossary';
@@ -96,6 +97,8 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
         {/* khung giữa: chat với Main */}
         <section className="ws__chat">
           {listError && <div className="ws__banner ws__banner--error">{listError}</div>}
+          {/* S23 T23-1a-fe: bản gọn "lời hứa" cho khách — luôn hiện trong luồng khách, không chỉ lúc rảnh */}
+          {user.role === 'customer' && <CustomerGuarantees />}
           {!activeId && !drafting ? (
             <div className="ws__empty">
               <div className="ws__empty-title">Chưa mở ca nào</div>
