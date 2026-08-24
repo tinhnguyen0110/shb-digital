@@ -81,8 +81,22 @@ async def decide(approval_id: str, body: DecideBody, claims: dict = Depends(requ
     # HOOK a (T9-2): mail báo khách khoản vay được duyệt/từ chối — best-effort async, KHÔNG chặn.
     # SAU _emit_and_wake (SSE/wake xong). Ca bank/không email → helper tự skip.
     _notify_decided(decided)
+    # HOOK c (T24-3): sổ đối chiếu bóng — máy đề xuất gì vs người vừa quyết gì. NGOÀI tx duyệt,
+    # best-effort: `record_human_decision` tự nuốt mọi lỗi (LUẬT 1 ở app/orch/shadow_reviews.py).
+    # Đặt SAU cùng, sau cả SSE/mail — quan sát không bao giờ chen trước việc thật.
+    _record_shadow(decided)
     decided.pop("_card_row", None)  # nội bộ (emit card SSE) — KHÔNG lên API response
     return decided
+
+
+def _record_shadow(decided: dict[str, Any]) -> None:
+    """Sổ bóng T24-3 — KHÔNG được ném lỗi ngược vào đường duyệt dù bất cứ chuyện gì xảy ra."""
+    from app.orch import shadow_reviews
+
+    try:
+        shadow_reviews.record_human_decision(decided)
+    except Exception:  # noqa: BLE001 — lớp chắn thứ HAI (record_* đã tự nuốt); duyệt > ghi sổ
+        log.warning("shadow: hook ghi sổ bóng lỗi — quyết định duyệt KHÔNG bị ảnh hưởng", exc_info=True)
 
 
 def _notify_decided(decided: dict[str, Any]) -> None:

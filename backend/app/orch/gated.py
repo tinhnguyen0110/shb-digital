@@ -366,9 +366,28 @@ def gated(action: str, inner_read_handler: Callable) -> Callable:
         # Chạy trên loop (handler async — to_thread trong _gated_txn không có loop cho create_task).
         if action == "disburse" and result.fresh_disburse:
             _notify_disbursed(conv_id, result.payload)
+        # HOOK c (T24-3): sổ đối chiếu bóng cho nhánh MÁY TỰ QUYẾT. Ở ĐÂY — post-commit trong
+        # handler, CẠNH 2 hook best-effort có sẵn — chứ TUYỆT ĐỐI không trong _gated_txn/_branch_*:
+        # sổ bóng là QUAN SÁT, một lỗi ghi sổ mà rollback được lệnh tiền là đúng thứ D-117 cấm.
+        # Điều kiện lấy từ result.emit["auto"] (do _branch_auto đặt), KHÔNG phải action/fresh_disburse:
+        # replay biên nhận cũng fresh=False nhưng claim thì fresh=True mà KHÔNG phải máy tự quyết.
+        if result.emit is not None and result.emit.get("auto"):
+            _record_shadow_auto(conv_id, action, args, result.payload)
         return _text(result.payload)
 
     return handler
+
+
+def _record_shadow_auto(conv_id: str, action: str, args: dict[str, Any], payload: dict[str, Any]) -> None:
+    """Sổ bóng T24-3, nhánh auto — best-effort TUYỆT ĐỐI: đã commit tiền xong rồi, không có lỗi
+    nào ở đây được phép nổi lên thành lỗi của lệnh giải ngân."""
+    from app.orch import shadow_reviews
+
+    try:
+        # `note` của _branch_auto CHÍNH LÀ reason máy dùng để tự quyết (enrich ở dòng 224).
+        shadow_reviews.record_auto_decision(conv_id, action, args, payload.get("note"))
+    except Exception:  # noqa: BLE001 — lớp chắn thứ HAI (record_* đã tự nuốt)
+        log.warning("shadow: hook auto ghi sổ bóng lỗi — giải ngân KHÔNG bị ảnh hưởng", exc_info=True)
 
 
 def _notify_disbursed(conv_id: str, receipt: dict[str, Any]) -> None:
