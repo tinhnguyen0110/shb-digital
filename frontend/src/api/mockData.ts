@@ -11,6 +11,7 @@ import type {
   CostResponse,
   CostTrendResponse,
   ModelsResponse,
+  ShadowAgreementResponse,
   StatsResponse,
   StatsWindow,
 } from '../types';
@@ -301,6 +302,30 @@ const AUDIT_STORY_TABLE: Record<string, AuditStory> = {
   'RC-2026-100004': AUDIT_STORY_APP08,
   'APP02': AUDIT_STORY_APP02,
 };
+
+// S26 T26-2 — sổ đối chiếu bóng. Mock gieo trạng thái CÓ MẪU SỐ (rate thật) để màn hình dev thấy
+// bảng đầy đủ; 2 nhánh nguy hiểm (rate=null "chưa đủ dữ liệu" · available=false "đọc sổ hỏng")
+// khoá bằng test, không gieo ở đây vì mock chỉ dựng được MỘT trạng thái.
+// `note` chép NGUYÊN VĂN từ response thật (curl 25/8) — đây là cảnh báo nghiệp vụ do BE viết,
+// tóm tắt lại theo ý mình là làm nhẹ đi đúng chỗ không được phép làm nhẹ.
+export async function mockGetShadowAgreement(): Promise<ShadowAgreementResponse> {
+  await delay(MOCK_LATENCY_MS);
+  return {
+    available: true,
+    total_rows: 34,
+    comparable_rows: 21,
+    agreement_rate: 0.8095,
+    agreed: 17,
+    disagreed: 4,
+    by_lane: [
+      { machine_lane: 'green', comparable: 14, agreed: 12, disagreed: 2 },
+      { machine_lane: 'red', comparable: 7, agreed: 5, disagreed: 2 },
+    ],
+    excluded: { auto_no_human: 9, machine_silent: 4 },
+    note:
+      'agreement_rate chỉ tính trên dòng máy CÓ ý kiến (lane green|red) và ĐÃ có người quyết; dòng máy tự quyết chưa ai lật và dòng máy không có ý kiến được đếm riêng ở `excluded`, KHÔNG vào mẫu số. excluded.auto_no_human = phiếu MÁY TỰ QUYẾT: human_decision NULL ở đây nghĩa là CHƯA TỪNG CÓ CƠ CHẾ để người lật một phiếu đã dùng — KHÔNG PHẢI người xem rồi đồng ý. Đừng đọc NULL thành đồng thuận im lặng. machine_lane là verdict khớp theo KHÁCH (owner), KHÔNG theo hồ sơ (D-120) — xem verdict_scope; không suy ra "máy đã thẩm định đúng hồ sơ này".',
+  };
+}
 
 export async function mockGetAuditStory(key: string): Promise<AuditStory> {
   await delay(MOCK_LATENCY_MS);

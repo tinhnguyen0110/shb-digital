@@ -427,6 +427,40 @@ export interface AgentSurface {
   counters: AgentSurfaceCounters;
 }
 
+// ── Shadow agreement — sổ đối chiếu bóng "máy đề xuất X, người quyết Y" (S26 T26-2, BE T24-3).
+// SHAPE ĐỐI CHIẾU response THẬT (curl admin 25/8) + đọc `backend/app/orch/shadow_reviews.py`
+// (`by_lane` lúc curl đang RỖNG nên không suy shape từ dữ liệu được — phải đọc nguồn, không đoán).
+//
+// ⚠️ HAI CÁI BẪY, cả hai đều là "hỏng mà trông giống dữ liệu thật":
+//  1. `agreement_rate = null` ⟺ CHƯA CÓ DÒNG NÀO SO ĐƯỢC. KHÔNG PHẢI 0%. Render 0% ở đây là bịa ra
+//     một kết luận ("máy và người không bao giờ đồng ý") từ chỗ KHÔNG CÓ DỮ LIỆU. `0` thật (có mẫu
+//     số nhưng agreed=0) là chuyện KHÁC HẲN và phải hiện là 0%.
+//  2. `available = false` ⟺ ĐỌC SỔ HỎNG — và BE trả kèm TOÀN SỐ 0. Vẽ mấy số 0 đó lên màn là
+//     trình bày LỖI HẠ TẦNG thành SỰ THẬT NGHIỆP VỤ ("sổ trống trơn"). Phải có nhánh riêng.
+export interface ShadowAgreementByLane {
+  machine_lane: string; // 'green'|'red' (BE: _OPINIONATED_LANES) — FE chỉ HIỂN THỊ, không rẽ nhánh theo chuỗi này
+  comparable: number;
+  agreed: number;
+  disagreed: number;
+}
+export interface ShadowAgreementExcluded {
+  // Máy TỰ QUYẾT, human_decision NULL — nghĩa là CHƯA TỪNG CÓ CƠ CHẾ để người lật, KHÔNG PHẢI
+  // "người xem rồi đồng ý". Cấm gộp vào mẫu số, và khi hiện PHẢI kèm câu giải thích này.
+  auto_no_human: number;
+  machine_silent: number; // máy không có ý kiến (lane ngoài green|red)
+}
+export interface ShadowAgreementResponse {
+  available: boolean;
+  total_rows: number;
+  comparable_rows: number;
+  agreement_rate: number | null; // 0..1; null ⟺ comparable_rows === 0 (xem bẫy #1)
+  agreed: number;
+  disagreed: number;
+  by_lane: ShadowAgreementByLane[];
+  excluded: ShadowAgreementExcluded;
+  note: string; // cảnh báo do BE viết — PHẢI hiện, không giấu sau tooltip
+}
+
 // ── Audit Story — "kể lại câu chuyện" cho thanh tra/hậu kiểm (S23 T23-9, BE T23-8).
 // GET /api/audit/story/{application_id|receipt_code} — admin auth. SHAPE ĐÃ ĐỐI CHIẾU response
 // THẬT (curl admin session :8888, 24/8, case RC-2026-100004/APP08) — KHÔNG chép theo mô tả dispatch

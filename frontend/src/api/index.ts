@@ -11,10 +11,10 @@
 
 import { apiClient, ApiRequestError } from './client';
 import { createMockEventSource, mockBackend, type MinimalEventSource } from './mock';
-import { mockGetAgentSurface, mockGetAuditStory } from './mockData';
+import { mockGetAgentSurface, mockGetAuditStory, mockGetShadowAgreement } from './mockData';
 import { apiUrl, getRuntimeConfig } from './runtimeConfig';
 import { fetchEventSource } from './sseFetch';
-import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
+import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
 // True when the app talks to the in-memory mock backend instead of the real REST API.
 const rawMockFlag = import.meta.env.VITE_USE_MOCK_API;
@@ -60,6 +60,8 @@ export interface ConversationApi {
   getAgentSurface(): Promise<AgentSurface>;
   // Audit story — kể lại câu chuyện 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm (S23 T23-9).
   getAuditStory(key: string): Promise<AuditStory>;
+  // Sổ đối chiếu bóng (S26 T26-2) — admin.
+  getShadowAgreement(): Promise<ShadowAgreementResponse>;
   openEventSource(convId: string): MinimalEventSource;
 }
 
@@ -164,6 +166,9 @@ const mockApi: ConversationApi = {
   async getAuditStory(key: string) {
     return mockGetAuditStory(key);
   },
+  async getShadowAgreement() {
+    return mockGetShadowAgreement();
+  },
   openEventSource(convId: string) {
     return createMockEventSource(convId);
   },
@@ -221,6 +226,7 @@ const realApi: ConversationApi = {
   getNotifications: apiClient.getNotifications,
   getAgentSurface: apiClient.getAgentSurface,
   getAuditStory: apiClient.getAuditStory,
+  getShadowAgreement: apiClient.getShadowAgreement,
   openEventSource: browserEventSource,
 };
 

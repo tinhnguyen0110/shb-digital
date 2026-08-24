@@ -12,6 +12,7 @@ import { TokenBreakdownBar } from './TokenBreakdownBar';
 import { DailyCostBar } from './DailyCostBar';
 import { ModelDonut } from './ModelDonut';
 import { CostAnomalyTable } from './CostAnomalyTable';
+import { ShadowAgreement } from './ShadowAgreement';
 import './StatsOverview.css';
 
 const POLL_MS = 30000;
@@ -129,6 +130,10 @@ export function StatsOverview({ onOpenAudit }: { onOpenAudit?: (convId: string) 
           <CostAnomalyTable anomalies={cost?.anomalies ?? []} onOpenAudit={onOpenAudit} />
         </>
       )}
+
+      {/* S26 T26-2 — sổ đối chiếu bóng. Tự gọi API riêng, tự xử lỗi → degrade ĐỘC LẬP: sổ bóng
+          hỏng thì phần stats/cost phía trên vẫn nguyên (và ngược lại). */}
+      <ShadowAgreement />
 
       <div className="stats__footer">Bản demo: admin gộp vai giám sát nghiệp vụ + kỹ thuật. Cost provider ngoài là ước tính; token là số thật.</div>
     </div>

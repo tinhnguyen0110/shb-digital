@@ -3,7 +3,7 @@
 // Auth: S1 bypass (D-13/task T1-4 cho phép bypass + ghi deviation) — không gắn JWT header ở đây.
 
 import { apiUrl, authHeaders } from './runtimeConfig';
-import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
+import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -263,6 +263,12 @@ export const apiClient = {
   // không tham số. 2 mặt FE đọc chung endpoint này: bảng đầy đủ (Control Tower) + bản gọn khách.
   getAgentSurface(): Promise<AgentSurface> {
     return request<AgentSurface>('/api/agent-surface');
+  },
+
+  // S26 T26-2 — sổ đối chiếu bóng: máy đề xuất X, người quyết Y, trùng bao nhiêu %. Admin.
+  // Không tham số; mẫu số (comparable_rows) + các rổ loại trừ nằm ngay trong response.
+  getShadowAgreement(): Promise<ShadowAgreementResponse> {
+    return request<ShadowAgreementResponse>('/api/stats/shadow-agreement');
   },
 
   // S23 T23-9 — kể lại câu chuyện 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm (BE T23-8). key = mã hồ
