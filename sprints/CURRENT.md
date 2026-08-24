@@ -106,14 +106,21 @@ duyệt) · T21-2 CẢ 3 ĐẠT: 6/6-0-D2 (audit đối chiếu) + **T18-4 đo l
 mở, có ngày) + ambiguous hỏi-1-lượt-kèm-candidates. BE 575→600 + FE 336 (kèm leak-fix Lobby3D
 `9649051` ngoài sprint). Sổ: `end_sprint_21.md`.
 
-**Hàng đợi:** **S20 per-role routing ĐANG CHẠY** (kickoff `9380971` — backend-2 build T20-1/2
-trong worktree `s20-routing`; T20-3 tester sau merge) · ~~backlog S18~~ ĐÓNG TRỌN (cơ-chế =
-S21; "cách trình bày khối" HẾT CẦN — 3/3; đo lại = T21-2b) · CR-01 bench-lại đủ điều kiện
-(D-104/D-99 — chỉ khi cần số tươi, không tự chạy) · staleness-CHẶN (chờ user — hiển thị đã
-xong T21-0) · hai sổ (D-97) · quirk hero-3D option defer (gu user) · "MAIN trả thẳng ca
-đơn-phòng?" (chờ người) · rebuild chót panel-phải · B-05 + t9go1 chờ gu user.
+**Sprint 20 — ĐÓNG** (24/8, D-111): per-role routing — `role_sub_route` (luật CẶP chống
+502-wrap, boot-refuse, env>yaml>conv>default) + `route_source` vào metrics + docs. Build song
+song đuôi S21 qua worktree (D-107 giữ trọn). T20-3 live: 1 conv 3 role → products đi
+zai/glm-4.5-flash (`yaml-role`), credit/legal giữ haiku (`conv`) — bảng cost/latency per-role
+query được (caveat cost provider ngoài). 612 BE + 336 FE. Sổ: `end_sprint_20.md`.
 
-**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_20.md` (ĐANG CHẠY).
+**Hàng đợi (build D-109 HẾT — mục mới từ user 24/8):** **cắm endpoint on-prem m1**
+(`http://100.101.124.18:11434`, 4 model, tool-use PASS — config-only nhờ S20: provider `m1` +
+`role_models`) · CR-01 bench-lại đủ điều kiện (chỉ khi cần số tươi) · staleness-CHẶN (chờ
+user) · hai sổ (D-97) · quirk hero-3D option defer (gu user) · "MAIN trả thẳng ca đơn-phòng?"
+(chờ người) · rebuild chót panel-phải · B-05 + t9go1 · refactor main_session/store >400 LOC
+(nếu user muốn).
+
+**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** — (hết hàng đợi build; sprint kế mở
+khi user chốt batch).
 
 **Lịch sử:**
 
@@ -140,3 +147,4 @@ xong T21-0) · hai sổ (D-97) · quirk hero-3D option defer (gu user) · "MAIN 
 | 19 | efa8d51, 32b8315, 7f2b154, 71e483b + đóng | Auth 2 CỬA (OTP+Google), password gỡ UI, admin qua OTP role-DB, log-fallback có phanh. User đổi scope 2 nhịp giữa sprint. Tester 9/9. BE 575 + FE 327. D-108. Review chặn 1 (đổi-phân-bố-input). |
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |
 | 21 | 2a80875, d9a1c36 + đóng (chạy trước S20 — D-109) | purpose_resolve tất định (vỏ/COMMON, catalog 2 tầng D-110) + reason-có-số nhánh human. T21-2: 6/6-0-D2 + T18-4 đo lại 3/3 → D-103 lật: case_findings ĐÃ CHỨNG MINH. 600 BE + 336 FE. |
+| 20 | 7cb909a, 6f63d59, 3f0c0e7 + đóng | Per-role routing: role_sub_route luật CẶP + boot-refuse + route_source metrics. Worktree song song S21. T20-3 live: products→zai, 2 role giữ haiku, bảng cost per-role. 612 BE. D-111. |

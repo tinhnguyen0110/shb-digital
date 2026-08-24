@@ -11,6 +11,14 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-111 · S20 ĐÓNG (per-role routing sống live) + `route_source` gộp jsonb `cost`, không
+  migration** — T20-3 chứng minh live: conv 1 ca 3 role → products đi zai/glm-4.5-flash
+  (`route_source='yaml-role'`), credit/legal giữ haiku (`'conv'`) — đúng "0 đổi hành vi role
+  không khai". Deviation DUYỆT: `route_source` ghi vào CÙNG jsonb `cost` (chỗ field phụ sẵn có,
+  mọi consumer guard `cost->>'cost_usd' IS NOT NULL` — soát đổi-phân-bố-input pass) thay vì cột
+  mới. Quan sát tester ghi kèm: jsonb `cost` KHÔNG lưu tên provider (bảng per-role phải suy từ
+  tên model). — Đổi: cần SQL lọc theo provider thẳng → thêm `provider` vào cùng jsonb (1 dòng
+  cùng khuôn); muốn cột thật → 1 migration nhỏ.
 - **D-110 · S21 ĐÓNG (3/3 tiêu chí) + catalog purpose 2 TẦNG là deviation ĐƯỢC DUYỆT** —
   (a) `purpose_resolve` tất định biến đồng-xu-4-mode thành đường-thẳng-1-mode: T21-2 đo 6/6
   tới classify không hỏi người, 0/6 D2 (audit đối chiếu resolver-output ↔ classify-input khớp
