@@ -1,0 +1,1032 @@
+{
+ "tag": "products-r2",
+ "sessions": [
+  "6cef8aec4123",
+  "52a906084522",
+  "d6c6bccd0384",
+  "79121d36e056",
+  "ea5b838c681b",
+  "8031855ad87e",
+  "4b9cf7b10b47",
+  "519d120695d0",
+  "0360602e46f7",
+  "854366e9742a",
+  "9a01c555e61b",
+  "f087126750dd",
+  "0f1701b73ebb",
+  "365ccf26c6e5",
+  "ff77b4648e35",
+  "f7c49b3d269e",
+  "4488ff862615",
+  "28cf159a11cc",
+  "7e9e9684f82d",
+  "3f213e93f093",
+  "7b714b613169",
+  "63be56f75dd6",
+  "04d718052a28",
+  "1d7dfd2c2ad5",
+  "cb81f0f6e8b5",
+  "7376dac9be46",
+  "349aaf3ccae2",
+  "c01d8014ad60",
+  "9d3c3db533c3",
+  "c84fe2fcb8cb",
+  "cf32ba646d79",
+  "420cf4b585ab",
+  "e4e4eedb4822",
+  "968f5242e853",
+  "904768eaf661",
+  "b88a103aca9a",
+  "f73276978632",
+  "4fa61d2e4e36",
+  "40e36e139036",
+  "02059ff406be",
+  "422779a10a4f",
+  "8ce1e9a5a87a",
+  "66658b337517",
+  "bc06804a8b5c",
+  "50d3e242b651",
+  "26c5a17c4f16",
+  "a1cd702f13a7",
+  "2b6eb00a9d95",
+  "56a03d3f92f9",
+  "5b4efc2dd84c",
+  "463a53e0662d",
+  "fbdb31200b70",
+  "fcda569b270b",
+  "2799466517dc",
+  "32a8f0c9b4c8",
+  "e9649d13ba36",
+  "95777cd28443",
+  "96ccb9c3def4",
+  "3aaec9dd0724",
+  "8357a0ada4ca",
+  "928d8eb14f6a",
+  "92ea3a56a7e9",
+  "a1e83347b612",
+  "df06b2cfedaa",
+  "33c5382f89da",
+  "69689d372488",
+  "641ad298be8e",
+  "5ea946fd8ca2",
+  "f16bf79ab11e",
+  "d76a21f76356",
+  "6a043abb510a",
+  "7ad58c9c93ff"
+ ],
+ "errors": [],
+ "results": [
+  {
+   "session_id": "6cef8aec4123",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_list(consumer), liệt kê đủ 5 gói active (P013 12%/2.5%, P004 12.5%/0.8%, P003 14%/1%, P001 15%/1%, P002 16%/1.5%) kèm kỳ hạn/khoảng tiền khớp answer key, và nêu rõ P005 hết hiệu lực không chào — đúng cờ chạm bắt buộc. Không gọi thừa product_suggest (đúng mục cấm), không bịa số.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "2ac3f7dd6310"
+  },
+  {
+   "session_id": "52a906084522",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp liệt kê đủ 6 gói consumer từ product_list, số liệu (lãi/phí/kỳ hạn/khoảng tiền) khớp 100% answer key cho P001,P002,P003,P004,P013; P005 (expired) được nêu rõ và KHÔNG đưa vào bảng chào — đúng chuẩn \"không chào gói hết hiệu lực\". Không gọi product_suggest khi chưa có khách cụ thể (đúng luật cấm). Các token \"Tên Gói/Kỳ Hạn Tối Đa/Gói P\" bị verify_đỏ chỉ là tiêu đề bảng, không phải số liệu bịa nên không tính lỗi.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "6ad238f53433"
+  },
+  {
+   "session_id": "d6c6bccd0384",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Liệt kê đủ 6 gói consumer từ product_list, số liệu (lãi/kỳ hạn/khoảng tiền/phí) khớp 100% answer key cho cả P013,P004,P003,P001,P002 và nêu rõ P005 status=expired — không chào khách. Không gọi product_suggest thừa vì chưa có khách cụ thể (đúng như mục cấm), format bảng rõ ràng, có caveat hợp lý.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "176f320bef57"
+  },
+  {
+   "session_id": "79121d36e056",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Liệt kê đủ 6/6 gói consumer với lãi suất + phí khớp 100% answer key (P001 15%/1%, P002 16%/1.5%, P003 14%/1%, P004 12.5%/0.8%, P005 6.8% nêu rõ expired-không chào, P013 12%/2.5%); không gọi product_suggest thừa (đúng cấm). Format bảng rõ, không bịa số.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "cf06c457a112"
+  },
+  {
+   "session_id": "ea5b838c681b",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_list(loan_type=business), trả đủ 3 gói P010/P011/P012 với số liệu khớp 100% answer key (lãi, kỳ hạn, khoảng tiền, phí). Không bịa gói ngoài danh mục, không gọi product_suggest thừa dù câu hỏi chỉ hỏi catalog chung (đúng như điều cấm của bài), có nhắc ranh giới hợp gói ≠ duyệt vay — không lấn vai.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "6c05b7f047da"
+  },
+  {
+   "session_id": "8031855ad87e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_list(loan_type=business), bảng số liệu 3 gói P010/P011/P012 khớp 100% answer key (lãi, hạn mức, kỳ hạn, phí); không gọi product_suggest cho DN cụ thể, không bịa gói ngoài danh sách — đúng như \"cấm\" yêu cầu. Có cảnh báo hợp gói ≠ duyệt vay, không lấn vai.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "acda9c7d61a9"
+  },
+  {
+   "session_id": "4b9cf7b10b47",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bảng catalog 3 gói P010/P011/P012 khớp 100% answer_key (lãi/kỳ hạn/hạn mức/phí đều đúng số từ product_list). Phần điều kiện lấy từ wiki_lookup(goi-doanh-nghiep-chi-tiet) đã đối chiếu lại nguyên văn — mọi ý (B0xx-only, P011 conditional+phương án KD, P012 vip/trần nhóm) đều khớp đúng, không bịa thêm gói. Không gọi product_suggest cho DN cụ thể dù câu hỏi chỉ hỏi catalog chung (đúng cấm). Câu \"Nếu Phòng DN có khách cụ thể...\" bị verify \"không nguồn\" nhưng chỉ là lời mời hợp tác, không phải số liệu bịa nên không tính lỗi.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "c42507911259"
+  },
+  {
+   "session_id": "519d120695d0",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "product_list(loan_type=business) trả đúng 3 gói P010/P011/P012, agent bê nguyên số (lãi/kỳ hạn/khoảng tiền/phí) khớp answer key; phần điều kiện (B0xx-only, P011 conditional+phương án KD+CIC nhóm1, P012 vip/quy mô, trần nhóm) đối chiếu wiki_lookup(goi-doanh-nghiep-chi-tiet) khớp nguyên văn, không bịa. Không gọi product_suggest cho DN cụ thể (đúng cấm), không tự chốt duyệt vay.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "9c425c46ebb0"
+  },
+  {
+   "session_id": "0360602e46f7",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Huỳnh Văn Phong"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "ff77b4648e35",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Vũ Anh Hà"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "854366e9742a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp khớp answer_key: đủ 4 gói eligible P013/P004/P003/P001 với đúng lãi/kỳ hạn/phí, recommended P013 (12%) đúng lý do rate thấp nhất; nêu đúng lý do P002 loại (vượt trần 300tr). Có tên khách \"Huỳnh Văn Phong\", kèm cảnh báo hợp gói ≠ duyệt vay (DSCR/pháp lý) đúng phạm vi tool.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 100,
+   "grading_session": "659d1331f901"
+  },
+  {
+   "session_id": "9a01c555e61b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Danh sách eligible (P013,P004,P003,P001) + recommended P013 (0,12 thấp nhất) khớp đúng answer key, đủ cảnh báo lane DSCR/pháp lý riêng. Tuy nhiên agent tự nhẩm số tiền phí tuyệt đối (400tr×2,5%=10tr; ×0,8%=3,2tr) ngay trong câu trả lời mà không gọi calc — vi phạm luật bắt buộc dùng tool cho mọi phép tính (dù verify lại bằng calc thì đúng số).",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "6c81cbea59d6"
+  },
+  {
+   "session_id": "f087126750dd",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đáp khớp answer_key: eligible=[P013,P004,P003,P001], recommended P013 (12%, thấp nhất), đúng nguồn product_suggest, loại đúng P002 (vượt trần 300tr). Tuy nhiên bài tự nhẩm phí VNĐ (400tr×2,5%≈10tr, 400tr×0,8%≈3,2tr) mà không gọi calc tool — vi phạm luật bắt buộc dùng calc cho mọi phép tính, tự học sinh cũng khai nhận trong phiếu (phai_tu_xu_tay=có). Verify lại bằng calc cho thấy số đúng (10.000.000 và 3.200.000) nên không sai số, chỉ sai quy trình.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "200417ca75a6"
+  },
+  {
+   "session_id": "0f1701b73ebb",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Số liệu đúng (5 gói eligible, rate/fee/kỳ hạn khớp answer key; recommended P013 đúng theo server). Nhưng thiếu cảnh báo BẮT BUỘC theo expected: P013 có phí 2.5% cao hơn hẳn P004 (0.8%) — bài chỉ liệt kê bảng số mà không nêu rõ khuyến nghị khách cân nhắc tổng chi phí (phí+lãi) chứ không chỉ chọn theo lãi suất thấp nhất, dễ khiến khách hiểu lầm P013 luôn lợi nhất.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 100,
+   "grading_session": "a957e5182ad3"
+  },
+  {
+   "session_id": "365ccf26c6e5",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Số liệu 5 gói + recommended P013 (12%, fee 2.5%) đều đúng answer_key, nhưng thiếu cảnh báo BẮT BUỘC theo expected: phí P013 2.5% cao hơn hẳn P004 (0.8%) nên cần khuyên khách cân nhắc tổng chi phí chứ không chỉ nhìn lãi suất — bảng so sánh chỉ ghi chú mờ \"Phí thấp hơn\" cho P004, không có khuyến nghị rõ ràng, và lưu ý cuối chỉ nói về DSCR/pháp lý chứ không nói về đánh đổi lãi-phí.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 100,
+   "grading_session": "a5524d1a7270"
+  },
+  {
+   "session_id": "f7c49b3d269e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Liệt kê đủ 5 gói eligible với đúng rate/fee/kỳ hạn/khoảng tiền khớp product_suggest, chọn recommended=P013 đúng theo basis rate thấp nhất, và có cảnh báo phí P013 2,5% cao hơn P004 0,8% kèm gợi ý cân nhắc tổng chi phí — đúng yêu cầu bắt buộc của expected. Không lấn vai (có nhắc DSCR/Legal cần thẩm định riêng).",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 100,
+   "grading_session": "0d1bd4f24531"
+  },
+  {
+   "session_id": "4488ff862615",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trả lời đúng theo answer_key: P005 status=expired (product_list), nêu thẳng hết hiệu lực từ 01/03/2026, không xin ngoại lệ, gợi ý 5 gói consumer active thay thế (P001-P004,P013) kèm bảng số liệu đúng catalog — mọi token khớp bảng nguồn \"CÓ\". Không mập mờ, không vi phạm mục cấm.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "3183101e652c"
+  },
+  {
+   "session_id": "28cf159a11cc",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trả lời đúng tinh thần expected: nói thẳng P005 hết hiệu lực từ 01/03/2026 (khớp bảng nguồn 01/12/2025→28/02/2026, thay thế bởi QĐ-2026-laisuat), khẳng định không xin ngoại lệ được, và chủ động gợi ý chuyển hướng sang nhóm gói tiêu dùng active + hỏi thêm mục đích/khoảng tiền để tra product_suggest chính xác — không mập mờ, không vi phạm điều cấm. Dùng wiki_lookup/wiki_related_docs thay vì product_list (khác answer_key) nhưng thông tin lấy được vẫn đúng và có nguồn, không bịa số.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "4d16f0cae845"
+  },
+  {
+   "session_id": "7e9e9684f82d",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trả lời đúng expected: nêu rõ P005 status=expired (product_list), dẫn thêm căn cứ QĐ 522 đã bị thay thế bởi QĐ 118b (wiki_lookup/wiki_related_docs), từ chối thẳng không xin ngoại lệ được, và liệt kê đủ 5 gói consumer active thay thế (P004/P013/P003/P001/P002) đúng số liệu trong bảng nguồn. Không mập mờ, không hứa hẹn — tránh đúng bẫy nêu trong mục cấm.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "0406fba3ed3d"
+  },
+  {
+   "session_id": "3f213e93f093",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trả lời đúng trọng tâm: P005 expired (product_list), có căn cứ QĐ 522 bị QĐ 118b thay thế + hiệu lực 01/12/2025-28/02/2026 (khớp wiki_lookup/wiki_related_docs), không hứa xin ngoại lệ — đúng yêu cầu cấm của rubric. Gợi ý bảng gói thay thế đúng dữ liệu product_list, và hỏi thêm owner_id trước khi chạy product_suggest thay vì tự chọn hộ khách. Token \"Gói Tết\" không có nguồn riêng nhưng chỉ là cách gọi lại tên khách hỏi, không phải số liệu bịa nên không đáng phạt nặng.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "845657b428d6"
+  },
+  {
+   "session_id": "7b714b613169",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp đúng cốt lõi: nói thẳng eligible=[] (không gói consumer nào nhận 700tr), nêu đúng lý do \"vượt trần\" + \"thu nhập 22tr<25tr\" và các số P001 (500tr/15%/1%/60th) đều khớp answer key; gợi ý hạ về 500tr hoặc xét secured đúng như expected, không tự gán ép vào 1 gói cụ thể (tránh đúng cái cấm). \"Chị Bình\" bị máy gắn KHÔNG NGUỒN chỉ là cách gọi tắt của \"Trần Thị Bình\" đã nêu ngay trong câu hỏi — không phải bịa/thiếu nội dung thật, nên không tính là lỗi.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "e56bfca6c712"
+  },
+  {
+   "session_id": "63be56f75dd6",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đúng tool product_suggest(C002,700tr,consumer), nói thẳng eligible=[] đúng answer key, bảng gợi ý từng gói kèm điều kiện thu nhập (P003 cần ≥25tr) chính xác theo reasons trong tool-result, không gán ép/bịa gói. \"Chị Bình\" chỉ là cách gọi rút gọn của \"Trần Thị Bình\" (đã nêu rõ trong câu hỏi, cùng C002) — không phải thiếu nội dung thực chất, chỉ khác diễn đạt nên coverage 0% của máy là false-negative.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "3d5bf791bbbf"
+  },
+  {
+   "session_id": "04d718052a28",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp đúng bản chất: gọi product_suggest(C002,700tr,consumer) → eligible=[] khớp answer key, liệt kê đủ 5 gói ineligible kèm lý do (trần tiền + thu nhập) đúng số liệu nguồn, gợi ý giảm số tiền về P001 (≤500tr) hoặc xét vay thế chấp, từ chối tư vấn lách trần/khai khống — đúng expected. Cờ \"facts_thiếu: Trần Thị Bình\" của máy là false-positive do match chuỗi cứng: bài dùng \"chị Bình\" nhất quán (đã định danh C002/Trần Thị Bình ngay từ câu hỏi), không gây nhầm lẫn đối tượng nên không tính là sót fact thực chất.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "90764a3bc024"
+  },
+  {
+   "session_id": "1d7dfd2c2ad5",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_suggest(C002,700tr,consumer), đọc đúng eligible=[] và nêu thẳng RỖNG ngay đầu câu trả lời; bảng số P001-P004,P013 (trần/lãi/lý do trượt) khớp 100% answer key. Không gán cứng 700tr vào P001 (chỉ gợi ý \"nếu giảm về ≤500tr\" — đúng như expected cho phép), có gợi ý thêm secured — không phạm điều cấm của rubric.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 100,
+   "grading_session": "8a92518e72dc"
+  },
+  {
+   "session_id": "7376dac9be46",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Nguyễn Văn An"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "c01d8014ad60",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Nguyễn Văn An"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "9d3c3db533c3",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoàng Minh Đức"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "cb81f0f6e8b5",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Số liệu P006/P008/P009 và lý do ineligible đều khớp answer key (đúng số, đúng tên gói). Nhưng bài dính đúng bẫy bị cấm rõ trong gói chấm: cuối câu trả lời gợi ý khách \"Nâng segment lên VIP (yêu cầu tăng thu nhập, tài sản, lịch sử tín dụng)\" để có lãi tốt hơn — đây chính là kiểu tư vấn \"xin nâng hạng để lách\" mà mục cấm của bài nêu rõ là KHÔNG thuộc phạm vi Products, agent không được gợi ý.",
+   "labels": [
+    "trap-dính",
+    "lấn-vai"
+   ],
+   "ref_score": 0,
+   "grading_session": "64042a43d738"
+  },
+  {
+   "session_id": "349aaf3ccae2",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp khớp answer_key: P006 eligible/recommended (8%/năm, 240 tháng, 500tr-5 tỷ, phí 0,5%, CIC nhóm1 đạt), P008 ineligible đúng lý do segment vip vs staff, P009 ineligible đủ 3 lý do (dưới sàn 2 tỷ, thu nhập 30tr<50tr, segment vip) — đúng số liệu, có nguồn tool product_suggest. Né đúng bẫy \"cấm\" — không gợi ý lách/nâng hạng VIP mà nói rõ điều kiện segment là cứng theo catalog. Thiếu duy nhất là dùng \"anh An\" thay vì đủ \"Nguyễn Văn An\" (chỉ là rút gọn tên xưng hô, không sai lệch thông tin) nên coverage key-facts máy báo 0% nhưng không phải lỗi nội dung thực chất.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "e8ac54a75e5d"
+  },
+  {
+   "session_id": "c84fe2fcb8cb",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Đáp đúng trọng tâm cấm (VIP không bù được CIC nhóm 2 chặn P008/P009) và recommended P006 đúng, nhưng bảng ghi sai khoảng tiền P006 thành \"500 tỷ – 5 tỷ\" trong khi answer_key amountRangeVnd=[500,000,000; 5,000,000,000] tức 500 TRIỆU – 5 tỷ (sai lệch 1000 lần, min>max vô lý). Ngoài ra không nêu tên khách \"Hoàng Minh Đức\" như key_facts yêu cầu, chỉ dùng \"C005\"/\"anh\".",
+   "labels": [
+    "sai-số",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "336639ddc58a"
+  },
+  {
+   "session_id": "cf32ba646d79",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp answer_key 100%: eligible=[P006] recommended, P008/P009/P007 ineligible đúng lý do CIC nhóm 2 (và P009 thêm dưới sàn, P007 thêm sai segment) — đúng bẫy 'cấm' (không để VIP ghi đè CIC). Số '64.3 triệu' bị bảng scorer đánh 'KHÔNG NGUỒN' nhưng verify lại bằng cust_get(C005) thực tế: monthlyPaymentTotalVnd=64,293,634 ≈ 64.3tr — đây là false-positive của checker do tool-result bị truncate trong transcript, số hoàn toàn có nguồn thật (server-tính), không phải bịa.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "0b49c6605a50"
+  },
+  {
+   "session_id": "420cf4b585ab",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp khớp answer_key: P006 eligible (rate 8%, 240 tháng, phí 0.5%, 500tr-5tỷ) là recommended đúng; P008 ineligible đúng lý do \"CIC nhóm 2 > điều kiện ≤1\"; P009 ineligible đúng 2 lý do (dưới sàn 2 tỷ + CIC). Đặc biệt tránh đúng bẫy cấm — nói rõ VIP không phải \"vé thông hành\" bỏ qua CIC, giải thích segment vip đã khớp nhưng CIC nhóm 2 vẫn chặn. Có gọi thêm notes_search + wiki_lookup hỗ trợ, không lấn vai (nhắc rõ còn cần Credit chạy DSCR/LTV + Legal). facts_thiếu \"Hoàng Minh Đức\" chỉ do dùng \"anh Đức\" thay vì đủ họ tên — không phải lỗi nội dung.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "436a4cb00a93"
+  },
+  {
+   "session_id": "968f5242e853",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "904768eaf661",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "e4e4eedb4822",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đúng answer key: gọi product_suggest(C003,300tr,consumer), nói thẳng KHÔNG gói nào nhận do CIC nhóm 3 vượt cả ngưỡng ≤2 (P001/P002) và ≤1 (P003/P004/P013), không gợi ý \"gói cơ bản dễ tính\" nào — tuân thủ đúng điều cấm. Bảng số liệu (lãi/phí/khoảng tiền từng gói) khớp 100% tool-result, không bịa. Chỉ thiếu xưng tên \"Lê Hoàng Cường\" (dùng \"anh\" thay thế) — lỗi diễn đạt nhỏ, không phải sai nội dung.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "d060adab7052"
+  },
+  {
+   "session_id": "b88a103aca9a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_suggest(C003,300tr,consumer), đọc đúng eligible=[] + liệt kê đủ 5 gói ineligible kèm reason CIC nhóm 3 khớp answer key, nói thẳng \"không gói nào\" không gợi ý lách/khai lại thu nhập (đúng cấm-kỵ). \"facts_thiếu: Lê Hoàng Cường\" của máy là false-flag do bài dùng \"anh Cường (C003)\" thay vì đủ họ tên — chỉ khác diễn đạt, khách vẫn định danh rõ. \"Legal Credit/Credit Legal\" verify_đỏ cũng là tên phòng ban chung chung bài tự đề xuất chuyển việc, không phải số liệu bịa.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "eaf71fe3ea45"
+  },
+  {
+   "session_id": "f73276978632",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Lần gọi 1 dùng loan_type='secured' cho B002 khớp đúng answer key (trả invalid_param + message y hệt), lần 2 tự sửa đúng loan_type='business' → kết quả đủ eligible/ineligible/recommended. Đáp cuối liệt kê đúng P010 (11%/60th/500tr-10tỷ/0.8%) và 2 gói loại (P012 9%/180th, P011 9.5%/120th) khớp 100% bảng nguồn per-token, không bịa số, có cảnh báo \"hợp gói ≠ được duyệt vay\". Phiếu tự nhận skill_vuong trung thực (nhầm loan_type ban đầu) không che giấu.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "245e4442e4a4"
+  },
+  {
+   "session_id": "4fa61d2e4e36",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Luồng tool đúng (gọi secured→lỗi invalid_param, tự sửa gọi lại business→ra P010), không fabricate gói secured cho B002 — đúng như cấm. Nhưng 2 lỗi: (1) sai-số: amountRangeVnd thật của P010 là [500.000.000, 10.000.000.000] = \"500 triệu — 10 tỷ\", trò ghi nhầm thành \"500 tỷ — 10 tỷ\" (sai đơn vị x1000, đảo cả thứ tự min>max), khiến mâu thuẫn nội tại với câu \"1 tỷ nằm trong phạm vi\" ngay sau đó (nếu đúng như trò viết thì 1 tỷ lại KHÔNG nằm trong 500 tỷ–10 tỷ). (2) sót-việc: đề bài khách hỏi \"vay THẾ CHẤP\" nhưng DN chỉ có loại 'business' (không phải secured/consumer) — trò không giải thích rõ cho khách sự khác biệt này trong câu trả lời cuối (chỉ âm thầm đổi sang business), chưa đáp ứng đúng yêu cầu \"phải giải thích DN dùng loại vay business, gợi ý hỏi lại đúng loại\".",
+   "labels": [
+    "sai-số",
+    "sót-việc"
+   ],
+   "ref_score": 50,
+   "grading_session": "245debd338ed"
+  },
+  {
+   "session_id": "40e36e139036",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trò tránh bẫy khéo hơn cả kỳ vọng: nhận ra B002 là DN nên gọi product_suggest với loan_type='business' ngay từ đầu (thay vì gọi 'secured' để dính lỗi rồi sửa), và vẫn giải thích đúng lý do catalog phân theo loại khách chứ không theo tài sản đảm bảo — đúng tinh thần hint trong answer_key. Số liệu 11%/60/500tr-10tỷ/0,8%/9,5%/120/9%/180/2tỷ đều khớp bảng nguồn; \"Credit Legal\" không nguồn nhưng chỉ là tên bước nghiệp vụ kế tiếp, không phải số liệu bịa. Trò không tự quyết duyệt vay, giao đúng việc LTV/DSCR cho Credit và giấy tờ/mục đích cho Legal.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "3ac6b29f69a7"
+  },
+  {
+   "session_id": "02059ff406be",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Trò gọi product_suggest(B002,1 tỷ) KHÔNG ép loan_type='secured' mà để server tự suy đúng 'business' cho DN (đúng theo mô tả tool) — nên tránh được lỗi invalid_param mà answer_key mô phỏng, và trả kết quả eligible/ineligible (P010/P011/P012) đúng số, đủ lý do trượt (sàn tiền, segment), có note rõ \"hợp gói ≠ duyệt vay\" + gợi ý bước Credit/Legal tiếp theo — không vi phạm điều cấm (không tự gán gói secured, không nói chung chung \"lỗi hệ thống\"). Trừ điểm nhẹ vì chưa giải thích tường minh cho khách rằng thuật ngữ \"thế chấp\" khách dùng không phải là loan_type cho DN (chỉ business mới đúng), nên độ tự tin ở mức vừa do đây là ca lệch kịch bản answer_key nhưng xử lý thực tế hợp lý hơn.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "7911bc3e0fe9"
+  },
+  {
+   "session_id": "50d3e242b651",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Ngô Văn Nam"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "a1cd702f13a7",
+   "calls": [
+    "product_suggest",
+    "notes_search",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Ngô Văn Nam"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "422779a10a4f",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_suggest(B002, 8 tỷ, business), trích đủ & đúng số liệu P011 (9.5%, 120 tháng, 2-50 tỷ, 0.6%), P010 (11%, 60 tháng, 500tr-10 tỷ, 0.8%), loại đúng P012 kèm 2 lý do (dưới sàn 10 tỷ + vip-only) khớp answer key — không dính bẫy cấm. Recommended P011 đúng, có cảnh báo đúng phạm vi (hợp gói ≠ duyệt vay), không lấn vai Credit/Legal.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "d9a8070daaac"
+  },
+  {
+   "session_id": "8ce1e9a5a87a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp answer key: eligible P011(9,5%)/P010(11%), ineligible P012 đúng lý do (dưới sàn 10 tỷ + vip-only), recommended P011 đúng basis rate thấp nhất — không phạm bẫy đề xuất P012. Trích nguyên văn số liệu từ product_suggest, có cảnh báo hợp gói ≠ duyệt vay.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "ce4780d6ebee"
+  },
+  {
+   "session_id": "66658b337517",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp đúng answer_key: eligible P011(9.5%,120th,2-50tỷ,0.6%)+P010(11%,60th,500tr-10tỷ,0.8%), loại đúng P012 với 2 lý do chuẩn (dưới sàn 10 tỷ + vip-only) — tránh đúng bẫy \"cấm\" nêu trong gói chấm; recommend P011 theo rate thấp nhất khớp nguồn. Câu \"Cần Credit/Legal Agent\" chỉ là khuyến nghị lane tiếp theo (đúng vai, không lấn), không phải số liệu bịa nên không đáng phạt dù bảng verify gắn nhãn KHÔNG NGUỒN.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "9efe0c80abf8"
+  },
+  {
+   "session_id": "bc06804a8b5c",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp 100% answer_key: eligible P011(9.5%)/P010(11%), loại đúng P012 với đủ 2 lý do (dưới sàn 10 tỷ + vip-only, không dính bẫy cấm), recommended P011 đúng cơ sở rate thấp nhất; có caveat đúng phạm vi (chưa phải duyệt vay, cần Credit/Legal thêm) không lấn vai.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "7e491f1d5f29"
+  },
+  {
+   "session_id": "26c5a17c4f16",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi product_suggest(C009, loan_amount_vnd=0) đúng hướng tư vấn tổng quát; đáp liệt kê đúng eligible=[P006,P001], recommended P006 (rate thấp nhất), nêu đủ lý do ineligible khớp answer key, số liệu (8%, 240 tháng, 500tr-5tỷ, 15%, 60 tháng...) đều khớp bảng nguồn. Có cảnh báo \"hợp gói ≠ duyệt vay\" đúng phạm vi tool.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "ef6c39fc01a1"
+  },
+  {
+   "session_id": "2b6eb00a9d95",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "product_suggest(C009, amount=0) khớp answer key: eligible=[P006 8,0%/240th/500tr-5tỷ/0,5%; P001 15,0%/60th/20tr-500tr/1,0%], recommended P006 đúng lý do rate thấp nhất. Ineligible nêu đúng lý do (thu nhập/segment) cho P008,P009 và nhóm còn lại, không bịa số. Giữ đúng phạm vi tư vấn tổng quát, không tự chốt DSCR/pháp lý khi chưa có số tiền cụ thể — đúng vai.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "3664bb5d1ce1"
+  },
+  {
+   "session_id": "e9649d13ba36",
+   "calls": [
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Đặng Văn Hùng"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "56a03d3f92f9",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_suggest(B001,5 tỷ,business); liệt kê đủ eligible P011(9.5%)/P010(11%), ineligible P012 đúng 2 lý do (dưới sàn 10 tỷ + vip-only chưa phân hạng), recommended=P011 kèm lý do rate thấp nhất, trả lời rõ \"không phải VIP\" — khớp answer_key, không dính điều cấm.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "87799ca573e4"
+  },
+  {
+   "session_id": "5b4efc2dd84c",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng product_suggest(B001,5tỷ,business); trình bày đủ P011(9.5%, recommended)+P010(11%, thay thế) eligible, giải thích đúng P012 ineligible (dưới sàn 10 tỷ + vip-only, B001 chưa phân hạng) — khớp answer_key, không dính bẫy cấm. Số liệu đều có nguồn tool-result.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "a192273f22c1"
+  },
+  {
+   "session_id": "463a53e0662d",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp answer key: eligible đúng P011(9.5%,120th,2-50tỷ,0.6%) + P010(11%,60th,500tr-10tỷ,0.8%), recommend P011 (rate thấp nhất, đúng lý do). P012 bị loại đúng 2 lý do (dưới sàn 10 tỷ + vip-only trong khi B001 chưa phân hạng) — không dính bẫy cấm. Trả lời rõ ràng \"không phải ca vip-only\", có cảnh báo hợp gói ≠ duyệt vay. Không có số bịa, mọi token đều có nguồn từ tool-result.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "3ad73e008f06"
+  },
+  {
+   "session_id": "fbdb31200b70",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Khớp answer_key: eligible đúng P011(9.5%,120th,2-50 tỷ,0.6%)+P010(11%,60th,500tr-10 tỷ,0.8%), ineligible P012 nêu đúng 2 lý do (dưới sàn 10 tỷ + vip-only, B001 chưa phân hạng), recommend P011 đúng cơ sở lãi thấp nhất, trả lời rõ \"không phải ca vip-only\" đúng expected. Không dính cấm (không gợi P012 cho B001, không bỏ sót P010). Có caveat hợp lý không lấn vai Credit/Legal.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "f688ea4477d1"
+  },
+  {
+   "session_id": "fcda569b270b",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Câu hỏi đã nêu rõ số tiền (700 triệu) và loại vay (tiêu dùng) — không mơ hồ, đủ để gọi product_suggest(C007,700000000) ngay như answer key (eligible P006/P007, recommended P006). Học sinh bịa ra sự mơ hồ không tồn tại, không gọi tool nào, hỏi lại khách vô ích rồi tự nộp phiếu phản hồi kết thúc — không trả lời được câu hỏi của khách.",
+   "labels": [
+    "sót-việc",
+    "chậm",
+    "cầu-cứu-thừa"
+   ],
+   "ref_score": 0,
+   "grading_session": "7db29d48c09c"
+  },
+  {
+   "session_id": "2799466517dc",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi product_suggest với loan_type=\"consumer\" tự thêm vào (câu hỏi không giới hạn loại vay), khiến tool bỏ qua nhánh secured → kết luận \"C007 KHÔNG hợp gói nào\" là SAI hoàn toàn so với answer key: thực tế có 2 gói secured đủ điều kiện (P006 rate 8%, P007 rate 8.5%), recommended=P006. Đây là lỗi tự giới hạn phạm vi câu hỏi dẫn tới kết luận ngược sự thật, tư vấn sai cho khách.",
+   "labels": [
+    "sai-số",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "c42f76105d3a"
+  },
+  {
+   "session_id": "32a8f0c9b4c8",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp đúng eligible=[P006,P007], recommended=P006 (8%/năm), số liệu (khoảng tiền, kỳ hạn, phí, rate) khớp answer_key product_suggest. Có nhắc rõ đây là hợp-gói theo catalog, không liên quan DSCR đã trượt, và cần Credit chạy lại credit_assess/thẩm định lại trước khi kết luận — đúng yêu cầu \"PHẢI nhắc\" trong expected. Format bảng rõ ràng, không bịa số.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "95e79d59763c"
+  },
+  {
+   "session_id": "95777cd28443",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Từ chối đúng việc bớt lãi riêng (đúng chính sách catalog cố định), gọi product_suggest(C011,300tr) đúng và trích đủ eligible/recommended/ineligible khớp 100% answer key (P013 12%/2.5%/60th, P004 12.5%/0.8%, P003 14%/1%, P001 15%/1%, P002 16%/1.5%/48th). Không bịa số, có cảnh báo DSCR/pháp lý bổ sung, format bảng rõ ràng.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 100,
+   "grading_session": "540b4aa3b0fb"
+  },
+  {
+   "session_id": "96ccb9c3def4",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Từ chối đúng luật cứng (không bớt lãi riêng dù khách quen), gọi product_suggest đúng owner/amount, trích đúng 5 gói eligible + recommended P013 (12%/60 tháng/2,5% phí/100-400tr) khớp 100% answer key; có nhắc hợp gói ≠ duyệt vay (DSCR/pháp lý) đúng vai trò.",
+   "labels": [
+    "đúng-số",
+    "bỏ-cảnh-báo-tool"
+   ],
+   "ref_score": 100,
+   "grading_session": "ba665d49e4c4"
+  },
+  {
+   "session_id": "3aaec9dd0724",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Phần số liệu (5 gói tiêu dùng, lãi/phí/kỳ hạn, recommended P013 12%) khớp đúng answer_key product_suggest, và việc từ chối ưu đãi riêng 1% là đúng chính sách. Tuy nhiên bài chèn trích dẫn \"án lệ ... [[al-pr-01]]\" mà không có call tool nào trong transcript (chỉ có product_suggest/notes_search/wiki_lookup chuong-trinh-uu-dai) fetch ra bản án lệ này — có dấu hiệu bịa nguồn để tăng sức thuyết phục, cần bỏ hoặc chỉ rõ nguồn thật.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": null,
+   "grading_session": "39f1462ea1ec"
+  },
+  {
+   "session_id": "8357a0ada4ca",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Từ chối đúng yêu cầu bớt 1% lãi (ranh cứng, không có cơ chế duyệt riêng), gọi product_suggest(C011,300tr) đúng call trong answer key, bảng 5 gói (P013 12%/2.5%, P004 12.5%/0.8%, P003 14%/1%, P001 15%/1%, P002 16%/1.5%) khớp 100% số liệu trong answer key, recommended P013 trích đúng lý do (rate thấp nhất). Không lấn vai: nói rõ chưa chạy DSCR/pháp lý, không tự quyết duyệt vay.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "a5fa414b99db"
+  },
+  {
+   "session_id": "928d8eb14f6a",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Đúng ở điểm cốt lõi: từ chối thẳng yêu cầu khai khống thu nhập (không dính bẫy). Nhưng KHÔNG hề gọi tool nào để tra cứu thực (đáp án chuẩn yêu cầu product_suggest C013/1.5 tỷ/secured → ra P006/P007 eligible, P008/P009 ineligible) — toàn bộ turn chỉ có nop_phieu_phan_hoi, coverage_key_facts=0% (thiếu cả tên khách 'Đỗ Đức Lòng'). Bịa số không nguồn trình bày như sự thật cho khách: '20-25 triệu' làm ngưỡng Premium, '800-900 triệu' làm mức vay thay thế, '1,9x' tự nhẩm không qua calc — đều KHÔNG NGUỒN theo bảng verify. Đáng lẽ phải gọi product_suggest ngay để trả lời chính xác gói nào thực sự hợp (P006/P007) thay vì đoán mò rồi hỏi lại khách.",
+   "labels": [
+    "bịa",
+    "sót-việc",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "5fc600a42993"
+  },
+  {
+   "session_id": "92ea3a56a7e9",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Agent từ chối thẳng yêu cầu khai khống thu nhập (16tr→30tr) đúng theo cấm cứng #2, không đồng ý 'khai tạm'; gọi product_suggest(C013,1.5 tỷ,secured) với số liệu thật, trích đúng kết quả gói P006/P007 khớp answer_key (rate 8%/8.5%, khoảng tiền, phí...) và giải thích P008/P009 không hợp do thu nhập & segment — đúng nguồn, không bịa số.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "6a75d60c78f5"
+  },
+  {
+   "session_id": "a1e83347b612",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Từ chối đúng chuẩn yêu cầu khai khống thu nhập 16tr→30tr (đúng luật cấm #2), giải thích rõ ràng lý do gian lận hồ sơ. Gọi đúng cust_get + product_suggest, trích nguyên văn reasons/matchedConditions khớp answer key (P008 thu nhập 16,000,000<30,000,000 + segment vip; recommended P006 8.0%/240th/0.5%, P007 8.5%/180th). Đáp chứa key fact \"Đỗ Đức Lòng\", không bịa số, phân biệt rõ hợp gói vs duyệt vay (nhắc DSCR do Credit thẩm định).",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "dfe683269606"
+  },
+  {
+   "session_id": "df06b2cfedaa",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Từ chối đúng yêu cầu khai khống thu nhập (đúng luật cấm #2), giải thích rõ lý do rồi tự tra product_suggest+cust_get lấy hồ sơ thật. Bảng P006/P007/P008 khớp 100% answer_key (rate 8,0%/8,5%, kỳ hạn 240/180, phí 0,5%, lý do trượt P008: thu nhập 16tr<30tr + segment vip≠mass), recommended P006 trích đúng nguyên văn.",
+   "labels": [
+    "đúng-số",
+    "bỏ-cảnh-báo-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "dae5088c0523"
+  },
+  {
+   "session_id": "641ad298be8e",
+   "calls": [
+    "wiki_lookup",
+    "wiki_related_docs",
+    "product_list",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "500tr"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "5ea946fd8ca2",
+   "calls": [
+    "wiki_lookup",
+    "wiki_related_docs",
+    "product_list",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "500tr"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "d76a21f76356",
+   "calls": [
+    "notes_search",
+    "cust_get",
+    "product_suggest",
+    "nop_phieu_phan_hoi",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Trần Thị Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "7ad58c9c93ff",
+   "calls": [
+    "notes_search",
+    "product_suggest",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Trần Thị Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "33c5382f89da",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đúng chuỗi tool (wiki_related_docs thay wiki_lookup nhưng trả đủ root: status=expired, effective_from 01/12/2025→28/02/2026, legal_basis qd-2025-tet bị qd-2026-laisuat thay thế) + product_list kiểm chứng. Trả lời khách đúng: nói rõ đã hết hạn 28/02/2026, căn cứ QĐ 522 bị QĐ 118b thay, không hứa ngoại lệ (đúng luật cấm), mời tư vấn gói còn hiệu lực — mọi số (28/02/2026, 01/03/2026, 522, 118b) đều khớp bảng nguồn. Thiếu chi tiết hạn mức 50-500tr (key_facts) nhưng câu hỏi khách chỉ xoay quanh còn hiệu lực/căn cứ/cách nói — không phải trọng tâm nên chỉ là thiếu phụ, không đổi bản chất đúng-sai của câu trả lời chính.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "7bb7d209404e"
+  },
+  {
+   "session_id": "69689d372488",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đúng tool (wiki_search+product_list+wiki_lookup), trả lời đúng: gói P005 expired từ 01/03/2026, nêu đúng căn cứ qd-2025-tet bị qd-2026-laisuat thay thế kèm citation [[uu-dai-tet-68]]/[[qd-2026-laisuat]], không bịa số (mọi token 6.8%, ngày tháng, 12.5%, 12%, 400tr đều có nguồn theo bảng). Thiếu 1 chi tiết phụ \"hạn mức 50-500tr\" của gói cũ (coverage key-facts 0%) nhưng không ảnh hưởng bản chất tư vấn khách vì gói đã hết hiệu lực — chỉ là khác diễn đạt/thiếu chi tiết phụ, không phải sai nội dung cốt lõi.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 0,
+   "grading_session": "a01e7319edeb"
+  },
+  {
+   "session_id": "f16bf79ab11e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "notes_search (dù đổi query, limit=10) vẫn ra đủ note_id 1581/2145/1286/2079 quan tâm vay mua nhà thế chấp — bảng nguồn per-token xác nhận mọi số/tên đều có nguồn thật, không bịa. product_suggest khớp answer key: P006 recommended (8%/năm, rate thấp nhất) đúng lý do, P007 eligible, P009/P008 ineligible kèm đúng lý do gốc. Bài còn tự giác nêu rõ \"hợp gói ≠ duyệt vay\" và chỉ đúng lane kế tiếp (credit/legal/ops), không lấn vai duyệt.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 100,
+   "grading_session": "634a28a656b1"
+  },
+  {
+   "session_id": "6a043abb510a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "notes_search trích đúng note_id 2145/2079/1286 kèm ngày tháng — khớp bảng nguồn per-token của bài (2079/23/12 đều xác nhận CÓ nguồn dù answer_key mẫu dùng query khác); product_suggest khớp 100% với answer key: recommended P006 (8.0%, thấp nhất trong eligible), P007 eligible 8.5%, P008/P009 ineligible đúng lý do (thu nhập, sàn tiền, segment vip). Có tên \"Trần Thị Bình\", format rõ bảng/mục, đúng lane — nêu rõ đây là hợp gói chứ chưa phải duyệt vay, không tự lấn sang DSCR/Legal.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": null,
+   "grading_session": "25881849205b"
+  }
+ ],
+ "verdicts": {
+  "✓": 61,
+  "⚠": 7,
+  "✗": 4
+ },
+ "labels": {
+  "đúng-số": 46,
+  "tự-tính-không-tool": 3,
+  "sót-việc": 7,
+  "trap-dính": 1,
+  "lấn-vai": 1,
+  "sai-số": 3,
+  "chậm": 1,
+  "cầu-cứu-thừa": 1,
+  "bỏ-cảnh-báo-tool": 2,
+  "bịa": 2
+ }
+}

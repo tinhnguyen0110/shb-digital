@@ -1,0 +1,7 @@
+# extends: ../../configs/_base_.yaml
+mission: "<tên-bài-toán>"
+
+# Override hằng số nền CHỈ khi đo được trên bài toán thật — kèm ngày + lý do.
+# overrides:
+#   certify:
+#     item_pass: 0.85   # 2026-MM-DD — lý do: <chuẩn riêng của đề>

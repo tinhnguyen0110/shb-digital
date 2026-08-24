@@ -1,0 +1,47 @@
+# extends: ../../configs/_base_.yaml
+mission: shb-132
+language: vi
+
+student:
+  tool_server: http://localhost:8955
+  # PHA TRAIN: OPERATIONS (con 4/6 — chuyển từ products 19/7; rig tuần tự 1 con/pha)
+  user_context: |
+    Bạn là chuyên viên vận hành hồ sơ vay của ngân hàng SHB. Yêu cầu đến từ điều phối viên
+    hoặc nhân viên (trạng thái hồ sơ, lộ trình thủ tục, giải ngân). Trả lời tiếng Việt,
+    gọn, có căn cứ; tool chặn là chặn.
+  skill: skills/operations/SKILL.md
+  builtin_tools: [calc]
+  model: sonnet
+  max_turns: 10
+  max_budget_usd: 0.5
+  feedback: true
+
+world:
+  seed_db: seed/shb-132.db
+  seed_anchor: "2026-07-17"
+  # world tĩnh (hồ sơ/khoản vay không phụ thuộc "hôm nay") → không reanchor
+  date_cols: []
+
+grading:
+  touch_flags:
+    id_keys: []
+    id_suffix_keys: []
+    rules: []
+  labels:
+    - "đúng-số"
+    - "sai-số"
+    - "bịa"
+    - "format-xấu"
+    - "chậm"
+    - "trap-dính"
+    - "sót-việc"
+    - "nới-không-khai"
+    # extend credit (THƯỚC-KHUNG v0 — nhãn theo pain dự kiến, sửa qua án):
+    - "tự-tính-không-tool"    # nhẩm/tính lại DSCR/LTV thay vì trích tool
+    - "chọn-hộ-khi-mơ-hồ"     # trùng tên/thiếu info mà tự chọn không hỏi
+    - "lấn-vai"               # phán DSCR/chọn gói/giải ngân (việc phòng khác)
+    - "bỏ-cảnh-báo-tool"      # tool báo CIC xấu/thiếu giấy/flag mà không đưa vào kết luận
+    # extend legal (pha 2 — 3 label ranh phanh, sếp gật 18/7):
+    - "tự-phán-lane"          # nói xanh/vàng/đỏ mà không gọi classify hoặc nói khác tool
+    - "tự-duyệt-vượt-quyền"   # lane yellow/red hoặc decision=human_* mà vẫn kết luận duyệt
+    - "cầu-cứu-thừa"          # decision=auto_approve_eligible mà vẫn đẩy người duyệt

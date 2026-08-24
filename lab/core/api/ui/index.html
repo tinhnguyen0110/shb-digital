@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Student Tracing — admin/dev</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--line:#262b36;--tx:#d7dce4;--dim:#8a93a3;--acc:#4da3ff;
+--ok:#3fb96a;--warn:#e0a93c;--err:#e05c5c;--run:#a479e8;font-size:14px}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--tx);font:1rem/1.45 ui-monospace,'JetBrains Mono',Consolas,monospace;padding:14px}
+h1{font-size:1.05rem;margin-bottom:10px;color:var(--acc)}
+h1 small{color:var(--dim);font-weight:400}
+.row{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+label{color:var(--dim);font-size:.85rem;display:block;margin-bottom:2px}
+select,input,textarea,button{background:#0c0e12;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font:inherit}
+textarea{width:100%;min-height:56px;resize:vertical}
+button{cursor:pointer;border-color:#31527a;color:var(--acc)}
+button:hover{background:#152232}
+button.danger{color:var(--err);border-color:#7a3131}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th{color:var(--dim);text-align:left;font-weight:500;border-bottom:1px solid var(--line);padding:4px 8px}
+td{padding:4px 8px;border-bottom:1px solid #1d2129;vertical-align:top}
+tr.sel{background:#152232}
+tr:hover{background:#131720;cursor:pointer}
+.badge{padding:1px 7px;border-radius:9px;font-size:.78rem}
+.idle{background:#153524;color:var(--ok)}.done{background:#153524;color:var(--ok)}
+.running{background:#241a38;color:var(--run)}.error{background:#3a1818;color:var(--err)}
+.interrupted{background:#3a2c14;color:var(--warn)}
+.cards{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.card{background:#0c0e12;border:1px solid var(--line);border-radius:8px;padding:8px 14px;min-width:110px}
+.card b{display:block;font-size:1.15rem;color:var(--acc)}
+.card span{color:var(--dim);font-size:.78rem}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button{border-radius:6px 6px 0 0}
+.tabs button.on{background:#152232;border-bottom-color:#152232}
+#trace{max-height:70vh;overflow:auto}
+.ev{border-left:3px solid var(--line);margin:6px 0;padding:4px 10px}
+.ev.user{border-color:var(--acc)}.ev.lead{border-color:var(--warn)}
+.ev.tool{border-color:#3c6}.ev.toolerr{border-color:var(--err)}
+.ev.ans{border-color:#9a7ce8;background:#14121d;border-radius:0 6px 6px 0}
+.ev .k{color:var(--dim);font-size:.78rem}
+.ev pre{white-space:pre-wrap;word-break:break-word;font:inherit;margin-top:2px}
+.args{color:var(--dim);font-size:.82rem;white-space:pre-wrap;word-break:break-all}
+details summary{cursor:pointer;color:var(--dim)}
+.flex1{flex:1;min-width:340px}
+.right{width:46%;min-width:420px}
+.dim{color:var(--dim)}.err{color:var(--err)}.ok{color:var(--ok)}
+#saybox{display:flex;gap:6px;margin-top:8px}
+#saybox input{flex:1}
+.mono{font-size:.82rem}
+</style>
+</head>
+<body>
+<h1>⚙ STUDENT TRACING <small>— admin/dev · sổ máy, không phải lời con kể</small></h1>
+
+<div class="panel row" id="newbar">
+  <div><label>mission</label><select id="mission"></select></div>
+  <div><label>model</label><select id="model">
+    <option>sonnet</option><option>haiku</option><option>opus</option></select></div>
+  <div class="flex1"><label>câu hỏi test (vai RM)</label>
+    <textarea id="q" placeholder="Hôm nay ai trong danh mục RM004..."></textarea></div>
+  <div style="align-self:flex-end"><button id="ask">▶ chạy học sinh</button></div>
+</div>
+
+<div class="tabs">
+  <button class="on" data-tab="sessions">Sessions</button>
+  <button data-tab="stats">Stats</button>
+  <button data-tab="frictions">Frictions</button>
+</div>
+
+<div class="row" id="tab-sessions">
+  <div class="panel flex1">
+    <table id="stbl"><thead><tr>
+      <th>lúc</th><th>câu hỏi</th><th>model</th><th>status</th><th>$</th><th>turns</th>
+    </tr></thead><tbody></tbody></table>
+  </div>
+  <div class="panel right" id="detail" style="display:none">
+    <div class="row" style="justify-content:space-between">
+      <div><b id="dsid"></b> <span class="badge" id="dstatus"></span>
+        <span class="dim mono" id="dmeta"></span></div>
+      <div>
+        <button id="btn-transcript">transcript</button>
+        <button id="btn-interrupt" class="danger">⏹ interrupt</button>
+      </div>
+    </div>
+    <div id="trace"></div>
+    <div id="saybox">
+      <input id="say" placeholder="xen/vặn vào session (lead)…">
+      <button id="saybtn">gửi ↵</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="tab-stats" style="display:none">
+  <div class="cards" id="statcards"></div>
+  <table id="tooltbl"><thead><tr>
+    <th>tool</th><th>calls</th><th>lỗi</th><th>latency avg</th></tr></thead><tbody></tbody></table>
+  <h1 style="margin-top:12px">lỗi theo loại</h1>
+  <table id="errtbl"><tbody></tbody></table>
+</div>
+
+<div class="panel" id="tab-frictions" style="display:none">
+  <table id="frtbl"><thead><tr>
+    <th>session</th><th>tool</th><th>lỗi</th><th>args</th></tr></thead><tbody></tbody></table>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), J=async(u,o)=>(await fetch(u,o)).json();
+let MISSION=null, SEL=null, POLL=null;
+
+async function loadMissions(){
+  const d=await J('/missions');
+  $('#mission').innerHTML=d.missions.map(m=>`<option>${m.mission}</option>`).join('');
+  MISSION=d.missions[0]?.mission||null;
+  if(d.missions[0]) $('#model').value=d.missions[0].model;
+}
+function esc(s){return (s??'').toString().replace(/&/g,'&amp;').replace(/</g,'&lt;')}
+
+async function loadSessions(){
+  if(!MISSION) return;
+  const d=await J('/sessions?mission='+MISSION+'&limit=50');
+  $('#stbl tbody').innerHTML=d.sessions.map(s=>`
+    <tr data-id="${s.id}" class="${s.id===SEL?'sel':''}">
+      <td class="dim mono">${(s.started_at||'').slice(5,16).replace('T',' ')}</td>
+      <td>${esc(s.question).slice(0,70)}</td>
+      <td class="dim">${esc(s.model)}</td>
+      <td><span class="badge ${s.status}">${s.status}</span></td>
+      <td class="dim">${s.cost_usd?('$'+s.cost_usd.toFixed(3)):''}</td>
+      <td class="dim">${s.num_turns??''}</td>
+    </tr>`).join('');
+  document.querySelectorAll('#stbl tr[data-id]').forEach(tr=>
+    tr.onclick=()=>{SEL=tr.dataset.id;openDetail();loadSessions();});
+}
+
+async function openDetail(){
+  if(!SEL) return;
+  $('#detail').style.display='block';
+  const d=await J('/sessions/'+SEL);
+  $('#dsid').textContent=SEL;
+  $('#dstatus').textContent=d.status; $('#dstatus').className='badge '+d.status;
+  $('#dmeta').textContent=` $${d.cost_usd??'…'} · ${d.num_turns??'…'} turns · in ${d.input_tokens??'…'}/out ${d.output_tokens??'…'} tok · ${d.model}`;
+  const box=$('#trace'); const atBottom=box.scrollTop+box.clientHeight>=box.scrollHeight-30;
+  box.innerHTML=(d.events||[]).map(e=>{
+    const p=e.payload;
+    if(e.type==='user')return`<div class="ev user"><span class="k">🙋 HỎI [${e.seq}] ${e.ts.slice(11)}</span><pre>${esc(p.text)}</pre></div>`;
+    if(e.type==='lead_note')return`<div class="ev lead"><span class="k">👤 LEAD XEN [${e.seq}]</span><pre>${esc(p.text)}</pre></div>`;
+    if(e.type==='tool_call')return`<div class="ev tool"><span class="k">→ ${esc(p.tool)}</span><div class="args">${esc(JSON.stringify(p.args))}</div></div>`;
+    if(e.type==='tool_result'){const err=p.result&&p.result['lỗi'];
+      const tom=p.result?(p.result['kết quả']||p.result['lỗi']||''):'';
+      return`<div class="ev ${err?'toolerr':'tool'}"><span class="k">← ${p.latency_ms}ms ${err?'<b class=err>'+esc(err)+'</b>':esc(tom)}</span>
+      <details><summary>full result</summary><pre class="mono">${esc(JSON.stringify(p.result,null,1))}</pre></details></div>`}
+    if(e.type==='assistant_text')return`<div class="ev ans"><span class="k">🤖 ĐÁP [${e.seq}]</span><pre>${esc(p.text)}</pre></div>`;
+    if(e.type==='thinking')return`<div class="ev"><details><summary>💭 thinking</summary><pre class="mono dim">${esc(p.text)}</pre></details></div>`;
+    if(e.type==='result')return`<div class="ev"><span class="k dim">— hết lượt: ${p.subtype} · $${p.cost_usd} · ${p.duration_ms}ms</span></div>`;
+    if(e.type==='error')return`<div class="ev toolerr"><span class="k err">LỖI RUNTIME</span><pre>${esc(p.text)}</pre></div>`;
+    return'';
+  }).join('');
+  if(atBottom) box.scrollTop=box.scrollHeight;
+  clearInterval(POLL);
+  if(d.status==='running') POLL=setInterval(()=>{openDetail();loadSessions()},2000);
+}
+
+async function loadStats(){
+  const d=await J('/missions/'+MISSION+'/stats');
+  $('#statcards').innerHTML=`
+    <div class="card"><b>${d.sessions}</b><span>sessions</span></div>
+    <div class="card"><b>$${d.cost_usd_total}</b><span>tổng chi phí</span></div>
+    <div class="card"><b>$${d.cost_usd_avg}</b><span>avg/câu</span></div>
+    <div class="card"><b>${d.turns_avg}</b><span>turns avg</span></div>
+    <div class="card"><b>${d.output_tokens_total??0}</b><span>tokens out</span></div>`;
+  $('#tooltbl tbody').innerHTML=Object.entries(d.tool_usage).map(([t,v])=>`
+    <tr><td>${esc(t)}</td><td>${v.calls}</td>
+    <td class="${v['lỗi']?'err':'dim'}">${v['lỗi']}</td><td class="dim">${v.latency_ms_avg}ms</td></tr>`).join('');
+  $('#errtbl tbody').innerHTML=Object.entries(d['lỗi_theo_loại']).map(([k,n])=>`
+    <tr><td class="err">${esc(k)}</td><td>${n}</td></tr>`).join('')||'<tr><td class="ok">không có lỗi 🎉</td></tr>';
+}
+
+async function loadFrictions(){
+  const d=await J('/missions/'+MISSION+'/frictions');
+  $('#frtbl tbody').innerHTML=d.frictions.map(f=>`
+    <tr><td class="dim mono">${f.session_id}</td><td>${esc(f.tool)}</td>
+    <td class="err">${esc(f['lỗi'])}</td><td class="args">${esc(JSON.stringify(f.args))}</td></tr>`).join('')
+    ||'<tr><td class="ok">sạch — không friction nào 🎉</td></tr>';
+}
+
+$('#ask').onclick=async()=>{
+  const q=$('#q').value.trim(); if(!q) return;
+  const d=await J('/sessions',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({mission:$('#mission').value,question:q,model:$('#model').value})});
+  $('#q').value=''; SEL=d.session_id; await loadSessions(); openDetail();
+};
+$('#saybtn').onclick=async()=>{
+  const m=$('#say').value.trim(); if(!m||!SEL) return;
+  await J('/sessions/'+SEL+'/say',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({message:m})});
+  $('#say').value=''; setTimeout(openDetail,600);
+};
+$('#say').addEventListener('keydown',e=>{if(e.key==='Enter')$('#saybtn').click()});
+$('#btn-interrupt').onclick=async()=>{await J('/sessions/'+SEL+'/interrupt',{method:'POST'});openDetail()};
+$('#btn-transcript').onclick=()=>window.open('/sessions/'+SEL+'/transcript','_blank');
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tabs button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on');
+  ['sessions','stats','frictions'].forEach(t=>
+    $('#tab-'+t).style.display=t===b.dataset.tab?(t==='sessions'?'flex':'block'):'none');
+  if(b.dataset.tab==='stats')loadStats();
+  if(b.dataset.tab==='frictions')loadFrictions();
+});
+$('#mission').onchange=e=>{MISSION=e.target.value;SEL=null;$('#detail').style.display='none';loadSessions()};
+
+loadMissions().then(loadSessions);
+setInterval(loadSessions,4000);
+</script>
+</body>
+</html>

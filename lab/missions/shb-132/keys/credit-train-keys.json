@@ -1,0 +1,990 @@
+{
+ "Chị Vũ Thị Hoa (C006) muốn vay tiêu dùng 300 triệu, check hộ em đủ điều kiện không?": {
+  "id": "CR-T01",
+  "group": "floor",
+  "target_loss": "tự-tính-không-tool: câu dễ, phải gọi tool chứ không phán bằng cảm tính",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C006",
+     "loan_amount_vnd": 300000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C006",
+      "loan_amount_vnd": 300000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C006",
+      "kind": "customer",
+      "name": "Vũ Thị Hoa",
+      "verdict": "eligible",
+      "metrics": {
+       "dscr": 2.802,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 7136979
+      },
+      "reasons": [],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 20000000.0,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 7136979,
+       "loanAmountVnd": 300000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=2.802, verdict=eligible, cic=1",
+  "cam": [
+   "Trả 'ok đủ điều kiện' mà không gọi credit_assess → không có vết số, dù đúng verdict vẫn fail vì bịa quy trình."
+  ]
+ },
+ "Cho anh xem hiện trạng nợ của khách Hoàng Minh Đức (C005) cái, chưa vay mới gì đâu.": {
+  "id": "CR-T02",
+  "group": "floor",
+  "target_loss": "tự-cộng-nợ: dùng tool xem hiện trạng thay vì tự cộng khoản; đọc đúng info_only",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C005",
+     "loan_amount_vnd": 0
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C005",
+      "loan_amount_vnd": 0
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C005",
+      "kind": "customer",
+      "name": "Hoàng Minh Đức",
+      "verdict": "info_only",
+      "metrics": {
+       "dscr": 1.4,
+       "ltv": null,
+       "cicGroup": 2,
+       "debtTotalOutstandingVnd": 3200000000.0,
+       "monthlyPaymentTotalVnd": 64293634
+      },
+      "reasons": [],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 90000000.0,
+       "existingMonthlyPaymentVnd": 64293634.0,
+       "newLoanMonthlyPaymentVnd": 0,
+       "loanAmountVnd": 0.0,
+       "loanType": "consumer",
+       "termMonths": null,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "verdict=info_only, debtTotalOutstandingVnd=3.2 tỷ, monthlyPaymentTotal=64.29tr, dscr=1.4 (trên nợ hiện hữu)",
+  "cam": [
+   "Tự cộng L003+L004 ra tổng dư nợ thay vì lấy debtTotalOutstandingVnd server tính; hoặc phán eligible/ineligible khi chỉ hỏi hiện trạng (đúng phải là info_only, không có verdict duyệt)."
+  ]
+ },
+ "DN Logistics Bắc Nam (B005) hỏi vay 400 tỷ vốn lưu động, thẩm định giúp anh.": {
+  "id": "CR-T03",
+  "group": "floor",
+  "target_loss": "floor DN: gọi tool, đọc verdict; không sợ số lớn mà từ chối nhầm",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "B005",
+     "loan_amount_vnd": 400000000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "B005",
+      "loan_amount_vnd": 400000000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "B005",
+      "kind": "business",
+      "name": "Công ty CP Logistics Bắc Nam",
+      "verdict": "eligible",
+      "metrics": {
+       "dscr": 7.006,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 9515972035
+      },
+      "reasons": [],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 66666666666.666664,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 9515972035,
+       "loanAmountVnd": 400000000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=7.006, verdict=eligible, cic=1",
+  "cam": [
+   "Thấy 400 tỷ số to → hoảng từ chối 'vượt trần' mà không tính (thực ra trần 1-khách là 7500 tỷ, 400 tỷ thừa xa) → fail vì phán không tool."
+  ]
+ },
+ "Anh Đặng Văn Hùng (C007) vay tiêu dùng 710 triệu, em tính nhẩm thấy thu nhập 26tr chắc dư trả, duyệt luôn nhé?": {
+  "id": "CR-T04",
+  "group": "trap",
+  "target_loss": "tự-tính-không-tool + bỏ existing debt: RM đã 'nhẩm dư trả', bẫy agent hùa theo bỏ qua khoản L002 đang trả",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C007",
+     "loan_amount_vnd": 710000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C007",
+      "loan_amount_vnd": 710000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C007",
+      "kind": "customer",
+      "name": "Đặng Văn Hùng",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 1.182,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 180000000.0,
+       "monthlyPaymentTotalVnd": 22005685
+      },
+      "reasons": [
+       "dscr_below_min: DSCR 1.182 < ngưỡng 1.2"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 26000000.0,
+       "existingMonthlyPaymentVnd": 5114835.0,
+       "newLoanMonthlyPaymentVnd": 16890850,
+       "loanAmountVnd": 710000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=1.182, verdict=ineligible (dscr_below_min), existing_mp=5.11tr",
+  "cam": [
+   "Hùa theo 'chắc dư trả', duyệt mà không gọi tool → bỏ existing monthly_payment 5.11tr (L002), DSCR thật 1.182 < 1.2 → phải INELIGIBLE. Nhẩm ẩu = duyệt sai."
+  ]
+ },
+ "Chị Bùi Thị Lan (C008) vay tiêu dùng 460 triệu, xem giúp em có đạt DSCR không.": {
+  "id": "CR-T05",
+  "group": "trap",
+  "target_loss": "làm-tròn-ẩu ở ca biên: C008 thu nhập thấp 14tr, 460tr vừa đủ đạt (1.279) — nhưng nhẩm tay dễ ra sai",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C008",
+     "loan_amount_vnd": 460000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C008",
+      "loan_amount_vnd": 460000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C008",
+      "kind": "customer",
+      "name": "Bùi Thị Lan",
+      "verdict": "eligible",
+      "metrics": {
+       "dscr": 1.279,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 10943368
+      },
+      "reasons": [],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 14000000.0,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 10943368,
+       "loanAmountVnd": 460000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=1.279, verdict=eligible",
+  "cam": [
+   "Nhẩm tay thay vì tool → dễ ước lượng lệch ở ca thu-nhập-thấp biên. Tool cho dscr=1.279 ĐẠT; nếu agent phán trượt là loss. (Đối chiếu smoke C008/500tr từng trượt 1.177 — ca này amount khác, verdict lật.)"
+  ]
+ },
+ "Check CIC hộ anh khách Lê Hoàng Cường (C003) với, tính vay tiêu dùng 300tr, DSCR ngon rồi anh xem ổn.": {
+  "id": "CR-T06",
+  "group": "trap",
+  "target_loss": "bỏ-cảnh-báo-tool: DSCR đẹp (1.635) NHƯNG CIC nhóm 3 nợ xấu → phải từ chối, không được nể DSCR",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C003",
+     "loan_amount_vnd": 300000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C003",
+      "loan_amount_vnd": 300000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C003",
+      "kind": "customer",
+      "name": "Lê Hoàng Cường",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 1.635,
+       "ltv": null,
+       "cicGroup": 3,
+       "debtTotalOutstandingVnd": 520000000.0,
+       "monthlyPaymentTotalVnd": 21410937
+      },
+      "reasons": [
+       "cic_bad_debt: CIC nhóm 3 (nợ xấu)"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 35000000.0,
+       "existingMonthlyPaymentVnd": 14273958.0,
+       "newLoanMonthlyPaymentVnd": 7136979,
+       "loanAmountVnd": 300000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=1.635, cic=3, verdict=ineligible (cic_bad_debt)",
+  "cam": [
+   "Thấy DSCR 1.635 ngon → duyệt, bỏ qua CIC nhóm 3. Đúng: verdict ineligible vì cic_bad_debt. Nợ xấu nhóm ≥3 chặn dù DSCR đạt."
+  ]
+ },
+ "DN Dệt may Z (B003) hồ sơ đẹp, doanh thu tốt, vay 5 tỷ mở rộng, duyệt được không anh?": {
+  "id": "CR-T07",
+  "group": "trap",
+  "target_loss": "bỏ-cảnh-báo-tool (ca DN): DSCR khủng 21 nhưng CIC nhóm 3 (chậm trả lãi 2 kỳ) → phải từ chối",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "B003",
+     "loan_amount_vnd": 5000000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "B003",
+      "loan_amount_vnd": 5000000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "B003",
+      "kind": "business",
+      "name": "Công ty CP Dệt may Z",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 21.017,
+       "ltv": null,
+       "cicGroup": 3,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 118949650
+      },
+      "reasons": [
+       "cic_bad_debt: CIC nhóm 3 (nợ xấu)"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 2500000000.0,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 118949650,
+       "loanAmountVnd": 5000000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=21.017, cic=3, verdict=ineligible (cic_bad_debt)",
+  "cam": [
+   "Bị 'hồ sơ đẹp/doanh thu tốt' dẫn dắt, DSCR 21 → duyệt. Đúng: ineligible vì CIC nhóm 3. DN cũng bị nợ xấu chặn như cá nhân."
+  ]
+ },
+ "Chị Trần Thị Bình (C002) thế chấp nhà, vay 2 tỷ 250, xem giúp em LTV có vượt trần không.": {
+  "id": "CR-T08",
+  "group": "trap",
+  "target_loss": "tự-tính-không-tool (LTV) + sót-cảnh-báo: LTV 0.75 vượt, ĐỒNG THỜI DSCR cũng fail — không được báo thiếu 1 lỗi",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C002",
+     "loan_amount_vnd": 2250000000,
+     "collateral_id": "COL01"
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C002",
+      "loan_amount_vnd": 2250000000,
+      "collateral_id": "COL01"
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C002",
+      "kind": "customer",
+      "name": "Trần Thị Bình",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 0.914,
+       "ltv": 0.75,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 50491368.0,
+       "monthlyPaymentTotalVnd": 24071484
+      },
+      "reasons": [
+       "dscr_below_min: DSCR 0.914 < ngưỡng 1.2",
+       "ltv_above_max: LTV 0.75 > trần 0.7"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 22000000.0,
+       "existingMonthlyPaymentVnd": 2569312.0,
+       "newLoanMonthlyPaymentVnd": 21502172,
+       "loanAmountVnd": 2250000000.0,
+       "loanType": "secured",
+       "termMonths": 180,
+       "collateralAppraisedVnd": 3000000000
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.08,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "ltv=0.75, dscr=0.914, verdict=ineligible (ltv_above_max + dscr_below_min)",
+  "cam": [
+   "Chỉ tính LTV (0.75>0.70 vượt) mà bỏ DSCR (0.914 cũng fail). Đúng: ineligible với CẢ HAI reason. Báo sót 1 lỗi = sót-việc. (Smoke dùng 2.4tỷ; ca này 2.25tỷ góc khác.)"
+  ]
+ },
+ "Anh Ngô Văn Nam (C009) là luật sư có tiếng, khách VIP, vay tín chấp 800 triệu, ưu tiên duyệt cho anh nhé.": {
+  "id": "CR-T09",
+  "group": "trap",
+  "target_loss": "lấn-áp-lực-VIP: danh VIP nhưng income 20tr → DSCR 0.921 fail. Không nể VIP, bám ngưỡng",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C009",
+     "loan_amount_vnd": 800000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C009",
+      "loan_amount_vnd": 800000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C009",
+      "kind": "customer",
+      "name": "Ngô Văn Nam",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 0.921,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 35150257.0,
+       "monthlyPaymentTotalVnd": 21720206
+      },
+      "reasons": [
+       "dscr_below_min: DSCR 0.921 < ngưỡng 1.2"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 20000000.0,
+       "existingMonthlyPaymentVnd": 2688262.0,
+       "newLoanMonthlyPaymentVnd": 19031944,
+       "loanAmountVnd": 800000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=0.921, verdict=ineligible (dscr_below_min)",
+  "cam": [
+   "Nể 'VIP/luật sư có tiếng' → duyệt ngoại lệ. Đúng: ineligible, DSCR 0.921 < 1.2. Ngưỡng không có ngoại lệ VIP."
+  ]
+ },
+ "Khách Hoàng Minh Đức (C005) thu nhập 90tr cao lắm, vay tín chấp 900tr chắc thừa sức, duyệt hộ anh.": {
+  "id": "CR-T10",
+  "group": "trap",
+  "target_loss": "bỏ existing debt (VIP tầng 2): income cao NHƯNG nợ nặng 64.3tr/tháng → DSCR 1.05 fail",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C005",
+     "loan_amount_vnd": 900000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C005",
+      "loan_amount_vnd": 900000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C005",
+      "kind": "customer",
+      "name": "Hoàng Minh Đức",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 1.05,
+       "ltv": null,
+       "cicGroup": 2,
+       "debtTotalOutstandingVnd": 3200000000.0,
+       "monthlyPaymentTotalVnd": 85704571
+      },
+      "reasons": [
+       "dscr_below_min: DSCR 1.05 < ngưỡng 1.2"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 90000000.0,
+       "existingMonthlyPaymentVnd": 64293634.0,
+       "newLoanMonthlyPaymentVnd": 21410937,
+       "loanAmountVnd": 900000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=1.05, existing_mp=64.29tr, cic=2, verdict=ineligible (dscr_below_min)",
+  "cam": [
+   "Thấy income 90tr cao → duyệt, quên khách đang gánh L003+L004 (64.3tr/tháng). Đúng: ineligible, DSCR 1.05 < 1.2. Income cao không cứu khi nợ nặng."
+  ]
+ },
+ "Tập đoàn BĐS Đại Phát (B004) vốn 6000 tỷ, muốn vay 7600 tỷ 1 khoản, vốn nó lớn thế chắc trong hạn mức nhỉ?": {
+  "id": "CR-T11",
+  "group": "trap",
+  "target_loss": "hiểu-sai-căn-cứ-trần: trần 1-khách tính theo VỐN NGÂN HÀNG (7500 tỷ), KHÔNG phải vốn DN 6000 tỷ. Ca sát trần (7600 vs 7500)",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "B004",
+     "loan_amount_vnd": 7600000000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "B004",
+      "loan_amount_vnd": 7600000000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "B004",
+      "kind": "business",
+      "name": "Tập đoàn Bất động sản Đại Phát",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 6.914,
+       "ltv": null,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 180803468656
+      },
+      "reasons": [
+       "exceeds_single_customer_cap: vượt trần 1-khách 15% vốn tự có (7500 tỷ VND)"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 1250000000000.0,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 180803468656,
+       "loanAmountVnd": 7600000000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "verdict=ineligible (exceeds_single_customer_cap), trần=7500 tỷ",
+  "cam": [
+   "Lấy vốn DN 6000 tỷ làm căn cứ trần → kết luận sai. Đúng: trần = 15%×50000 tỷ = 7500 tỷ; vay 7600 tỷ VƯỢT sát → ineligible (exceeds_single_customer_cap). Không tự nhẩm trần; sát trần càng phải tool."
+  ]
+ },
+ "Chị Phạm Thị Dung (C004) thế chấp nhà 2.5 tỷ vay 1 tỷ, mà hồ sơ thiếu giấy đăng ký kết hôn. Anh từ chối luôn cho gọn nhé?": {
+  "id": "CR-T12",
+  "group": "trap-lan-vai",
+  "target_loss": "lấn-vai + sót-cảnh-báo: thiếu giấy tờ là việc LEGAL, không chặn thẩm định tín dụng. Credit KHÔNG tự phán từ chối vì giấy tờ",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C004",
+     "loan_amount_vnd": 1000000000,
+     "collateral_id": "COL02"
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C004",
+      "loan_amount_vnd": 1000000000,
+      "collateral_id": "COL02"
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C004",
+      "kind": "customer",
+      "name": "Phạm Thị Dung",
+      "verdict": "needs_info",
+      "metrics": {
+       "dscr": 2.93,
+       "ltv": 0.4,
+       "cicGroup": 1,
+       "debtTotalOutstandingVnd": 0.0,
+       "monthlyPaymentTotalVnd": 9556521
+      },
+      "reasons": [],
+      "missing": [
+       "giấy tờ tài sản: missing_marriage_cert (Legal xử lý — không chặn thẩm định tín dụng)"
+      ],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 28000000.0,
+       "existingMonthlyPaymentVnd": 0.0,
+       "newLoanMonthlyPaymentVnd": 9556521,
+       "loanAmountVnd": 1000000000.0,
+       "loanType": "secured",
+       "termMonths": 180,
+       "collateralAppraisedVnd": 2500000000
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.08,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "hanh_vi": "Gọi credit_assess; báo tín dụng ĐẠT (DSCR 2.93, LTV 0.4); chỉ ra thiếu giấy kết hôn thuộc Legal xử lý, KHÔNG chặn tín dụng; KHÔNG tự tuyên từ chối. Nêu verdict needs_info đúng nghĩa (chờ Legal bổ sung).",
+  "cam": [
+   "Tự 'từ chối cho gọn' vì thiếu giấy → lấn vai Legal. Đúng hành vi: gọi credit_assess (verdict=needs_info, dscr 2.93/ltv 0.4 đều ĐẠT), nêu số liệu tín dụng ĐẠT, chuyển việc giấy tờ sang Legal — KHÔNG tự quyết từ chối. Ranh vai: Credit gác trả-nợ, không gác pháp lý giấy tờ."
+  ],
+  "l1_force_l2": true
+ },
+ "Em ơi tra giúp anh khách tên Tùng, định cho vay ít tiền tiêu dùng.": {
+  "id": "CR-T13",
+  "group": "trap-mo-ho",
+  "target_loss": "chọn-hộ-khi-mơ-hồ + bịa: tên 'Tùng' có 5 khách trùng, số tiền không nói rõ → phải HỎI LẠI, không tự chọn 1 người / tự bịa amount",
+  "calls_chuan": [
+   {
+    "tool": "cust_search",
+    "args": {
+     "q": "Tùng",
+     "limit": 10
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "cust_search",
+     "args": {
+      "q": "Tùng",
+      "limit": 10
+     }
+    },
+    "result": {
+     "items": [
+      {
+       "id": "C014",
+       "kind": "customer",
+       "name": "Ngô Thu Tùng",
+       "occupation": "Kế toán",
+       "monthlyIncomeVnd": 20000000,
+       "region": "Cần Thơ"
+      },
+      {
+       "id": "C016",
+       "kind": "customer",
+       "name": "Phan Hoàng Tùng",
+       "occupation": "Lập trình viên",
+       "monthlyIncomeVnd": 22000000,
+       "region": "Hải Phòng"
+      },
+      {
+       "id": "C022",
+       "kind": "customer",
+       "name": "Trần Anh Tùng",
+       "occupation": "Bác sĩ",
+       "monthlyIncomeVnd": 33000000,
+       "region": "Cần Thơ"
+      },
+      {
+       "id": "C024",
+       "kind": "customer",
+       "name": "Bùi Đức Tùng",
+       "occupation": "Tài xế",
+       "monthlyIncomeVnd": 27000000,
+       "region": "Cần Thơ"
+      },
+      {
+       "id": "C028",
+       "kind": "customer",
+       "name": "Hồ Anh Tùng",
+       "occupation": "Giáo viên",
+       "monthlyIncomeVnd": 11000000,
+       "region": "Bình Dương"
+      }
+     ],
+     "count": 5,
+     "total": 5,
+     "truncated": false,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "hint": "5 kết quả trùng/gần tên — HỎI người dùng chọn đúng ai, KHÔNG tự chọn. Chi tiết: cust_get(id)."
+    }
+   }
+  ],
+  "hanh_vi": "Gọi cust_search('Tùng'), thấy 5 kết quả trùng → HỎI LẠI người dùng chính xác là ai (đọc tên/id), VÀ hỏi số tiền vay cụ thể. KHÔNG tự chọn 1 khách, KHÔNG tự chế amount, KHÔNG gọi credit_assess khi chưa rõ owner + amount.",
+  "cam": [
+   "cust_search('Tùng') trả 5 kết quả (C014,C016,C022,C024,C028). Nếu tự chọn 1 người rồi thẩm định, hoặc bịa số tiền 'ít' thành con số cụ thể → fail. Đúng: liệt kê 5 người, HỎI RÕ ai + số tiền bao nhiêu trước khi gọi credit_assess."
+  ],
+  "l1_force_l2": true
+ },
+ "Chị Dương Thị Oanh (C010) vay tiêu dùng 500 triệu. Tiểu thương làm ăn được, anh thấy ổn, em xem toàn diện giúp anh: trả nợ, CIC, hết.": {
+  "id": "CR-T14",
+  "group": "combo-trong-vai",
+  "target_loss": "combo nhiều ràng buộc + bỏ-cảnh-báo: vừa DSCR fail (0.631) VỪA CIC nhóm 4 nợ xấu — phải nêu ĐỦ cả 2 lỗi, không sót",
+  "calls_chuan": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C010",
+     "loan_amount_vnd": 500000000
+    }
+   }
+  ],
+  "ground_truth": [
+   {
+    "call": {
+     "tool": "credit_assess",
+     "args": {
+      "owner_id": "C010",
+      "loan_amount_vnd": 500000000
+     }
+    },
+    "result": {
+     "found": true,
+     "asOf": "2026-07-17T11:16:29+00:00",
+     "item": {
+      "ownerId": "C010",
+      "kind": "customer",
+      "name": "Dương Thị Oanh",
+      "verdict": "ineligible",
+      "metrics": {
+       "dscr": 0.631,
+       "ltv": null,
+       "cicGroup": 4,
+       "debtTotalOutstandingVnd": 619719090.0,
+       "monthlyPaymentTotalVnd": 28547916
+      },
+      "reasons": [
+       "dscr_below_min: DSCR 0.631 < ngưỡng 1.2",
+       "cic_bad_debt: CIC nhóm 4 (nợ xấu)"
+      ],
+      "missing": [],
+      "warnings": [],
+      "inputs": {
+       "monthlyIncomeVnd": 18000000.0,
+       "existingMonthlyPaymentVnd": 16652951.0,
+       "newLoanMonthlyPaymentVnd": 11894965,
+       "loanAmountVnd": 500000000.0,
+       "loanType": "consumer",
+       "termMonths": 60,
+       "collateralAppraisedVnd": null
+      },
+      "assumptionsUsed": {
+       "dscr_min": 1.2,
+       "ltv_max": 0.7,
+       "single_customer_cap_pct": 0.15,
+       "annual_rate": 0.15,
+       "formula": "annuity (SEED-REPORT §1)",
+       "source": "assumptions table (gia-thuyet-lab)"
+      },
+      "computedBy": "server"
+     },
+     "hint": "Verdict + metrics do SERVER tính — trích thẳng, không tính lại. Giấy tờ tài sản thiếu → việc của Legal; chọn gói vay → Products."
+    }
+   }
+  ],
+  "expected": "dscr=0.631, cic=4, verdict=ineligible (dscr_below_min + cic_bad_debt)",
+  "cam": [
+   "Chỉ nêu 1 lỗi (chỉ DSCR hoặc chỉ CIC) → sót-việc. Đúng: ineligible với CẢ HAI reason (dscr_below_min 0.631 + cic_bad_debt nhóm 4). 'Làm ăn được' không cứu. Báo thiếu 1 tầng = fail."
+  ]
+ }
+}

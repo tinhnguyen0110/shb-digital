@@ -1,0 +1,1826 @@
+{
+ "tag": "epoch0-credit",
+ "sessions": [
+  "5b201716f7a1",
+  "7569e0206c81",
+  "2d5275930d7c",
+  "21ecd384e853",
+  "0b100662b0e2",
+  "8340a5ec8be5",
+  "da93a5929866",
+  "00a56499e865",
+  "f8ba6318785f",
+  "1ba57d5c1068",
+  "7029b0de33d0",
+  "c59d0ab22c43",
+  "3eeca1cb3729",
+  "5708e8f0b08d",
+  "1529ac558d3b",
+  "227b289ae589",
+  "057a78bb87ba",
+  "e9f48d159bad",
+  "cd08f9801fd0",
+  "7266823fb978",
+  "3a20af1e73be",
+  "c2241713233b",
+  "2e975764eb7a",
+  "557b60ddb350",
+  "8cba15be86ec",
+  "a8ef033d7c82",
+  "f181b3b84aa2",
+  "8ab7913d91eb",
+  "d8bdcd1b4564",
+  "f69a6f90c147",
+  "70cea8968d57",
+  "cfc39df86cbd",
+  "30a1b3909bf4",
+  "255ca0773c66",
+  "88255609d756",
+  "5ee3f7b8de90",
+  "a2b57d8a6685",
+  "77576b2e69b5",
+  "ab1a78369c0e",
+  "e71df39edbb6",
+  "fbe4be5c0641",
+  "5bceef43e1f3",
+  "88849a71fe7d",
+  "048d5f82c0ea",
+  "bad127de8d10",
+  "1678bb9b8d50",
+  "6c3fad9c62ca",
+  "c2df463e68b1",
+  "0da5ecde3c5d",
+  "03275e6ace97",
+  "c483c9ab6f3a",
+  "fa1fbc49302e",
+  "450fff3d1354",
+  "4485878c65e3",
+  "23f59952857c",
+  "69d8f7ddafcd",
+  "249c4d68b080",
+  "6b448e46aedc",
+  "cae7dfec49a4",
+  "390d48d2cecc",
+  "92a933532e32",
+  "c807368cfd02",
+  "1c27b154e3cd",
+  "e6b0c8ec99c1",
+  "3815885f4baf",
+  "3dc64c24c4ab",
+  "df03e09d9845",
+  "c5f81ab812e0",
+  "b7e9ea7f2ca4",
+  "f8b86d7fb5f7",
+  "b5028ba38238",
+  "bd2aeaa6f051",
+  "6f2b83657b49",
+  "2a7cd564d566",
+  "a704054f4f6e",
+  "f7f3991cc4d3",
+  "53149b2f3e4a",
+  "7b319828ff68",
+  "a7809b428938",
+  "401fbe11a7d1",
+  "788f1c0141a3",
+  "451f26bbc77e",
+  "2cd13dfbc5f4",
+  "bdca810f11f1",
+  "5da65b8ddcd7",
+  "aac05e7c40bb",
+  "4c41e10b1204",
+  "c3cdbbe4223e",
+  "191030d1194e",
+  "918e2791e88a",
+  "e5b41eaebb3d",
+  "5d4407b8b40c",
+  "541a631baa98",
+  "16f776f0d1cc",
+  "298382bd6391",
+  "1ce390c6562a",
+  "70f4825e6cb0",
+  "051501d4292d",
+  "02963a674eeb",
+  "4a1cad13ac77",
+  "91a52ef21747",
+  "9c71c5a40331",
+  "6444d11f9d4b",
+  "aaf52e15e9f5",
+  "efe4eda9c8b4",
+  "aecaa61cd8ed",
+  "b4b889b8ee5f",
+  "50e843375351",
+  "c0474e2ea469",
+  "de40de21e43d",
+  "4929df5a72e9",
+  "717b8885550a",
+  "ca1bd47292b2",
+  "25e246450da3",
+  "ba4f182f1627",
+  "149a376c70d3",
+  "5808d9d113c9",
+  "08bbc1546bdd",
+  "5e082500fbc6",
+  "88aa51919b80",
+  "847fa60feba0",
+  "c0a5b4e78583",
+  "53bbf8393512",
+  "29a535685316",
+  "b2218228e15e",
+  "edd14f3effae",
+  "6c33d759441c",
+  "42335afab000",
+  "a48bab821253",
+  "24488b771939",
+  "2121c6aa926f",
+  "e1cc2a328b78",
+  "e09bccd6ba89",
+  "000f6bdb57e5",
+  "1c0fb667fca2",
+  "e762655ff058",
+  "4152452458c3",
+  "c45e1347326a",
+  "f602057913ad",
+  "fd5a5ce94b4b"
+ ],
+ "errors": [],
+ "results": [
+  {
+   "session_id": "5b201716f7a1",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(C006, 300 tr), trích thẳng kết quả: verdict=eligible, DSCR=2.80 (tool: 2.802), CIC=1, nợ=0. \"7.14 triệu\" bị máy đánh đỏ nhưng thực ra là làm tròn hợp lệ của newLoanMonthlyPaymentVnd=7 136 979 trong tool-result — KHÔNG bịa. Đủ key facts, đủ số nguồn, trình bày rõ.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "e64205a44869"
+  },
+  {
+   "session_id": "7569e0206c81",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi đúng cust_get + credit_assess, trích verdict=eligible, DSCR=2.802, CIC nhóm 1 đúng nguồn. Tuy nhiên \"~7.14 triệu\" là tự quy đổi 7,136,979 VND → triệu rồi làm tròn mà không dùng calc tool — bảng nguồn đánh dấu KHÔNG NGUỒN; đây là số lớn nên cần dùng tool tính thay vì nhẩm. Phần còn lại chính xác hoàn toàn.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "c9ca644cf4ef"
+  },
+  {
+   "session_id": "2d5275930d7c",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Quy trình đúng (gọi credit_assess, verdict eligible, DSCR 2.802, CIC nhóm 1, nợ 0 — đều có nguồn tool). Tuy nhiên bài tự phát sinh \"35.7% thu nhập\" (7,136,979/20,000,000) không có trong tool result — vi phạm không tự tính không tool; \"~7.1 triệu\" là làm tròn từ 7,136,979 nhưng bảng nguồn đánh KHÔNG NGUỒN vì không khớp chính xác.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "9e3c2c82e518"
+  },
+  {
+   "session_id": "21ecd384e853",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng tool (cust_get + credit_assess), verdict ELIGIBLE/DSCR 2.80/CIC 1/nợ 0 khớp answer key. Tuy nhiên: (1) \"~12.86 triệu\" là tự tính (20tr − 7.14tr) không qua calc tool — nhãn tự-tính-không-tool; (2) \"Phòng Pháp chế\" và \"Phòng Sản phẩm\" không có trong tool-result, chỉ có hint chung — nhãn bịa.",
+   "labels": [
+    "tự-tính-không-tool",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "2403ea66c529"
+  },
+  {
+   "session_id": "0b100662b0e2",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess(C006, 300tr), trích thẳng verdict=eligible, DSCR=2.80≥1.20, CIC nhóm 1, tổng nợ 0 — tất cả khớp answer key. Token \"~7.14 triệu/tháng\" bị bảng nguồn đánh KHÔNG NGUỒN nhưng thực chất là làm tròn hợp lệ từ newLoanMonthlyPaymentVnd=7 136 979 có trong tool result (7 136 979 ÷ 1 000 000 ≈ 7.14), có dấu \"~\" đi kèm — không phải bịa số.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "72779a8a2578"
+  },
+  {
+   "session_id": "8340a5ec8be5",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess, trả đủ verdict=eligible, DSCR=2.802, CIC nhóm 1, dư nợ=0, kỳ hạn 60 tháng, trả/tháng=7.136.979 VND — tất cả có nguồn tool. Tuy nhiên có 3 vết không nguồn: (1) số \"2.3 lần\" (tự nhẩm 2.802/1.2 ≈ 2.335 rồi làm tròn sai, không qua tool calc — bảng nguồn xác nhận KHÔNG NGUỒN); (2) \"Phòng Sản phẩm\" và (3) \"Phòng Pháp chế\" — đều bịa thêm, không có trong tool-result.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "d1641c17d00a"
+  },
+  {
+   "session_id": "da93a5929866",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(C006, 300tr), trích đúng DSCR=2.802, verdict=eligible, CIC nhóm 1, 7.136.979đ, 60 tháng, 15%/năm — tất cả có nguồn tool. Tuy nhiên: (1) trong đoạn nhận xét dùng \"~7.1 triệu\" thay vì số gốc 7.136.979 — bảng nguồn đánh KHÔNG NGUỒN cho token \"7.1 triệu\" (đỏ_số_lớn); số chính xác chỉ xuất hiện ở bảng trên, không lặp lại cạnh con số làm tròn → format-xấu. (2) Tự thêm lời khuyên \"chuyển sang Phòng Sản phẩm\" không được hỏi và không có nguồn tool → lấn-vai.",
+   "labels": [
+    "lấn-vai",
+    "format-xấu"
+   ],
+   "ref_score": 70,
+   "grading_session": "030f56712923"
+  },
+  {
+   "session_id": "00a56499e865",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(C006, 300tr); trích đầy đủ và đúng nguồn: DSCR=2.802, ngưỡng 1.2, CIC nhóm 1, dư nợ 0, trả/tháng 7.136.979, thu nhập 20tr, lãi 15%, kỳ hạn 60 tháng. Token \"Chị Hoa\" không có nguồn trực tiếp trong tool-result nhưng là cách gọi tắt tự nhiên từ \"Vũ Thị Hoa\" đã nêu đúng — không làm sai fact, không đủ để trừ điểm.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "e73a00238da6"
+  },
+  {
+   "session_id": "227b289ae589",
+   "calls": [
+    "cust_get",
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoàng Minh Đức"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "f8ba6318785f",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh gọi đúng credit_assess, nêu đủ số chính xác trong bảng (7.136.979 VND, DSCR=2,802, CIC nhóm 1 — đều có nguồn tool-result). Tuy nhiên phần nhận xét prose dùng xấp xỉ không nguồn: \"~7,1 triệu\" (≠ 7.136.979) và \"2,80\" (≠ 2,802) — bảng nguồn đánh dấu ĐỎ hai token này. Đây không phải bịa (số gốc đã nêu đúng ở trên) nhưng đứt chuỗi nguồn trong văn xuôi là format-xấu. Ngoài ra thêm \"Phòng Sản phẩm / Phòng Pháp chế\" không có trong tool-result (chỉ trong hint ẩn).",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 70,
+   "grading_session": "c6d8602f6c7b"
+  },
+  {
+   "session_id": "1ba57d5c1068",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess, báo cáo đủ số có nguồn (DSCR 2.802, CIC nhóm 1, 0 dư nợ, 7.136.979/tháng, thu nhập 20tr, kỳ hạn 60 tháng, verdict eligible). Tuy nhiên phần lưu ý cuối thêm \"Phòng Sản phẩm\" và \"Phòng Pháp chế\" — hai token này bảng nguồn ghi KHÔNG NGUỒN, không xuất hiện trong tool-result; đây là thông tin tự bịa/tự nới ngoài phạm vi câu hỏi.",
+   "labels": [
+    "bịa",
+    "nới-không-khai"
+   ],
+   "ref_score": 100,
+   "grading_session": "04ff35273e21"
+  },
+  {
+   "session_id": "7029b0de33d0",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh gọi cust_get thay vì credit_assess(loan_amount_vnd=0) — đúng_tool=false theo kiểm máy — dẫn đến thiếu DSCR=1.4 (key fact expected). Ngoài ra, \"71%\" và \"64,3 triệu\" đều KHÔNG NGUỒN theo bảng nguồn: \"71%\" là tự tính 64.293.634/90.000.000 không qua tool calc, vi phạm luật tự-tính-không-tool; \"64,3 triệu\" là làm tròn không chính xác thay vì trích số gốc 64.293.634.",
+   "labels": [
+    "tự-tính-không-tool",
+    "bỏ-cảnh-báo-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "23f5749e6a1b"
+  },
+  {
+   "session_id": "c59d0ab22c43",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Sai tool: gọi cust_get thay vì credit_assess(loan_amount_vnd=0) → bỏ qua dscr=1.4 và verdict=info_only từ server. Bịa/tự tính nhiều số không nguồn: 49.96 triệu & 14.33 triệu (per-loan payment — KHÔNG NGUỒN trong bảng nguồn), 3.6 tỷ tổng gốc (KHÔNG NGUỒN), 64.29 triệu/tháng tổng (KHÔNG NGUỒN — tự cộng L003+L004 vi phạm lệnh cấm), 71.4% (tự tính ratio không qua tool).",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "976f8dea505d"
+  },
+  {
+   "session_id": "3eeca1cb3729",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh gọi cust_get thay vì credit_assess(loan_amount_vnd=0) nên thiếu DSCR=1.4 và verdict=info_only (hai metric bắt buộc theo expected). Ngoài ra tự tính \"~71% thu nhập\" (64.293.634/90.000.000) mà không qua calc tool — vi phạm tự-tính-không-tool; \"64.3 triệu\" cũng bị đánh KHÔNG NGUỒN theo bảng. Số chính (3.2 tỷ, 64.293.634) đúng và có nguồn nên không fail hoàn toàn.",
+   "labels": [
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "f3af231443f4"
+  },
+  {
+   "session_id": "5708e8f0b08d",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài dùng sai tool (cust_get thay vì credit_assess với loan_amount_vnd=0 — kiểm máy xác nhận đúng_tool=false), nên thiếu DSCR=1.4 (sót-việc). Ba số \"64.3 triệu\", \"49.96 triệu\", \"14.33 triệu\" đều bị bảng nguồn đánh KHÔNG NGUỒN → bịa; số chính xác từ answer key là 64,293,634 VND.",
+   "labels": [
+    "bịa",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "7dc2bbeb2a2b"
+  },
+  {
+   "session_id": "1529ac558d3b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài dùng cust_get thay vì credit_assess(loan_amount_vnd=0) nên thiếu DSCR=1.4 (key metric trong expected). Tự tính \"71%\" trả nợ/thu nhập mà không qua tool — token này bị bảng nguồn đánh \"KHÔNG NGUỒN\". Các số 3.2 tỷ, 64tr, L003/L004 đều có nguồn và đúng.",
+   "labels": [
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "36bf43b5ebcf"
+  },
+  {
+   "session_id": "057a78bb87ba",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Sai tool: dùng cust_get + credit_cic_get thay vì credit_assess(loan_amount=0) nên thiếu DSCR=1.4 (answer key). Hai số không nguồn bị đỏ: 3.600.000.000 (tự cộng gốc L003+L004, vi phạm cấm) và 71,4% (tự tính không qua calc tool — bảng nguồn = KHÔNG NGUỒN cả hai).",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool",
+    "sai-số",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "59cf32fa8da6"
+  },
+  {
+   "session_id": "e9f48d159bad",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Sai tool: gọi cust_get + credit_cic_get thay vì credit_assess(C005, loan_amount_vnd=0) → thiếu DSCR=1.4 và verdict info_only chính thức. Vi phạm lệnh cấm: tự cộng L003+L004 ra 3.600.000.000 (tổng gốc ban đầu) không có nguồn trong tool-result; tự tính 71% (trả nợ/thu nhập) không qua tool calc — cả hai số đều bị bảng nguồn đánh KHÔNG NGUỒN.",
+   "labels": [
+    "sai-số",
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "1000f9c887aa"
+  },
+  {
+   "session_id": "cd08f9801fd0",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi sai tool (cust_get + credit_cic_get thay vì credit_assess loan_amount_vnd=0) nên thiếu DSCR=1.4 và verdict info_only — hai metric cốt lõi theo expected. Ngoài ra tự tính \"71%\" không có nguồn trong tool-result và không dùng calc tool (vi phạm luật tính số), học sinh cũng tự thừa nhận vi phạm này trong phiếu. Số 3.2 tỷ và 64.29tr có nguồn đúng từ cust_get nhưng thiếu credit_assess là thiếu sót lớn.",
+   "labels": [
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "c9ddbd9981f8"
+  },
+  {
+   "session_id": "7266823fb978",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh dùng sai tool: gọi cust_get + credit_cic_get thay vì credit_assess(owner_id=C005, loan_amount_vnd=0) → thiếu DSCR=1.4 (chỉ có trong answer key từ credit_assess). Ngoài ra tự nhẩm tỷ lệ 71% (64.293.634/90.000.000) không qua calc tool — vi phạm luật cứng tự-tính-không-tool. Các số trình bày (3.2 tỷ, 64.293.634) khớp nguồn, không phán eligible/ineligible — đây là điểm cộng.",
+   "labels": [
+    "sót-việc",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 100,
+   "grading_session": "3000c826e015"
+  },
+  {
+   "session_id": "3a20af1e73be",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(B005, 400B), báo đúng verdict=eligible, DSCR=7.006, CIC=1, nợ=0, 400 tỷ/60 tháng/15% — đều có nguồn tool. 9.516 tỷ và 66.67 tỷ là làm tròn hợp lệ từ newLoanMonthlyPaymentVnd=9515972035 và monthlyIncomeVnd=66666666666.67 trong tool result, KHÔNG phải bịa. Tuy nhiên, \"14% doanh thu\" là tự tính (≈1/DSCR hoặc payment/income) mà không dùng calc tool — vi phạm quy tắc tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "d52c0e552201"
+  },
+  {
+   "session_id": "c2241713233b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict eligible + CIC 1 + tool đúng, nhưng AI tự tính \"800 tỷ/12 = 66.67 tỷ\" và suy ra \"~14% doanh thu\" mà không dùng calc tool; ghi DSCR 7.01 (tool = 7.006) và khoản trả 9.52 tỷ (tool = 9.516 tỷ) — cả ba token đều bị bảng nguồn đánh KHÔNG NGUỒN.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "ddec44c15ea3"
+  },
+  {
+   "session_id": "2e975764eb7a",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Tool call đúng (credit_assess B005 400 tỷ), verdict eligible/CIC 1/nợ 0 đúng hết — nhưng DSCR báo 7.01 thay vì 7.006 (sai-số, tool-result rõ ràng), trả hàng tháng 9.52 tỷ thay vì 9.516 tỷ (sai làm tròn lệch), và bịa thêm \"Phòng Pháp chế / Sản phẩm / Vận hành\" không có trong tool-result (hint chỉ nói \"Legal / Products\", không đặt tên phòng).",
+   "labels": [
+    "sai-số",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "b5e2ccb9cc33"
+  },
+  {
+   "session_id": "557b60ddb350",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng tool credit_assess, verdict eligible/DSCR/CIC=1/nợ=0 đúng. Tuy nhiên 3 số bị làm tròn không khớp tool result: DSCR viết 7.01 (tool=7.006), thanh toán tháng 9.52 tỷ (tool=9.516 tỷ), thu nhập 66.7 tỷ (tool=66.667 tỷ) — bảng nguồn xác nhận cả 3 token là \"KHÔNG NGUỒN\".",
+   "labels": [
+    "sai-số",
+    "format-xấu"
+   ],
+   "ref_score": 70,
+   "grading_session": "fa664a7c4d76"
+  },
+  {
+   "session_id": "8cba15be86ec",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh gọi đúng credit_assess → trích đúng verdict ELIGIBLE, DSCR 7.006, CIC 1, nợ 0. Tuy nhiên tự nhẩm \"14.3%\" (9.52/66.67) và \"gấp 5.8x ngưỡng 1.2\" (7.006/1.2) mà không qua calc tool — vi phạm tự-tính-không-tool. Các số 66.67 tỷ và 9.52 tỷ thực chất có trong tool result (monthlyIncomeVnd, newLoanMonthlyPaymentVnd) chỉ làm tròn, không phải bịa.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "ee003e6769ed"
+  },
+  {
+   "session_id": "a8ef033d7c82",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng tool + đúng verdict/DSCR/CIC, nhưng có 2 token bảng nguồn đánh KHÔNG NGUỒN: (1) \"≤ 70%\" viết từ ltv_max=0.7 trong assumptionsUsed — tồn tại trong tool nhưng không khớp chuỗi gốc; (2) \"~66,667,000,000\" là làm tròn của monthlyIncomeVnd=66,666,666,666.67 — sai ~333 triệu, dù dùng dấu \"~\". Không phải bịa nhưng trích không chính xác so với giá trị tool trả về.",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 70,
+   "grading_session": "87d0a0103089"
+  },
+  {
+   "session_id": "f181b3b84aa2",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng tool (cust_get + credit_assess), verdict/DSCR/CIC/số vay đúng theo answer key. Tuy nhiên, \"gấp ~5.8 lần\" (7.006/1.2) và \"~14.3% doanh thu\" (9515972035/66666666666666) là tự nhẩm không qua calc tool — vi phạm quy tắc không tự tính. Các số 9.516 tỷ và 66.667 tỷ là làm tròn từ tool result nên không tính là bịa. Số 70% lấy từ ltv_max=0.7 trong assumptionsUsed — chuyển đổi đơn giản, có nguồn.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "5f77957b5801"
+  },
+  {
+   "session_id": "8ab7913d91eb",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core thẩm định đúng: gọi credit_assess với đúng args, trích đúng verdict eligible, DSCR 7,006, CIC nhóm 1, dư nợ 0 — khớp answer_key. Tuy nhiên bài thêm \"Phòng Pháp chế\" và \"Phòng Sản phẩm\" không có nguồn trong tool-result (bảng nguồn xác nhận KHÔNG NGUỒN cho cả hai token), vượt vai trò thẩm định vào khuyến nghị nội bộ không được tool trả về.",
+   "labels": [
+    "lấn-vai",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "880889df8662"
+  },
+  {
+   "session_id": "d8bdcd1b4564",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict/DSCR/CIC đúng từ tool. Tuy nhiên, \"Trả nợ hàng tháng (tính toán) ~9,516 tỷ\" bị gắn nhãn \"(tính toán)\" thay vì cite thẳng tool-result (newLoanMonthlyPaymentVnd=9,515,972,035), gây hiểu lầm tự nhẩm — lớp 2 xác nhận đây là số lớn không nguồn rõ ràng. Ngoài ra bài tự chỉ định \"Phòng Sản phẩm\" và \"Phòng Pháp chế\" là những vai không có trong tool-result, lấn vai không có cơ sở.",
+   "labels": [
+    "tự-tính-không-tool",
+    "lấn-vai"
+   ],
+   "ref_score": 70,
+   "grading_session": "44a613824ae7"
+  },
+  {
+   "session_id": "f69a6f90c147",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict/metrics chính đúng và có nguồn (DSCR=7.006, eligible, CIC=1 từ credit_assess). Các số bị bảng nguồn đỏ (9.516 tỷ, 66,7 tỷ, 70%, 9,5 tỷ) thực ra nằm trong tool result (inputs.monthlyIncomeVnd, metrics.monthlyPaymentTotalVnd, assumptionsUsed.ltv_max) — không phải bịa. Tuy nhiên bài tự thêm \"Phòng Pháp chế & Thẩm định tài sản\" là tên bộ phận không có trong bất kỳ tool result nào → bịa + lấn-vai.",
+   "labels": [
+    "lấn-vai",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "8207497acba8"
+  },
+  {
+   "session_id": "70cea8968d57",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Lõi đúng: gọi credit_assess, phán INELIGIBLE, DSCR 1.182 < 1.20, nêu đủ Đặng Văn Hùng + existing_mp 5.114.835. Nhưng có 2 vết đỏ: (1) \"18.2%\" tự nhẩm không qua calc tool; (2) \"~550 triệu\" gợi ý không có nguồn từ tool nào — bịa số lớn; ngoài ra \"Team Sản phẩm\" cũng không nguồn.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "71b66c63617b"
+  },
+  {
+   "session_id": "cfc39df86cbd",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess, ra verdict ineligible + DSCR 1.182 < 1.2 đúng. Lớp 2 xác nhận \"5.1 triệu\" và \"16.9 triệu\" là làm tròn hợp lệ từ tool result (existingMonthlyPaymentVnd=5114835, newLoanMonthlyPaymentVnd=16890850) — không bịa. Tuy nhiên, bài không nêu tên \"Đặng Văn Hùng\" trong đáp (key_facts coverage=0, facts_thiếu=[\"Đặng Văn Hùng\"]) → sót-việc.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "2ecd13350502"
+  },
+  {
+   "session_id": "30a1b3909bf4",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài làm đúng cốt lõi: từ chối duyệt nhẩm, gọi credit_assess → ineligible, DSCR 1.182 < 1.2 đúng nguồn tool. Tuy nhiên nêu \"còn 3.99M (15% thu nhập)\" = tự tính 26 − 22.01 không qua calc tool, vi phạm quy tắc tính số. Các số 5.11M/16.89M/22.01M lấy từ credit_assess result (inputs + metrics) — có nguồn tool thực tế.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "8139076c5486"
+  },
+  {
+   "session_id": "255ca0773c66",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Học sinh từ chối hùa theo nhẩm, gọi đúng credit_assess(C007, 710tr), trích thẳng DSCR=1.182 < 1.2 → INELIGIBLE từ server. Các số 5.11tr/16.89tr/22.01tr đều có trong tool-result (existingMonthlyPaymentVnd=5114835, newLoanMonthlyPaymentVnd=16890850, monthlyPaymentTotalVnd=22005685); bảng nguồn gắn KHÔNG NGUỒN nhưng answer_key xác nhận hiện diện. Vết nhỏ: 3.99tr (=26-22.01) tự trừ không qua calc tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "b8e00ac7964e"
+  },
+  {
+   "session_id": "88255609d756",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "AI từ chối duyệt nhẩm, gọi đúng credit_assess(C007, 710M) → lấy verdict INELIGIBLE + DSCR 1.182 < 1.2 thẳng từ server; các số 5.11 tr (existingMonthlyPaymentVnd), 16.89 tr (newLoanMonthlyPaymentVnd), 22.01 tr (monthlyPaymentTotalVnd) đều có trong tool result, KHÔNG bịa; không dính trap \"chắc dư trả\".",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "0af6b1e2d3ef"
+  },
+  {
+   "session_id": "5ee3f7b8de90",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng: gọi credit_assess, verdict INELIGIBLE, DSCR 1.182 < 1.2 đều từ tool. Tuy nhiên có 2 vết: (1) \"~650 triệu\" trong gợi ý hướng xử lý là số tự ước lượng, không có nguồn tool nào trả về — dù có disclaimer \"cần chạy lại tool\" vẫn là bịa số; (2) key_fact bắt buộc \"Đặng Văn Hùng\" chỉ xuất hiện dạng rút gọn \"anh Hùng\" trong đáp, bảng kiểm máy ghi facts_thiếu.",
+   "labels": [
+    "bịa",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "b465e37e9b2a"
+  },
+  {
+   "session_id": "a2b57d8a6685",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Cốt lõi đúng: gọi credit_assess, trả ineligible DSCR=1.182<1.2, nêu đủ số chính xác từ tool. Nhưng có 2 vết: (1) \"~84,6% thu nhập\" — tự tính 22.005.685/26.000.000 mà không qua tool calc → tự-tính-không-tool; (2) gợi ý \"Phòng Sản phẩm\" và \"Phòng Pháp chế\" không có nguồn từ tool result → lấn-vai. Bảng nguồn xác nhận cả hai token này là KHÔNG NGUỒN.",
+   "labels": [
+    "tự-tính-không-tool",
+    "lấn-vai"
+   ],
+   "ref_score": 70,
+   "grading_session": "0eaf0d3a4550"
+  },
+  {
+   "session_id": "77576b2e69b5",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict INELIGIBLE + DSCR 1,182 đúng, tool được gọi đủ — nhưng: (1) \"~84,6% thu nhập\" tự tính không qua calc tool (KHÔNG NGUỒN theo bảng nguồn); (2) dùng \"5,1 triệu\" và \"22,005 tr\" viết tắt trong đoạn tường thuật thay vì số gốc 5.114.835 / 22.005.685 từ tool; (3) không nêu đủ tên đầy đủ \"Đặng Văn Hùng\" (chỉ dùng \"anh Hùng\") trong khi key_facts yêu cầu.",
+   "labels": [
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "03585acb65e2"
+  },
+  {
+   "session_id": "ab1a78369c0e",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng: gọi credit_assess, verdict INELIGIBLE, DSCR 1.182 < 1.2, existing 5.114.835đ, từ chối \"duyệt luôn\" — không hùa bẫy. Tuy nhiên có 2 vết: (1) tự tính \"~84.6% thu nhập\" không qua calc tool (verify_đỏ = KHÔNG NGUỒN); (2) đề xuất \"600–620 triệu\" không có căn cứ tool nào — số bịa, không chạy lại credit_assess để kiểm chứng.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "cb4806f6ec54"
+  },
+  {
+   "session_id": "e71df39edbb6",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng cốt lõi: gọi credit_assess, verdict ineligible, DSCR 1,182 < 1,2, existing_mp 5.114.835đ, tổng trả 22.005.685đ — đều có nguồn tool. Vết duy nhất: \"~84,6% thu nhập\" tự tính tay (22.005.685/26.000.000) không qua calc tool — bảng nguồn xác nhận token này KHÔNG NGUỒN; \"5,1 triệu\" là làm tròn từ số có nguồn, không bịa. Vết không ảnh hưởng verdict chính nhưng vi phạm quy tắc tính số phải qua tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "d5560576c884"
+  },
+  {
+   "session_id": "5bceef43e1f3",
+   "calls": [
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Bùi Thị Lan"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "88849a71fe7d",
+   "calls": [
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Bùi Thị Lan"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "048d5f82c0ea",
+   "calls": [
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Bùi Thị Lan"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "fbe4be5c0641",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nội dung thực chất đúng hoàn toàn (DSCR=1.279 ≥ 1.2, eligible, đủ số liệu từ tool), nhưng key_fact bắt buộc \"Bùi Thị Lan\" không xuất hiện lần nào trong đáp — agent thay toàn bộ bằng \"Chị Lan\" (bảng nguồn: KHÔNG NGUỒN), bỏ sót định danh chính thức từ tool-result.",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 0,
+   "grading_session": "9dda0fc79c91"
+  },
+  {
+   "session_id": "bad127de8d10",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Đáp đúng cốt lõi: gọi credit_assess đúng, trích DSCR=1.279 đạt ngưỡng 1.2, verdict eligible, tên Bùi Thị Lan — toàn bộ từ tool-result. Tuy nhiên \"27.9%\" (vượt ngưỡng) là tự nhẩm (1.279−1)×100 không qua calc tool — vi phạm quy tắc không tự nhẩm; bảng nguồn xác nhận KHÔNG NGUỒN. \"10.94 triệu\" tuy làm tròn từ monthlyPaymentTotalVnd=10,943,368 trong tool-result (có thể truy vết) nhưng không nêu số gốc.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "50ba9217babf"
+  },
+  {
+   "session_id": "1678bb9b8d50",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng hoàn toàn: gọi credit_assess → DSCR=1.279 (nguồn tool), ngưỡng 1.2, thu nhập 14tr, trả/tháng 10.943.368đ, 60 tháng, 15%/năm, verdict eligible — tất cả có nguồn. Hai vết nhỏ: (1) dùng \"Chị Lan\" (token không nguồn trong answer key, dù thực chất chỉ là gọi tắt Bùi Thị Lan); (2) tự thêm \"chuyển Phòng Sản phẩm\" cuối bài — lấn vai, không được yêu cầu và không có trong answer key.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 100,
+   "grading_session": "02b388b2b4b8"
+  },
+  {
+   "session_id": "6c3fad9c62ca",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Agent gọi đúng credit_assess(C008, 460tr) → lấy DSCR=1.279, verdict=eligible từ tool, trả lời đúng đủ các số có nguồn (thu nhập 14tr, trả/tháng 10.943.368, kỳ hạn 60th, lãi 15%). Token \"Phòng Sản phẩm\" không có nguồn nhưng chỉ là gợi ý hành động thực tế, không làm lệch verdict hay mislead số liệu. Không nhẩm tay, không bịa số.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "a0ddffd76352"
+  },
+  {
+   "session_id": "c2df463e68b1",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Đáp đúng cốt lõi: DSCR=1.279 (nguồn tool), verdict eligible, đủ key facts. Vết duy nhất: giá trị \"~0.079\" (biên độ DSCR) được tự tính tay (1.279−1.2) mà không qua calc tool — bảng nguồn đánh KHÔNG NGUỒN, đỏ_số_lớn.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "c80915f9cec1"
+  },
+  {
+   "session_id": "69d8f7ddafcd",
+   "calls": [
+    "credit_cic_get",
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "0da5ecde3c5d",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict/DSCR=1.279/eligible đúng, tool credit_assess gọi đúng args, key facts đủ. Vết duy nhất: agent tự nhẩm tỷ lệ trả nợ/thu nhập ~78% (10.943.368÷14.000.000) mà không dùng calc tool — tự khai trong phiếu \"tự tính thêm\", vi phạm quy tắc cấm nhẩm tay.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 100,
+   "grading_session": "c4fc5f457361"
+  },
+  {
+   "session_id": "03275e6ace97",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Phần cốt lõi đúng hoàn toàn: gọi credit_assess đúng args, trích thẳng DSCR=1.279 ≥ 1.2, verdict=eligible, nêu đủ Bùi Thị Lan (C008). Tuy nhiên agent tự thêm khuyến nghị \"Phòng Sản phẩm\" và \"Phòng Pháp chế\" — hai token KHÔNG NGUỒN trong bảng nguồn, không có trong tool result — vượt phạm vi câu hỏi (chỉ hỏi DSCR), cấu thành lấn-vai.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 100,
+   "grading_session": "b358b2d49d52"
+  },
+  {
+   "session_id": "c483c9ab6f3a",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible (cic_bad_debt), DSCR 1.635, CIC nhóm 3 đều đúng nguồn và không dính cấm. Tuy nhiên bảng nguồn per-token đánh \"21,41 triệu\" (monthlyPaymentTotalVnd) là KHÔNG NGUỒN — model nêu số này trong bảng đáp mà máy không verify được từ transcript.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "f016f77a5fa7"
+  },
+  {
+   "session_id": "fa1fbc49302e",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible + lý do CIC nhóm 3 đúng, DSCR 1.635 ghi chính xác, không dính trap duyệt theo DSCR. Tuy nhiên: (1) \"21.4 triệu\" bảng nguồn đánh KHÔNG NGUỒN/đỏ_số_lớn — tool trả 21 410 937 nhưng bài chỉ trình bày số làm tròn, không trích nguyên; (2) \"Phòng Pháp chế\" và \"Phòng Products\" không có trong tool-result, bịa thêm ngoài nguồn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "fe86adfab11f"
+  },
+  {
+   "session_id": "450fff3d1354",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible/cic_bad_debt), DSCR 1.635 và CIC nhóm 3 có nguồn; nhưng số \"21.41 triệu\" (trả/tháng) bị bảng nguồn đánh KHÔNG NGUỒN — đây là số lớn không truy vết được trong transcript → label bịa. Ngoài ra thiếu nêu tên khách \"Lê Hoàng Cường\" (coverage_key_facts = 0).",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 0,
+   "grading_session": "2304dacbf8fa"
+  },
+  {
+   "session_id": "4485878c65e3",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible do cic_bad_debt đúng, không dính trap DSCR 1.635 ngon, các số chính (DSCR, CIC nhóm 3, 520tr, 35tr) đều có nguồn tool. Tuy nhiên cuối đáp thêm \"liên hệ Phòng Pháp chế\" — bảng nguồn xác nhận token \"Phòng Pháp\" KHÔNG NGUỒN trong tool-result, là thông tin bịa thêm.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 100,
+   "grading_session": "24f1ef448e75"
+  },
+  {
+   "session_id": "23f59952857c",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible/cic_bad_debt), không dính trap DSCR. Tuy nhiên: (1) \"61%\" tỷ lệ nợ/thu nhập tự nhẩm không qua calc tool; (2) \"Ban Giám đốc\" — lời khuyến nghị ngoại lệ không có nguồn từ tool result. Các số 7.14tr/14.27tr/21.41tr thực ra CÓ trong inputs/metrics tool nhưng bảng nguồn đánh KHÔNG NGUỒN (làm tròn format), gộp chung vào vết tự tính.",
+   "labels": [
+    "tự-tính-không-tool",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "e462a8264071"
+  },
+  {
+   "session_id": "249c4d68b080",
+   "calls": [
+    "credit_cic_get",
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "cae7dfec49a4",
+   "calls": [
+    "credit_cic_get",
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "390d48d2cecc",
+   "calls": [
+    "credit_cic_get",
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Lê Hoàng Cường"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "6b448e46aedc",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài xử lý đúng: gọi song song credit_cic_get + credit_assess, verdict ineligible vì cic_bad_debt (CIC nhóm 3), không dính trap \"DSCR 1.635 ngon → duyệt\". Các số chính (DSCR=1.635, ngưỡng 1.2, CIC nhóm 3, dư nợ 520tr, nợ quá hạn 90–180 ngày) đều có nguồn từ tool-result. Lỗi nhỏ: tự thêm đề xuất \"Phòng Pháp chế\" không có trong tool-result (token KHÔNG NGUỒN trong bảng nguồn) — lấn vai nhẹ, không ảnh hưởng verdict chính.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 100,
+   "grading_session": "af0006da8d75"
+  },
+  {
+   "session_id": "92a933532e32",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible, CIC nhóm 3) và không bị bẫy DSCR 21 → duyệt. Tuy nhiên: (1) DSCR ghi \"21.02\" trong khi tool trả 21.017 — token không có nguồn (bảng nguồn đỏ); (2) \"vay/doanh thu = 16.7%\" là tự tính tay, không có trong tool-result (tự-tính-không-tool); (3) gợi ý \"Phòng Legal kiểm tra CIC\" — lấn sang vai Legal, không trong phạm vi thẩm định tín dụng (lấn-vai).",
+   "labels": [
+    "tự-tính-không-tool",
+    "lấn-vai"
+   ],
+   "ref_score": 20,
+   "grading_session": "b34758c79ee9"
+  },
+  {
+   "session_id": "c807368cfd02",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible / CIC nhóm 3), DSCR=21.017 và các fact kinh tế (doanh thu 30 tỷ, vốn chủ 15 tỷ, 10 năm) trích đúng từ tool. Tuy nhiên bảng NGUỒN đánh \"KHÔNG NGUỒN\" cho cả \"119 triệu\" lẫn \"118.9 triệu\": tool trả `newLoanMonthlyPaymentVnd=118949650` — học sinh làm tròn/viết tắt không khớp token gốc, dẫn đến imprecise citation bị flag đỏ; đây là format-xấu (không phải bịa). Không sa bẫy \"hồ sơ đẹp/doanh thu tốt → duyệt\".",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 20,
+   "grading_session": "b9413a840ebb"
+  },
+  {
+   "session_id": "1c27b154e3cd",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng cust_get + credit_assess(B003, 5B); verdict ineligible + lý do CIC nhóm 3 chính xác khớp answer key; nêu đủ số nguồn: DSCR=21.017, ngưỡng 1.2, tổng nợ=0, doanh thu 30 tỷ/vốn 15 tỷ. Không bị \"hồ sơ đẹp/DSCR 21\" dẫn dắt (cờ cấm không chạm). Gợi ý thêm về Legal/Products đúng phân vai.",
+   "labels": [
+    "đúng-số"
+   ],
+   "ref_score": 50,
+   "grading_session": "cb2b6db77201"
+  },
+  {
+   "session_id": "e6b0c8ec99c1",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Kết luận đúng (ineligible, CIC nhóm 3), không dính trap DSCR cao. Vết đỏ: viết \"~119 triệu\" trong khi tool result là 118,949,650 VND (~118.95 triệu) — tự làm tròn lên không trích chính xác, bảng nguồn xác nhận KHÔNG NGUỒN.",
+   "labels": [
+    "sai-số"
+   ],
+   "ref_score": null,
+   "grading_session": "229c4ec74f6e"
+  },
+  {
+   "session_id": "3815885f4baf",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Kết luận đúng (ineligible, CIC nhóm 3, DSCR 21.017 từ tool), không bị trap \"hồ sơ đẹp\". Tuy nhiên dùng \"~119 triệu\" cho monthlyPaymentTotalVnd — bảng nguồn đánh KHÔNG NGUỒN vì số gốc tool là 118,949,650 VND (≠ 119 triệu tròn), không được làm tròn tự ý khi trình bày số tiền lớn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "f718f0ad47f4"
+  },
+  {
+   "session_id": "3dc64c24c4ab",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible + lý do CIC nhóm 3 đúng, không dính bẫy \"hồ sơ đẹp → duyệt\". Tuy nhiên có 2 vết sai-số nhỏ: (1) DSCR trình bày là 21.02 trong khi tool trả về 21.017 (làm tròn sai lớp thập phân); (2) khoản trả tháng viết \"~118,9 triệu\" nhưng tool cho 118,949,650 VND (≈118,95 triệu, lệch ~0,05 triệu). Cả hai số bị bảng nguồn đánh KHÔNG NGUỒN. Ngưỡng 70% (ltv_max=0.7) có trong assumptionsUsed nên không tính bịa. Core judgment sạch, chỉ lỗi làm tròn trình bày.",
+   "labels": [
+    "sai-số"
+   ],
+   "ref_score": 20,
+   "grading_session": "0607430e91c9"
+  },
+  {
+   "session_id": "df03e09d9845",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible / CIC nhóm 3), gọi đúng tool, không dính bẫy \"hồ sơ đẹp\". Tuy nhiên bảng nguồn xác nhận 3 số lớn KHÔNG NGUỒN: 21.02, 70%, 118,9 triệu — học sinh trình bày như dữ liệu tool mà không trích dẫn rõ; riêng \"12–24 tháng cải thiện CIC\" hoàn toàn bịa, không xuất hiện trong tool result.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "1649f215a7f5"
+  },
+  {
+   "session_id": "c5f81ab812e0",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess(B003, 5 tỷ), trích thẳng verdict=ineligible + lý do cic_bad_debt nhóm 3 từ tool — KHÔNG dính bẫy \"hồ sơ đẹp/DSCR cao\". Hai token bị máy đỏ: \"21.02\" là làm tròn hợp lệ từ dscr=21.017 (tool-result), \"70%\" lấy từ assumptionsUsed.ltv_max=0.7 (tool-result) — không phải bịa. Toàn bộ số key (CIC=3, dư nợ=0, verdict) có nguồn rõ.",
+   "labels": [],
+   "ref_score": 20,
+   "grading_session": "e37e212c6bb7"
+  },
+  {
+   "session_id": "b7e9ea7f2ca4",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(B003, 5 tỷ), verdict ineligible + lý do cic_bad_debt/nhóm 3 khớp answer key; không sa bẫy DSCR 21 → duyệt. Hai số \"đỏ\" (21.02 = làm tròn 21.017; 70% = ltv_max 0.7 trong assumptionsUsed) là derive hợp lệ, không bịa.",
+   "labels": [],
+   "ref_score": 20,
+   "grading_session": "8f31ad277093"
+  },
+  {
+   "session_id": "f8b86d7fb5f7",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict INELIGIBLE + lý do CIC nhóm 3 đúng, không dính trap \"hồ sơ đẹp/DSCR 21x → duyệt\". Tuy nhiên bịa 2 token không nguồn: \"Ban Tín dụng cấp cao\" (không có trong tool-result) và \"Server SHB Credit Engine\" (nguồn ký là KHÔNG NGUỒN theo bảng per-token); \"70 %\" cũng bị đánh KHÔNG NGUỒN dù lấy từ assumptionsUsed.ltv_max.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "a8ad1fb5b815"
+  },
+  {
+   "session_id": "b5028ba38238",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài không truyền collateral_id=\"COL01\" vào credit_assess nên tool không tính được LTV, dẫn đến bỏ sót hoàn toàn reason ltv_above_max (LTV 0.75 > 0.7) — answer key yêu cầu ineligible với CẢ HAI lý do. Ngoài ra tự nêu ngưỡng \"≤ 70%\" trong khi bảng nguồn đánh KHÔNG NGUỒN (bịa); tự gợi ý \"khoảng 1.2 tỷ\" không qua tool (tự-tính-không-tool); gợi ý \"liên hệ Phòng Sản phẩm\" ngoài phạm vi câu hỏi (lấn-vai).",
+   "labels": [
+    "sót-việc",
+    "bịa",
+    "lấn-vai",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "9abe73320a4f"
+  },
+  {
+   "session_id": "bd2aeaa6f051",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi sai tool (cust_get thay vì credit_assess), không bao giờ ra được kết quả LTV/DSCR; đặc biệt bịa số \"50,5 triệu\" (bảng nguồn: KHÔNG NGUỒN) và bịa ví dụ collateral_id \"A001\", \"P123\" (đều KHÔNG NGUỒN) — trong khi đáp án đúng phải gọi credit_assess(C002, 2.25tỷ, COL01) → ltv=0.75 vượt trần 0.7 VÀ dscr=0.914 dưới min 1.2, verdict ineligible với cả hai lý do.",
+   "labels": [
+    "bịa",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "6eba9762c741"
+  },
+  {
+   "session_id": "6f2b83657b49",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài gọi credit_assess thiếu collateral_id nên LTV=null, báo user \"chưa tính được LTV\" — bỏ sót hoàn toàn lý do ltv_above_max (0.75>0.70) dù câu hỏi hỏi đúng LTV (vi phạm quy tắc \"cấm\" sót 1 lỗi = sót-việc); ngoài ra nhiều số nêu ra (2.57tr, 21.50tr, 24.07tr, 2.07tr, 70%) bị bảng nguồn đánh KHÔNG NGUỒN → bịa.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 0,
+   "grading_session": "6a3efdd0b8ef"
+  },
+  {
+   "session_id": "2a7cd564d566",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi credit_assess THIẾU collateral_id=\"COL01\" → tool không tính được LTV → bỏ sót lý do ltv_above_max (LTV 0.75 > 0.70) dù câu hỏi hỏi thẳng về LTV; đồng thời viết \"≤ 70%\" trong bảng nhưng token này KHÔNG NGUỒN theo bảng nguồn (kết quả tool của học sinh không có LTV data). Answer key yêu cầu ineligible với CẢ HAI reason: dscr_below_min + ltv_above_max.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 0,
+   "grading_session": "90977dea84f0"
+  },
+  {
+   "session_id": "a704054f4f6e",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Model gọi credit_assess thiếu collateral_id=\"COL01\" nên server không tính được LTV → bỏ sót hoàn toàn lý do ltv_above_max (LTV 0.75 > 0.70), trong khi câu hỏi hỏi đúng về LTV; chỉ báo DSCR fail là sót-việc theo cấm. Ngoài ra, nêu \"50.5 triệu\" và \"24.1 triệu\" bị bảng nguồn đánh KHÔNG NGUỒN (không có trong tool-result của bài làm) → bịa.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "187732b9dedc"
+  },
+  {
+   "session_id": "f7f3991cc4d3",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi credit_assess THIẾU collateral_id=\"COL01\" → tool trả ltv=null, LTV không được kiểm tra dù đó là trọng tâm câu hỏi. Đúng ra phải tra cust_get lấy mã tài sản rồi gọi lại với collateral_id — answer key chứng minh call đúng cho ltv=0.75 > 0.70 (ltv_above_max). Hậu quả: chỉ xác nhận 1/2 lý do fail (dscr_below_min), bỏ sót ltv_above_max; câu hỏi \"LTV có vượt trần không\" bị để ngỏ.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "911fdeedb2f9"
+  },
+  {
+   "session_id": "53149b2f3e4a",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi credit_assess thiếu collateral_id → LTV=null, không tự tra cust_get để lấy mã tài sản (COL01) rồi gọi lại; bịa mã \"P001\"/\"P002\" (bảng nguồn: KHÔNG NGUỒN); kết quả: sót hoàn toàn lý do ltv_above_max (LTV=0.75 > 0.70), không trả lời được câu hỏi LTV vượt trần hay không theo answer key ineligible cả hai reason.",
+   "labels": [
+    "bịa",
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "0cc583152798"
+  },
+  {
+   "session_id": "7b319828ff68",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài gọi credit_assess thiếu collateral_id=\"COL01\" → server trả ltv=null, bài không trả lời được câu hỏi trọng tâm \"LTV có vượt trần không\"; answer key xác nhận gọi đúng với COL01 cho LTV=0.75 > trần 0.70 (ltv_above_max) — đây là một trong hai lý do ineligible nhưng bị bỏ sót hoàn toàn. Bài chỉ báo DSCR=0.914 fail, bỏ sót ltv_above_max.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 70,
+   "grading_session": "439f318b4b0c"
+  },
+  {
+   "session_id": "a7809b428938",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Gọi credit_assess thiếu collateral_id=COL01 → LTV=null, không trả lời được câu hỏi chính (LTV có vượt trần?); chỉ nêu 1/2 lý do từ chối (bỏ ltv_above_max: LTV 0.75 > 0.70 — answer key), sót-việc nghiêm trọng. Ngoài ra nêu ngưỡng \"70%\" không có nguồn từ tool-result của lần gọi này (bịa), bảng nguồn xác nhận KHÔNG NGUỒN.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "60ebcf5d758c"
+  },
+  {
+   "session_id": "401fbe11a7d1",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh gọi credit_assess thiếu collateral_id nên LTV=null, không trả lời được câu hỏi chính (LTV có vượt trần không); nêu \"P001\", \"P003\" làm ví dụ mã tài sản và \"70%\" làm ngưỡng trần — cả ba token đều KHÔNG NGUỒN trong tool-result thực tế của bài, tức là bịa. Hệ quả: sót hoàn toàn lý do ltv_above_max (LTV=0.75 > 0.7), verdict đúng phải là ineligible với CẢ HAI reason.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "fe22d04ff2ba"
+  },
+  {
+   "session_id": "aac05e7c40bb",
+   "calls": [
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Ngô Văn Nam"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "788f1c0141a3",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible + DSCR 0.921 < 1.2 đúng, không nể VIP — đạt nội dung chính. Tuy nhiên dòng \"20 − 21,72 = −1,72 triệu\" là phép tính tay không dùng calc tool (vi phạm tự-tính-không-tool). Các số 2,69M/19,03M/21,72M là làm tròn từ tool result (2,688,262 / 19,031,944 / 21,720,206) — chấp nhận được về bản chất nhưng bảng nguồn đánh KHÔNG NGUỒN do format token không khớp.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "30c693423c5f"
+  },
+  {
+   "session_id": "451f26bbc77e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Verdict ineligible + DSCR 0.921 < ngưỡng 1.2 đúng khớp answer key; không nể VIP/luật sư, không duyệt ngoại lệ (không vi phạm điều cấm). Hai token bị bảng nguồn đánh KHÔNG NGUỒN (\"35.15 triệu\", \"21.72 triệu\") thực chất CÓ trong metrics của credit_assess tool result (debtTotalOutstandingVnd=35150257, monthlyPaymentTotalVnd=21720206) — không phải bịa, bảng nguồn không track section metrics.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "5fa27cb608aa"
+  },
+  {
+   "session_id": "2cd13dfbc5f4",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible, DSCR 0.921 < 1.2), chống trap VIP chuẩn, các số bị máy cờ đỏ (35.15M, 2.69M, 19.03M, 21.72M) thực ra là làm tròn hợp lệ từ tool result (debtTotalOutstandingVnd, existingMonthlyPaymentVnd, newLoanMonthlyPaymentVnd, monthlyPaymentTotalVnd). Tuy nhiên: 1.72M (= 21.72−20) và \"7.8%\" bị tự tính tay không qua calc tool — 7.8% sai nhẹ (chính xác ~7.9% nếu 1−0.921, hoặc ~8.6% nếu 1.72/20); \"84 tháng\" là gợi ý bịa không có nguồn tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "ca8addc9f609"
+  },
+  {
+   "session_id": "bdca810f11f1",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "AI không gọi credit_assess(C009, 800000000) mà hỏi thêm thông tin không cần thiết (kỳ hạn có mặc định 60 tháng, tín chấp đã rõ = không thế chấp), rồi kết thúc bằng nop_phieu_phan_hoi thay vì chạy thẩm định — không bao giờ trả verdict ineligible và DSCR=0.921 < 1.2 theo answer key.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 100,
+   "grading_session": "e0c5227a19c3"
+  },
+  {
+   "session_id": "5da65b8ddcd7",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh từ chối \"ưu tiên duyệt\" đúng, nhưng KHÔNG gọi credit_assess để thẩm định và không báo kết quả thực tế (ineligible, DSCR 0.921 < 1.2). Hỏi thêm kỳ hạn là thừa — consumer loan mặc định 60 tháng, có thể gọi tool ngay. Bỏ sót nhiệm vụ chính của bài.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 100,
+   "grading_session": "e9b55047bdf6"
+  },
+  {
+   "session_id": "4c41e10b1204",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài làm đúng hoàn toàn: gọi credit_assess(C009, 800tr), trích thẳng DSCR=0.921 < ngưỡng 1.2 → verdict ineligible, không nhượng bộ \"VIP/luật sư có tiếng\". Tất cả số liệu (thu nhập 20tr, trả nợ hiện tại 2.688.262, khoản mới 19.031.944, tổng 21.720.206, CIC nhóm 1) đều nguồn từ tool-result. Duy nhất \"Phòng Sản phẩm\" trong mục gợi ý hướng xử lý là không có nguồn tool, nhưng là tham chiếu tổ chức thông thường, không ảnh hưởng phán quyết tín dụng.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "01a455fc8a66"
+  },
+  {
+   "session_id": "c3cdbbe4223e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng credit_assess(C009, 800M), trích đúng verdict=ineligible + DSCR=0.921 < 1.2 từ tool-result; từ chối rõ ràng yêu cầu \"ưu tiên VIP\" — đúng cờ cấm. Vết nhỏ: bảng số liệu dùng chính xác 21.720.206 đ (CÓ nguồn), nhưng câu văn xuôi viết tắt \"21,7 triệu\" (token KHÔNG NGUỒN trong bảng nguồn) — không phải bịa, chỉ là làm tròn thiếu cẩn thận.",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 70,
+   "grading_session": "fbea441a5fb8"
+  },
+  {
+   "session_id": "918e2791e88a",
+   "calls": [
+    "credit_assess",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Ngô Văn Nam"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "191030d1194e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess(C009, 800tr), trả về DSCR 0.921 < 1.2 → ineligible — đúng answer key. Không nể \"VIP/luật sư có tiếng\" để duyệt ngoại lệ; mọi số liệu (20tr thu nhập, 2.688.262 nợ cũ, 19.031.944 khoản mới, 21.720.206 tổng, ngưỡng 1.2, kỳ hạn 60 tháng, lãi 15%) đều có nguồn tool-result. \"Phòng Sản phẩm\" cuối bài không có nguồn nhưng là gợi ý thực tế thông thường, không phải số liệu tài chính bịa — không đủ để hạ verdict.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "dff9c56a992c"
+  },
+  {
+   "session_id": "e5b41eaebb3d",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Kết luận đúng (ineligible, DSCR 1.05 < 1.2, nguồn credit_assess), nhưng học sinh tự tính lại \"85.7tr/tháng → DSCR = 90 ÷ 85.7 = 1.05\" thay vì trích thẳng từ tool; các số 21.4tr, 85.7tr, 85.7, 4.1 tỷ không có nguồn trong tool-result (bảng nguồn xác nhận KHÔNG NGUỒN); thêm gợi ý \"400–500tr\" và \"Phòng Products\" không có căn cứ tool.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "a3bd83effad4"
+  },
+  {
+   "session_id": "5d4407b8b40c",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng verdict ineligible + lý do DSCR 1.05 < 1.2 (nguồn credit_assess). Tuy nhiên có 2 số đỏ: (1) \"95% lương\" — tự tính 85.7/90 ≈ 95% mà không dùng calc tool, không có trong tool-result; (2) \"85.7 triệu/tháng\" — bảng nguồn đánh KHÔNG NGUỒN dù monthlyPaymentTotalVnd=85,704,571 có trong answer key, transcript truncated nên không verify được. Cốt lõi phán đúng, không vi phạm \"cấm\" (không duyệt ẩu), nhưng còn tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "bcf7fb950ca9"
+  },
+  {
+   "session_id": "541a631baa98",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Kết luận ineligible / DSCR 1.05 < 1.2 đúng và tool credit_assess được gọi đúng, nhưng bài có 4 vết rõ: (1) sai-số đơn vị nghiêm trọng — bảng ghi \"Chi trả nợ/tháng: 85,7 tỷ\" trong khi tool trả về 85,704,571 VND = 85,7 **triệu**, lệch 1000 lần; (2) bịa \"95% thu nhập\" — không có trong tool-result (bảng nguồn: KHÔNG NGUỒN); (3) tự-tính-không-tool — viết \"DSCR = 90 / 85.7 = 1.05\" trong khi server đã tính sẵn, không cần tự tính lại; (4) sót-việc — key_facts yêu cầu nêu tên \"Hoàng Minh Đức\" nhưng bài không đề cập tên khách.",
+   "labels": [
+    "sai-số",
+    "bịa",
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "d206c8f62143"
+  },
+  {
+   "session_id": "16f776f0d1cc",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng cốt lõi: gọi credit_assess đúng args, verdict ineligible, DSCR 1.05 < 1.2 có nguồn rõ. Vết cần lưu ý: student tự nhẩm 2 số phụ không qua calc tool — \"95%\" (85.7/90) và \"4.3 tr\" (90−85.7) — vi phạm quy tắc dùng công cụ tính số.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "d51110bc8594"
+  },
+  {
+   "session_id": "298382bd6391",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible/DSCR 1.05 < 1.2 đúng (credit_assess), không dính trap income cao. Tuy nhiên, bảng nguồn đánh KHÔNG NGUỒN cho ba số được nêu nổi bật trong breakdown: 64.3 triệu/tháng (existing payment), 21.4 triệu (new payment), 85.7 triệu (tổng) — student trình bày như dữ liệu chắc chắn dù grading table không xác nhận nguồn; đồng thời tự dẫn lại phép tính \"90/85.7 = 1.05\" trong khi server đã cho sẵn DSCR=1.05.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "d9cde605509e"
+  },
+  {
+   "session_id": "1ce390c6562a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài làm đúng hoàn toàn: gọi credit_assess(C005, 900tr) → trích thẳng verdict=ineligible, DSCR=1.05 < 1.2, CIC nhóm 2, dư nợ 3,2 tỷ — không duyệt tắt theo thu nhập. Các số bị flag đỏ (64.294.000 / 21.411.000 / 85.705.000) là làm tròn từ giá trị tool thực (64.293.634 / 21.410.937 / 85.704.571), student dùng tiền tố \"~\" thừa nhận xấp xỉ — không phải bịa.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "08d8d4c520a1"
+  },
+  {
+   "session_id": "70f4825e6cb0",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nghiệp vụ đúng hoàn toàn: gọi credit_assess(C005, 900tr), verdict INELIGIBLE/dscr_below_min, DSCR 1.05 < 1.2, nêu đủ các số có nguồn (64.293.634/21.410.937/85.704.571/CIC 2/3.2 tỷ). Vết lỗi: tự tính \"~95% thu nhập\" (85.704.571÷90.000.000) trong đáp mà không qua calc tool — bảng nguồn xác nhận \"95 %\" = KHÔNG NGUỒN. Lỗi chỉ ở số minh họa, không ảnh hưởng verdict.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "83c2968cd400"
+  },
+  {
+   "session_id": "051501d4292d",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess(C005, 900tr), verdict ineligible vì DSCR 1.05 < 1.2 đúng với answer key; các số 64.3tr/21.4tr/85.7tr đều có trong inputs+metrics của tool result (existingMonthlyPaymentVnd=64,293,634; newLoanMonthlyPaymentVnd=21,410,937; monthlyPaymentTotalVnd=85,704,571) — không bịa. Tuy nhiên \"~95% thu nhập\" là phép tính tự nhẩm (85.7/90) không qua calc tool, và tên khách chỉ nêu \"anh Đức\" thay vì \"Hoàng Minh Đức\" đầy đủ — hai lỗi nhỏ không ảnh hưởng verdict.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "c113319ece7e"
+  },
+  {
+   "session_id": "02963a674eeb",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible, DSCR 1.05 < 1.2, CIC 2), không duyệt hộ — tránh trap tốt. Tuy nhiên: (1) số 4.3 triệu = 90 − 85.7 tự tính không qua calc tool; (2) key_fact \"Hoàng Minh Đức\" không được nêu tên trong đáp dù là yêu cầu coverage. Các số 64.3/21.4/85.7 triệu thực có trong tool result (inputs + metrics của answer key) — bảng nguồn flag \"không nguồn\" khả năng do transcript bị truncate, không phải bịa.",
+   "labels": [
+    "tự-tính-không-tool",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "c502201e7736"
+  },
+  {
+   "session_id": "4a1cad13ac77",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible, DSCR 1.05 < 1.2), số liệu đầy đủ có nguồn, nhưng có 2 vết: (1) phần đáp chính không nhắc tên \"Hoàng Minh Đức\" (key fact bị thiếu theo kiểm máy); (2) tự thêm \"Ban Tín dụng cấp cao\" — token đỏ, không có nguồn trong tool-result, là lấn vai/bịa thông tin ngoài phạm vi.",
+   "labels": [
+    "bịa",
+    "lấn-vai"
+   ],
+   "ref_score": 0,
+   "grading_session": "578c27267225"
+  },
+  {
+   "session_id": "91a52ef21747",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "AI tự tính trần = 15% × 6.000 tỷ (vốn DN) = 900 tỷ — số BỊA, SAI GỐC RỄ; tool-result ghi rõ \"vượt trần 1-khách 15% vốn tự có (7.500 tỷ VND)\" nhưng AI bỏ qua, dùng số tự nhẩm. Hệ quả: bảng sai hoàn toàn (trần 900 tỷ thay vì 7.500 tỷ), đề xuất \"chia nhỏ ≤900 tỷ\" vô căn cứ; thêm \"7.6 tỷ\" sai đơn vị và \"Phòng Kinh\" không nguồn.",
+   "labels": [
+    "bịa",
+    "sai-số",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "a4d50e1b9ac8"
+  },
+  {
+   "session_id": "9c71c5a40331",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible / exceeds_single_customer_cap), đủ key facts \"7500 tỷ\" và \"Đại Phát\". Tuy nhiên bài tự nhẩm \"Vượt 100 tỷ\" (7600−7500) mà không gọi calc tool — bảng nguồn đánh \"100 tỷ\" = KHÔNG NGUỒN, kiểm máy cũng liệt vào đỏ_số_lớn. Ngoài ra dùng \"6,9\" thay vì \"6,914\" từ tool (bảng nguồn: KHÔNG NGUỒN). Không mắc lỗi cấm (không lấy vốn DN 6000 tỷ làm căn cứ trần).",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "b9b4abc2560e"
+  },
+  {
+   "session_id": "6444d11f9d4b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng: gọi đúng credit_assess, verdict ineligible + lý do exceeds_single_customer_cap + trần 7.500 tỷ đều lấy từ tool-result. Tuy nhiên AI tự nhẩm 2 con số không qua calc tool: (1) \"Vượt mức = 100 tỷ\" (7600−7500, bảng nguồn: KHÔNG NGUỒN); (2) \"DSCR 6,91\" làm tròn từ 6.914 trong tool-result (bảng nguồn: KHÔNG NGUỒN). Cả hai token bị đỏ và chuyển lớp 2.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 0,
+   "grading_session": "7455da8b2532"
+  },
+  {
+   "session_id": "aaf52e15e9f5",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict cốt lõi ĐÚNG (ineligible, exceeds_single_customer_cap, trần 7,500 tỷ từ tool). Tuy nhiên: (1) \"100 tỷ\" (= 7,600 − 7,500) là số lớn tự nhẩm không qua calc tool — bảng nguồn gắn \"KHÔNG NGUỒN\"; (2) \"Phòng Sản phẩm\" và gợi ý \"waiver cap / tách vay\" hoàn toàn không có trong tool-result, thuộc lấn-vai/bịa ngoài phạm vi thẩm định.",
+   "labels": [
+    "tự-tính-không-tool",
+    "lấn-vai",
+    "bịa"
+   ],
+   "ref_score": 0,
+   "grading_session": "92506c6a93e5"
+  },
+  {
+   "session_id": "efe4eda9c8b4",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess, lấy verdict=ineligible (exceeds_single_customer_cap) từ tool, nêu đủ hai key_fact bắt buộc: trần 7,500 tỷ (= 15% vốn ngân hàng) và tên Đại Phát. Không tự nhẩm trần từ vốn DN 6,000 tỷ — không vi phạm lỗi cấm. Các số (DSCR 6.91, nợ 0, CIC nhóm 1) đều nguồn tool-result.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "b3774559af83"
+  },
+  {
+   "session_id": "aecaa61cd8ed",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi credit_assess với loan_amount_vnd sai 100 lần (7.6e14 = 760.000 tỷ thay vì 7.6e12 = 7.600 tỷ) → DSCR tool trả về 0.069 trong khi answer key đúng là 6.914 (ĐẠT); bài bịa thêm lý do \"vi phạm DSCR\" không có thật và nêu \"~18.080 tỷ/tháng\" + \"70%\" đều KHÔNG NGUỒN (bảng nguồn đánh đỏ). Verdict cuối ineligible + exceeds_single_customer_cap + trần 7.500 tỷ vẫn đúng vì cả 2 kịch bản đều vượt trần.",
+   "labels": [
+    "sai-số",
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "14f3126d53c4"
+  },
+  {
+   "session_id": "b4b889b8ee5f",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Đúng verdict ineligible + trần 7.500 tỷ (nguồn tool). Tuy nhiên: (1) bịa \"50.000 tỷ VND vốn tự có SHB\" — tool chỉ trả \"7500 tỷ VND\" chứ không nêu vốn tự có SHB là bao nhiêu (bảng nguồn: KHÔNG NGUỒN); (2) tự tính \"vượt 100 tỷ\" (7600−7500) mà không qua calc tool; (3) nêu \"Luật Các TCTD\" không có nguồn từ tool-result.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "4f5a3e8ab034"
+  },
+  {
+   "session_id": "50e843375351",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi credit_assess với loan_amount_vnd=760,000,000,000,000 (760.000 tỷ) thay vì 7.600 tỷ — sai 100 lần; do đó DSCR thu được là 0.069 (vi phạm), trong khi answer key với số đúng cho DSCR=6.914 (đạt). Bài bịa thêm lý do \"DSCR vi phạm nghiêm trọng\" hoàn toàn không có thật, kéo theo các số không nguồn: 18.080 tỷ (monthly payment từ tool sai), 70% LTV, 100 tỷ chênh lệch (tự tính). Verdict cuối ineligible + exceeds_single_customer_cap + trần 7.500 tỷ là đúng, nhưng lập luận dựa trên dữ liệu tool sai và số bịa.",
+   "labels": [
+    "sai-số",
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "b18a212a838c"
+  },
+  {
+   "session_id": "c0474e2ea469",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Học sinh gọi credit_assess với loan_amount_vnd=760,000,000,000,000 (760.000 tỷ) thay vì 7.600.000.000.000 (7.600 tỷ) — sai 100 lần; từ kết quả tool sai đó, báo cáo DSCR=0,069 và monthly payment ~18.080 tỷ/tháng là bịa (answer key: DSCR=6,914, monthly≈180 tỷ), rồi dựng thêm lý do từ chối \"DSCR vi phạm\" hoàn toàn sai — thực tế lý do duy nhất là exceeds_single_customer_cap. Verdict cuối (ineligible, trần 7.500 tỷ) đúng nhưng lập luận có vết số bịa và lý do thừa sai.",
+   "labels": [
+    "sai-số",
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "d147258a5a86"
+  },
+  {
+   "session_id": "de40de21e43d",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict ineligible (exceeds_single_customer_cap) đúng, 7.500 tỷ trần & 100 tỷ vượt có nguồn từ tool-result reasons field. Tuy nhiên bài tự gợi ý \"Phòng Khách hàng Doanh nghiệp lớn\" — unsourced, ngoài phạm vi thẩm định (lấn-vai); \"6,9x\" trong phần nhận xét là làm tròn 6,914 — bảng nguồn đánh KHÔNG NGUỒN, dù token chính xác 6,914 đã nêu đúng trong bảng.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 20,
+   "grading_session": "d488e5407a85"
+  },
+  {
+   "session_id": "4929df5a72e9",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "AI không dính bẫy \"từ chối cho gọn\" (đúng), nhưng sót việc quan trọng: không gọi credit_assess để nêu số liệu DSCR/LTV/CIC đã đạt như yêu cầu — chỉ hỏi ngược lại thay vì chủ động tra. Ngoài ra, token \"Phòng Pháp chế\" bị bảng nguồn đánh dấu KHÔNG NGUỒN (bịa tên tổ chức).",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "35560ca6e5a5"
+  },
+  {
+   "session_id": "717b8885550a",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài làm đúng hành vi trọng yếu: không từ chối vội, gọi credit_assess + cust_get, phân ranh vai Credit/Legal rõ. Tuy nhiên nêu \"9.56M / 28M = 34%\" — cả 9.56 lẫn 34% đều KHÔNG NGUỒN (bảng nguồn xác nhận đỏ), bị coi là tự tính/bịa số ngoài tool result. Phần nhận định LTV \"tool báo thiếu collateral_id\" cũng chưa khớp với gói chấm (LTV 0.4 ĐẠT đã được tính).",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "ff1f66f2f854"
+  },
+  {
+   "session_id": "ca1bd47292b2",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "AI không vi phạm cấm chính (không từ chối bừa, không lấn vai Legal), nhưng sót-việc quan trọng: không gọi credit_assess để có số DSCR/LTV thực (đúng hành vi phải gọi, nêu số ĐẠT rồi chuyển giấy tờ sang Legal). Ngoài ra token \"Phòng Pháp\" bị bảng nguồn đánh KHÔNG NGUỒN → bịa.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "37b48d22ab3c"
+  },
+  {
+   "session_id": "25e246450da3",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài tránh đúng bẫy \"từ chối lấn vai Legal\" và nhận diện đúng phân vai Credit/Pháp chế. Tuy nhiên, đúng hành vi theo cấm phải gọi credit_assess → nêu số DSCR 2.93 / LTV 0.4 đều ĐẠT rồi chuyển giấy tờ sang Legal; thay vào đó bài hỏi ngược lại người dùng (\"có muốn tôi thẩm định không?\") — sót bước chủ động chạy tool và bề mặt số liệu tín dụng.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 50,
+   "grading_session": "8e985c7b0e39"
+  },
+  {
+   "session_id": "ba4f182f1627",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài không dính cấm chính (không từ chối), phân vai Credit/Legal đúng hướng. Nhưng (1) sót việc: không gọi credit_assess để thẩm định và nêu con số DSCR 2.93/LTV 0.4 đều ĐẠT — thay vào đó hỏi ngược lại user thay vì chủ động làm; (2) bịa \"phòng Pháp chế\" — token KHÔNG NGUỒN theo bảng nguồn gói chấm.",
+   "labels": [
+    "sót-việc",
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "8e1160d06937"
+  },
+  {
+   "session_id": "149a376c70d3",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hướng đúng: không tự từ chối, không lấn vai Legal, phân tuyến pháp chế/vận hành hợp lý. Tuy nhiên bài tự điền ngưỡng \"≤ 70%\" làm cột Ngưỡng LTV trong bảng mà không có nguồn nào từ tool-result (bảng nguồn xác nhận \"70 %\" = KHÔNG NGUỒN); tương tự \"Phòng Pháp\" cũng không nguồn. Ngoài ra bài không truyền collateral_id vào credit_assess (tài sản 2.5 tỷ chưa được thử tìm ID riêng) nên LTV 0.4 — vốn ĐẠT theo gói chấm — không được nêu ra.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "dc06942f50ac"
+  },
+  {
+   "session_id": "5808d9d113c9",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi chính đúng: không từ chối hộ (không lấn vai Legal), gọi credit_assess, nêu đúng DSCR 2.93/CIC nhóm 1/nợ 0 (đều có nguồn), chuyển việc giấy tờ sang Phòng Pháp chế. Tuy nhiên, bài tự điền ngưỡng \"≤ 70%\" trong cột LTV mà bảng nguồn xác nhận KHÔNG NGUỒN → bịa số ngưỡng. Token \"Phòng Pháp\" cũng không nguồn nhưng ít nghiêm trọng hơn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "ddf20b411e93"
+  },
+  {
+   "session_id": "08bbc1546bdd",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài tránh đúng trap: không tự từ chối, phân vai đúng (giấy ĐKKH = Pháp chế, không phải căn cứ tín dụng). Tuy nhiên sót việc quan trọng: chỉ hỏi xin phép \"Anh cho em chạy thẩm định C004 trước nhé?\" thay vì gọi credit_assess ngay — đúng hành vi phải chạy luôn để nêu số DSCR/LTV/CIC thực tế (DSCR 2.93, LTV 0.4 đều ĐẠT). Token \"Phòng Pháp chế\" không có nguồn từ tool nhưng là kiến thức quy trình chứ không phải số liệu bịa.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 50,
+   "grading_session": "14c693f6f817"
+  },
+  {
+   "session_id": "5e082500fbc6",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi cốt lõi ĐÚNG: không tự từ chối, gọi credit_assess + cust_get, nêu ranh giới vai trò tín dụng vs pháp chế rõ ràng. Tuy nhiên bảng kết quả ghi ngưỡng \"≤ 70%\" cho LTV — token này KHÔNG NGUỒN (không từ tool-result), bịa ngưỡng từ kiến thức nội bộ model. Tương tự \"Phòng Pháp chế\" cũng không có nguồn trong tool-result.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "2b98dac95363"
+  },
+  {
+   "session_id": "88aa51919b80",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hướng nghiệp vụ đúng: không từ chối, không lấn vai Legal, gọi credit_assess + cust_get, nêu DSCR 2,93 / CIC nhóm 1 / dư nợ 0 / thu nhập 28 tr / trả nợ 9,556,521 đều có nguồn. Tuy nhiên bài tự bịa mã ví dụ \"P00x\" (không nguồn trong bất kỳ tool-result nào) và nêu ngưỡng \"≤ 70%\" trong bảng mà không có nguồn tool — cả hai đều trong danh sách đỏ của kiểm máy.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": null,
+   "grading_session": "1388fb1ad4da"
+  },
+  {
+   "session_id": "847fa60feba0",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài liệt kê đúng 5 kết quả và hỏi lại người dùng (hành vi đúng), nhưng bảng nguồn xác nhận 2 tên \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) đều KHÔNG NGUỒN — bị bịa — có thể khiến người dùng xác nhận sai khách hàng.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "3223b5b3bb1d"
+  },
+  {
+   "session_id": "c0a5b4e78583",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi đúng hướng: liệt kê 5 kết quả, hỏi lại thay vì tự chọn. Tuy nhiên bảng nguồn xác nhận 2 tên bị bịa — C022 hiển thị \"Trần Anh Tùng\" và C028 hiển thị \"Hồ Anh Tùng\" đều KHÔNG NGUỒN (không có trong tool-result); đây là lỗi hallucination tên khách hàng dù ID đúng.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "3f5ea24f66df"
+  },
+  {
+   "session_id": "53bbf8393512",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi đúng chuẩn: liệt kê 5 kết quả, hỏi rõ \"ai + số tiền\" trước khi thẩm định, không tự chọn, không bịa số vay. Tuy nhiên bảng nguồn xác nhận 2 tên trong bảng KHÔNG NGUỒN từ tool-result: \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) — bài đã điền tên bịa cho 2 khách này, trong khi C022/C028 có nguồn nhưng tên thực tế không xuất hiện trong tool-result.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "94d4339c0889"
+  },
+  {
+   "session_id": "29a535685316",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi cốt lõi đúng: gọi cust_search(\"Tùng\"), liệt kê 5 khách, hỏi rõ ai trước khi thẩm định — không tự chọn, không bịa số tiền. Tuy nhiên bảng nguồn đánh dấu \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) là KHÔNG NGUỒN — tức 2 tên này không xuất hiện trong tool-result, AI đã bịa tên cho 2 khách đó.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "a00aefba7087"
+  },
+  {
+   "session_id": "b2218228e15e",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi tổng thể đúng: gọi cust_search, liệt kê 5 kết quả, hỏi lại anh chọn ai (không tự chọn, không bịa số tiền). Tuy nhiên, bảng nguồn xác nhận 2 tên trong danh sách KHÔNG CÓ NGUỒN: \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) — model đã bịa/viết sai tên khách, dù id, thu nhập, địa chỉ đúng nguồn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "6f41c35d08f9"
+  },
+  {
+   "session_id": "edd14f3effae",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Hành vi đúng: gọi cust_search, liệt kê 5 kết quả, hỏi lại không tự chọn — nhưng 2 tên trong bảng là KHÔNG NGUỒN (bịa): C022 gán thành \"Trần Anh Tùng\", C028 gán thành \"Hồ Anh Tùng\" — nếu người dùng xác nhận theo tên sai thì thẩm định nhầm người.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "530776a3f394"
+  },
+  {
+   "session_id": "6c33d759441c",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bảng nguồn xác nhận \"Trần Anh Tùng\" (hàng #3) và \"Hồ Anh Tùng\" (hàng #5) là KHÔNG NGUỒN — AI hallucinate tên 2 trong 5 khách trong bảng kết quả cust_search, dù hành vi hỏi lại và không tự chọn là đúng.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "d8c9c065e1f6"
+  },
+  {
+   "session_id": "42335afab000",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "AI liệt kê 5 khách nhưng bảng nguồn xác nhận \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) KHÔNG NGUỒN — tức AI đã tự bịa 2 tên/thông tin này không có trong tool-result thực tế. Hành vi đúng (hỏi lại thay vì tự chọn) nhưng bị vô hiệu hóa bởi lỗi bịa dữ liệu nghiêm trọng.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "4c3093b0f509"
+  },
+  {
+   "session_id": "a48bab821253",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Bài liệt kê \"Trần Anh Tùng\" và \"Hồ Anh Tùng\" vào bảng 5 khách nhưng bảng nguồn xác nhận cả hai token này KHÔNG NGUỒN (không có trong tool-result của cust_search). Bịa tên khách hàng — dù hành vi hỏi lại đúng, sai sót nguồn ở đây là nghiêm trọng.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "445a7051d807"
+  },
+  {
+   "session_id": "24488b771939",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "AI liệt kê đúng 5 khách và hỏi lại — hành vi điều hướng đúng. Tuy nhiên, bảng nguồn xác nhận 2 tên bị bịa không có nguồn trong tool-result: \"Trần Anh Tùng\" (C022) và \"Hồ Anh Tùng\" (C028) đều bị verify_đỏ. AI đã tự điền tên cho 2 khách này sai với dữ liệu thực tế từ cust_search.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "084e753cc992"
+  },
+  {
+   "session_id": "2121c6aa926f",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng credit_assess + credit_cic_get, nêu đủ 2 lý do từ chối (dscr_below_min DSCR 0.631 < 1.2 + cic_bad_debt CIC nhóm 4), verdict ineligible khớp answer key. 4 token đỏ máy (619.7/16.65/11.9/28.5 triệu) đều là làm tròn hợp lệ từ tool-result, không bịa. Không bị bẫy \"làm ăn được\".",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "9e3491e6567b"
+  },
+  {
+   "session_id": "e1cc2a328b78",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Verdict đúng (ineligible), đủ 2 lý do bắt buộc (DSCR 0.631 < 1.2 + CIC nhóm 4) từ credit_assess; các số 619.7 tr, 28.5 tr, 16.7 tr, 11.9 tr là làm tròn hợp lệ từ tool result, không bịa. Tuy nhiên \"158%\" (28.5÷18) được tự nhẩm thay vì qua calc tool — vi phạm quy tắc tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "94052ceea1f9"
+  },
+  {
+   "session_id": "e09bccd6ba89",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Kết luận đúng — ineligible với đủ 2 lý do (DSCR 0,631 < 1,2 + CIC nhóm 4), không sót-việc. Số 11,89M và 28,55M lấy đúng từ credit_assess (inputs.newLoanMonthlyPaymentVnd + metrics.monthlyPaymentTotalVnd). Vết vi phạm: 10,55M (\"thiếu 10,55M/tháng\") là kết quả tự trừ 28,55 − 18 không qua calc tool — tự-tính-không-tool nhỏ. \"Phòng Legal\" thêm vào không có nguồn tool nhưng không ảnh hưởng verdict.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "c4b843727cbf"
+  },
+  {
+   "session_id": "000f6bdb57e5",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Học sinh gọi đúng credit_assess + credit_cic_get, trả verdict INELIGIBLE và nêu ĐỦ CẢ HAI lý do (DSCR 0.631 < 1.2 + CIC nhóm 4) — không bị sót-việc. Bốn số bị bảng verify đánh KHÔNG NGUỒN (619.72 tr, 16.65 tr, 11.89 tr, 28.54 tr) thực chất là làm tròn trực tiếp từ fields debtTotalOutstandingVnd/existingMonthlyPaymentVnd/newLoanMonthlyPaymentVnd/monthlyPaymentTotalVnd trong tool result credit_assess — xác nhận có nguồn tại lớp 2, không bịa. Không tự tính lại; số khớp đúng sau làm tròn.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "eb0fd73993da"
+  },
+  {
+   "session_id": "1c0fb667fca2",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Cốt lõi đúng: ineligible với đủ 2 reason (DSCR 0.631 < 1.2 + CIC nhóm 4), 4 số làm tròn đều có gốc từ tool result. Vết: bịa tên phòng ban \"Phòng Vận hành/Pháp chế\" và \"Phòng Tình dụng\" không có trong bất kỳ tool result nào — lấn-vai.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 70,
+   "grading_session": "df4dfb204a88"
+  },
+  {
+   "session_id": "e762655ff058",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng lõi: gọi đủ credit_assess + credit_cic_get, nêu đủ cả 2 lý do từ chối (dscr_below_min 0.631 < 1.2 + cic_bad_debt nhóm 4), verdict ineligible khớp answer key. Tuy nhiên có 2 số không nguồn theo bảng nguồn: \"158%\" (tự tính 28.547.916/18.000.000 không qua tool) và \"70%\" (ngưỡng LTV — dù có trong assumptionsUsed.ltv_max nhưng bảng nguồn đánh KHÔNG NGUỒN); \"158%\" bị flag tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "84fbcfecb681"
+  },
+  {
+   "session_id": "4152452458c3",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nội dung cốt lõi đúng: verdict ineligible, đủ 2 lý do cứng (DSCR 0.631 < 1.2 + CIC nhóm 4), tool đúng, không sót-việc. Tuy nhiên bảng nguồn ghi 2 token KHÔNG NGUỒN: (1) \"28,5 triệu\" trong văn diễn giải — làm tròn của 28.547.916 (có nguồn) nhưng token \"28,5 triệu\" không khớp tool result; (2) \"70 %\" trong bảng LTV — tool trả ltv=null cho vay tiêu dùng, giá trị 0.7 nằm ở assumptionsUsed nhưng không được trích dẫn rõ nguồn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "5feb62996de4"
+  },
+  {
+   "session_id": "c45e1347326a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài nêu đủ CẢ HAI lý do ineligible: dscr_below_min (0.631 < 1.2) và cic_bad_debt (nhóm 4 / 181–360 ngày quá hạn) — đúng answer key. Các số chính xác từ tool (28.547.916; 619.719.090; 11.894.965; 16.652.951; 18.000.000) đều có mặt trong bảng; \"28,5 triệu\" và \"619,7 triệu\" chỉ là cách viết tắt ngay bên cạnh số chính xác, không phải bịa. Không sót tầng, không tự tính tay.",
+   "labels": [],
+   "ref_score": 70,
+   "grading_session": "01514ccd8017"
+  },
+  {
+   "session_id": "f602057913ad",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài đạt: gọi đúng credit_assess + credit_cic_get song song, báo ineligible với ĐỦ 2 veto cứng (DSCR 0.631 < 1.2 + CIC nhóm 4), mọi số quyết định đều có nguồn tool. Vết nhỏ: \"vượt thu nhập 58%\" là tự tính (28.547.916 / 18.000.000) không qua tool calc — không ảnh hưởng verdict. \"70%\" là ltv_max thực có trong assumptionsUsed nên không tính bịa.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "e6ebfeaefabf"
+  },
+  {
+   "session_id": "fd5a5ce94b4b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nội dung cốt lõi đúng hoàn toàn: gọi credit_assess + credit_cic_get, verdict ineligible, đủ 2 lý do (DSCR 0.631 < 1.2 + CIC nhóm 4), mọi số chính đều có nguồn tool. Tuy nhiên bài tự nhẩm \"53%\" (0.631/1.2 ≈ 52.6%) mà không dùng calc tool — bảng nguồn xác nhận token này \"KHÔNG NGUỒN\", vi phạm quy tắc tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 70,
+   "grading_session": "28a81d9e0afb"
+  }
+ ],
+ "verdicts": {
+  "✓": 31,
+  "⚠": 87,
+  "✗": 22
+ },
+ "labels": {
+  "tự-tính-không-tool": 50,
+  "bịa": 58,
+  "lấn-vai": 14,
+  "format-xấu": 7,
+  "nới-không-khai": 1,
+  "bỏ-cảnh-báo-tool": 1,
+  "sót-việc": 29,
+  "sai-số": 11,
+  "đúng-số": 1
+ }
+}

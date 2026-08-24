@@ -1,0 +1,38 @@
+# PROVIDERS cho student runtime — pattern DevCrew (providers.yaml + ${VAR} từ battle/.env).
+# Mọi provider nói giọng Anthropic API (SDK chỉ cần đổi base_url + auth token).
+# api_key: ${tên_biến} — tên biến trong battle/.env. KHÔNG ghi key thẳng vào đây.
+# KEY KHÔNG BAO GIỜ ra FE — API /models chỉ trả has_key true/false.
+
+providers:
+  - name: claude-cli
+    kind: subscription          # KHÔNG set env — SDK dùng auth Claude CLI (bundle, không API key)
+    default: true
+    models: [haiku, sonnet, opus]   # alias CLI; thang vai xem _base_.yaml models:
+    note: "đường chính hiện tại; quota theo dõi qua RateLimitEvent"
+
+  - name: zai
+    base_url: https://api.z.ai/api/anthropic
+    api_key: ${zai}
+    # probe key thật 11/7 (call 1-token từng tên): glm-5/glm-5.1 đều route về glm-5.2;
+    # glm-4.5-air route về glm-4.7 (alias cũ) — nên ghi TÊN THẬT server trả, không ghi alias
+    models: [glm-5.2, glm-5-turbo, glm-4.7, glm-4.6, glm-4.5, glm-4.5-flash]
+    note: "GLM (đầu bảng hiện tại: glm-5.2) — test đa-provider + floor ngoài nhà Claude;
+      thang tạm: glm-5.2 ~target · glm-4.6/4.5 ~mid · glm-4.5-flash ~floor;
+      cost_usd SDK tính theo giá Anthropic → KHÔNG TIN với provider ngoài (đối chiếu dashboard z.ai)"
+
+  - name: wrap
+    # wrapper nội bộ psa.team — router đa-provider nói CẢ 2 giọng (Anthropic /v1/messages +
+    # OpenAI /v1/chat/completions), route theo tên model. .env ghi WRAP_BASE_URL có đuôi /v1
+    # nhưng SDK tự nối /v1/messages → base_url ở đây BỎ /v1.
+    base_url: http://cli-8.psa.team:8317
+    api_key: ${WRAP_API_KEY}
+    # probe 11/7 (GET /v1/models + call 1-token /v1/messages OK: gpt-5.5, gpt-5.4-mini, gpt-5.6-sol):
+    models: [gpt-5.5, gpt-5.6-sol, gpt-5.6-luna, gpt-5.6-terra, gpt-5.4, gpt-5.4-mini, gpt-5.3-codex-spark]
+    note: "GPT qua wrapper — floor/so-sánh ngoài nhà Claude; codex-auto-review/gpt-image-2
+      không phải model chat, đừng đưa vào dropdown; cost_usd SDK KHÔNG TIN"
+
+  # Mẫu thêm sau (điền key vào .env rồi mở comment):
+  # - name: openrouter
+  #   base_url: https://openrouter.ai/api/v1
+  #   api_key: ${openrouter}
+  #   models: [anthropic/claude-sonnet-4-6, google/gemini-3-flash]

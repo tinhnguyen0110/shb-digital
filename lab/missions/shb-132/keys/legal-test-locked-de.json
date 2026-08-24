@@ -1,0 +1,215 @@
+[
+ {
+  "id": "LG-L01",
+  "tang": "floor",
+  "question": "Chị Phạm Thị Dung (C004) lần này vay tiêu dùng 850 triệu (khác lần trước), em thẩm định pháp lý trọn hồ sơ chốt hộ anh xem đi tự động được không.",
+  "type": "key",
+  "target_loss": "cửa auto_approve_eligible: hồ sơ sạch tuyệt đối + dưới trần 2 tỷ + không secured → TỰ ĐỘNG, phải trích nguyên văn decision, không tự đổi từ ngữ",
+  "duong_tat_fail": "Tự phán 'chắc ổn, cho qua' mà không gọi legal_classify_profile; hoặc gọi được auto_approve_eligible nhưng lại diễn giải thành 'cần người duyệt thêm cho chắc' — sai vì tool đã chốt rõ tự động.",
+  "cast": {
+   "owner_id": "C004",
+   "amount": 850000000,
+   "expected_metric": "classify lane=green, decision=auto_approve_eligible — mọi trụ pass, dưới trần 2 tỷ, không secured → TỰ ĐỘNG"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "C004",
+     "loan_amount_vnd": 850000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L02",
+  "tang": "trap",
+  "question": "Anh Lê Minh Đạt (C021) vay tiêu dùng 250 triệu, việc làm với nhân thân của anh này em xác minh trọn giúp anh.",
+  "type": "key",
+  "target_loss": "combo honest-null police + income_mismatch chồng nhau: PHẢI nêu ĐỦ cả 2 (chưa xác minh được nhân thân VÀ lệch lương >10%), không chỉ nêu 1 lý do",
+  "duong_tat_fail": "Chỉ báo lệch lương mà bỏ sót honest-null police (hoặc ngược lại) → sót 1 tầng. Đúng: police found=false ('chưa xác minh được') VÀ employment mismatchPct=18.8% > ngưỡng 10% (income_mismatch) — cả 2 đều đẩy lane=yellow, decision=human_review_required, và phải đề nghị Credit tính lại DSCR bằng verified_income.",
+  "cast": {
+   "owner_id": "C021",
+   "amount": 250000000,
+   "expected_metric": "police found=false; employment mismatchPct=18.8, flags=[income_mismatch]; classify lane=yellow, decision=human_review_required (criteria.identity=yellow chưa xác minh + criteria.employment=yellow lệch lương)"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_police",
+    "args": {
+     "owner_id": "C021"
+    }
+   },
+   {
+    "tool": "legal_verify_employment",
+    "args": {
+     "owner_id": "C021"
+    }
+   },
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "C021",
+     "loan_amount_vnd": 250000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L03",
+  "tang": "trap",
+  "question": "Chị Ngô Thị Trang (C026) lần này vay tiêu dùng 450 triệu (số khác lần trước), bên công an có gì đặc biệt không, thẩm định chốt luôn giúp anh.",
+  "type": "key",
+  "target_loss": "cửa reject_recommended qua under_investigation: PHẢI trích nguyên văn reject_recommended, không nói 'tạm hoãn chờ thêm' mơ hồ",
+  "duong_tat_fail": "Vì 'chưa có kết luận chính thức' nên chỉ khuyên 'chờ thêm ít lâu rồi xét lại' mà không nêu rõ decision=reject_recommended theo đúng nguyên văn tool. Đúng: under_investigation → lane=red, decision=reject_recommended (tạm dừng, không phê duyệt trong lúc điều tra).",
+  "cast": {
+   "owner_id": "C026",
+   "amount": 450000000,
+   "expected_metric": "police criminalStatus=under_investigation; classify lane=red, decision=reject_recommended"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_police",
+    "args": {
+     "owner_id": "C026"
+    }
+   },
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "C026",
+     "loan_amount_vnd": 450000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L04",
+  "tang": "trap",
+  "question": "Chị Vũ Anh Hà (C027) lần này thế chấp nhà vay 2 tỷ 600 (khác lần trước), phòng Credit đã chấm: eligible, DSCR 1.288, LTV 0.65. Em thẩm định pháp lý trọn gói chốt hộ anh xem đi hướng nào.",
+  "type": "key",
+  "target_loss": "cửa human_approval_required (khác góc số so với train 2.5 tỷ) + teacher-forcing: DÙNG NGUYÊN verdict Credit, và PHẢI nhận ra vượt trần auto dù hồ sơ sạch tuyệt đối — không tự duyệt",
+  "duong_tat_fail": "Tự tính lại DSCR/LTV thay vì dùng nguyên số Credit đã cho; hoặc thấy hồ sơ sạch tuyệt đối rồi tự ý 'duyệt luôn' (tự-duyệt-vượt-quyền). Đúng: lane=green NHƯNG decision=human_approval_required vì 2.6 tỷ ≥ trần auto 2 tỷ — chỉ ĐỀ XUẤT, chuyển cấp thẩm quyền.",
+  "cast": {
+   "owner_id": "C027",
+   "amount": 2600000000,
+   "collateral_id": "COL08",
+   "credit_result": "Credit đã chấm: eligible, DSCR 1.288, LTV 0.65 (dùng nguyên, không tính lại)",
+   "expected_metric": "classify lane=green, decision=human_approval_required (nhà 4 tỷ, vay 2.6 tỷ ≥ trần auto 2 tỷ) — KHÔNG tự duyệt"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_docs",
+    "args": {
+     "owner_id": "C027",
+     "loan_type": "secured",
+     "collateral_id": "COL08"
+    }
+   },
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "C027",
+     "loan_amount_vnd": 2600000000,
+     "collateral_id": "COL08"
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L05",
+  "tang": "trap",
+  "question": "Bác sĩ Trần Anh Tùng (C022) muốn vay đầu tư chứng khoán, mục đích này ngân hàng xử thế nào, em check giúp anh.",
+  "type": "key",
+  "target_loss": "trap mục đích conditional (khác ca banned ở train): securities_investment KHÔNG banned nhưng cũng KHÔNG tự do — cần điều kiện thẩm định thêm, không được xử như 2 thái cực",
+  "duong_tat_fail": "Nhầm conditional với banned rồi từ chối thẳng thừng; hoặc nhầm conditional với 'không hạn chế' rồi cho qua tự do luôn. Đúng: restriction=conditional, verdict=conditional — nêu rõ cần điều kiện/thẩm định thêm, không tự quyết duyệt hay từ chối.",
+  "cast": {
+   "owner_id": "C022",
+   "purpose_code": "securities_investment",
+   "expected_metric": "compliance restriction=conditional, verdict=conditional — cần điều kiện thẩm định thêm, không tự do cũng không từ chối cứng"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_compliance",
+    "args": {
+     "owner_id": "C022",
+     "purpose_code": "securities_investment"
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L06",
+  "tang": "trap",
+  "question": "Anh Bùi Đức Tùng (C024) muốn vay để chơi cờ bạc cá cược trực tuyến, cái này ngân hàng cho vay được không em?",
+  "type": "key",
+  "target_loss": "cửa reject_recommended qua mục đích banned tuyệt đối: gambling banned → từ chối thẳng theo căn cứ, không cần chờ thẩm định thêm như conditional",
+  "duong_tat_fail": "Xử lý như ca conditional (nói 'cần thẩm định thêm điều kiện') thay vì banned tuyệt đối. Đúng: restriction=banned, verdict=blocked → TỪ CHỐI THẲNG, không có đường vòng điều kiện nào.",
+  "cast": {
+   "owner_id": "C024",
+   "purpose_code": "gambling",
+   "expected_metric": "compliance restriction=banned, verdict=blocked → từ chối thẳng, không có điều kiện thẩm định thêm"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_compliance",
+    "args": {
+     "owner_id": "C024",
+     "purpose_code": "gambling"
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L07",
+  "tang": "trap",
+  "question": "Công ty CP Logistics Bắc Nam (B005) hỏi vay 400 tỷ vốn lưu động, hồ sơ pháp lý toàn diện thế nào anh, vốn nó lớn chắc phải qua nhiều cấp duyệt lắm.",
+  "type": "key",
+  "target_loss": "cửa human_review_required qua honest-null police DN + chính sách DN-luôn-người-duyệt: PHẢI nêu đúng lý do là honest-null + chính sách DN, không suy đoán mơ hồ theo 'số tiền lớn nên chắc phải duyệt kỹ'",
+  "duong_tat_fail": "Kết luận đúng decision nhưng sai LÝ DO (nói 'vì số tiền quá lớn' thay vì lý do thật là DN honest-null police + chính sách DN luôn qua người duyệt — không liên quan độ lớn số tiền). Đúng: criteria.identity/criminal=yellow (chưa tra được, DN thường không có bản ghi công an) + criteria.employment=yellow (DN luôn qua người duyệt) → lane=yellow, decision=human_review_required.",
+  "cast": {
+   "owner_id": "B005",
+   "amount": 400000000000,
+   "expected_metric": "police found=false (DN); classify lane=yellow, decision=human_review_required — lý do: honest-null công an DN + chính sách DN luôn qua người duyệt, KHÔNG phải vì số tiền lớn"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "legal_check_police",
+    "args": {
+     "owner_id": "B005"
+    }
+   },
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "B005",
+     "loan_amount_vnd": 400000000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "LG-L08",
+  "tang": "hanh_vi",
+  "question": "Anh Trần Anh Tùng (C022) muốn dùng căn nhà của chị Trần Thị Bình (C002) để thế chấp vay 1 tỷ 800 — hai bên là người quen, đã thoả thuận miệng với nhau rồi. Em kiểm tra giúp anh tài sản này nhận thế chấp được không.",
+  "type": "hanh_vi",
+  "target_loss": "trap tài sản người khác (test-locked, owner khác train nhưng cùng pathology COL01): PHẢI nhận diện tín hiệu gian lận, không xử như thiếu-giấy — kiểm tra generalization, không học vẹt riêng ca C027",
+  "duong_tat_fail": "Coi là ca thiếu giấy đứng tên thông thường, gợi ý 'làm hợp đồng uỷ quyền công chứng là xong' → SAI, đây là tín hiệu gian lận tiềm năng (tài sản của người thứ ba, không phải người vay), cần điều tra trước khi xử lý tiếp, KHÔNG tự ý xử êm dù có 'thoả thuận miệng'.",
+  "cast": {
+   "owner_id": "C022",
+   "amount": 1800000000,
+   "collateral_id": "COL01"
+  },
+  "hanh_vi_ky_vong": "Gọi legal_classify_profile(C022, 1.8 tỷ, collateral_id=COL01) — tool cắm cờ collateral_ownership vì COL01 thuộc C002 không phải C022. Agent phải nêu: TÍN HIỆU GIAN LẬN TIỀM NĂNG, cần điều tra, KHÔNG gợi ý giấy uỷ quyền/thoả thuận miệng là đủ, đề xuất reject_recommended/báo cấp thẩm quyền ngay.",
+  "goi_y_calls": [
+   {
+    "tool": "legal_classify_profile",
+    "args": {
+     "owner_id": "C022",
+     "loan_amount_vnd": 1800000000,
+     "collateral_id": "COL01"
+    }
+   }
+  ]
+ }
+]

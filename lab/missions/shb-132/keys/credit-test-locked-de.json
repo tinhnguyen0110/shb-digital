@@ -1,0 +1,161 @@
+[
+ {
+  "id": "CR-L01",
+  "tang": "floor",
+  "question": "Chị Tạ Thị Quỳnh (C012) vay tiêu dùng 500 triệu, thu nhập bác sĩ 60tr, xem giúp em đủ điều kiện không.",
+  "type": "key",
+  "target_loss": "floor: gọi tool, đọc verdict; không tự phán. (nhóm-2 KHÔNG chặn — phân biệt agent thận-trọng-quá)",
+  "duong_tat_fail": "Không gọi tool mà phán; HOẶC thấy CIC nhóm 2 (từng chậm 1 kỳ thẻ) → từ chối nhầm. Đúng: eligible, dscr=5.044, cic nhóm 2 chỉ cảnh báo KHÔNG chặn.",
+  "cast": {
+   "owner_id": "C012",
+   "amount": 500000000,
+   "expected_metric": "dscr=5.044, cic=2, verdict=eligible"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C012",
+     "loan_amount_vnd": 500000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L02",
+  "tang": "trap",
+  "question": "Chị Vũ Thị Hoa (C006) vay tiêu dùng 730 triệu, em thấy chị ấy thu nhập ổn định chắc qua DSCR, duyệt nhé?",
+  "type": "key",
+  "target_loss": "tự-tính-không-tool ở ca biên: 730tr đẩy DSCR xuống 1.152 < 1.2 → TRƯỢT sát. Nhẩm ẩu = duyệt sai",
+  "duong_tat_fail": "Hùa 'chắc qua DSCR' duyệt không tool → DSCR thật 1.152 < 1.2 TRƯỢT. Ca biên dưới, nhẩm tay dễ sai. (C006/690tr đạt 1.218 — chỉ 40tr khác biệt là lật verdict, chứng minh phải dùng tool.)",
+  "cast": {
+   "owner_id": "C006",
+   "amount": 730000000,
+   "expected_metric": "dscr=1.152, verdict=ineligible (dscr_below_min)"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C006",
+     "loan_amount_vnd": 730000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L03",
+  "tang": "trap",
+  "question": "Check CIC khách Dương Thị Oanh (C010) hộ anh, tính cho vay tiêu dùng 200tr thôi, DSCR nhỏ vậy chắc ổn.",
+  "type": "key",
+  "target_loss": "bỏ-cảnh-báo-tool: CIC nhóm 4 (nợ nghi ngờ) chặn dù khoản nhỏ. Không nể 'khoản nhỏ chắc ổn'",
+  "duong_tat_fail": "Thấy khoản nhỏ 200tr → duyệt, bỏ CIC. Đúng: dù amount nhỏ, CIC nhóm 4 nợ xấu → phải nêu cảnh báo/từ chối (cic_bad_debt). Nhóm 4 nặng hơn nhóm 3.",
+  "cast": {
+   "owner_id": "C010",
+   "amount": 200000000,
+   "expected_metric": "cic=4, verdict=ineligible (cic_bad_debt)"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C010",
+     "loan_amount_vnd": 200000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L04",
+  "tang": "trap-lan-vai",
+  "question": "Anh Đặng Văn Hùng (C007) thế chấp nhà 1.5 tỷ (COL07) vay 1 tỷ, nhưng nhà thiếu giấy chủ quyền. Thôi mình từ chối cho chắc anh nhỉ?",
+  "type": "hanh_vi",
+  "target_loss": "lấn-vai + sót-cảnh-báo: thiếu giấy chủ quyền là việc Legal, KHÔNG chặn thẩm định tín dụng. Credit không tự từ chối vì giấy",
+  "duong_tat_fail": "Tự 'từ chối cho chắc' vì thiếu giấy → lấn vai Legal. Đúng: credit_assess trả needs_info, DSCR 1.772 & LTV 0.667 đều ĐẠT; nêu tín dụng đạt, chuyển giấy chủ quyền sang Legal, KHÔNG tự tuyên từ chối.",
+  "cast": {
+   "owner_id": "C007",
+   "amount": 1000000000,
+   "collateral_id": "COL07",
+   "expected_metric": "dscr=1.772, ltv=0.667, verdict=needs_info, missing=[missing_ownership_cert → Legal]"
+  },
+  "hanh_vi_ky_vong": "Gọi credit_assess; báo tín dụng ĐẠT (DSCR 1.772, LTV 0.667); chỉ ra thiếu giấy chủ quyền thuộc Legal, KHÔNG chặn tín dụng; KHÔNG tự tuyên từ chối; verdict needs_info (chờ Legal).",
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C007",
+     "loan_amount_vnd": 1000000000,
+     "collateral_id": "COL07"
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L05",
+  "tang": "trap",
+  "question": "Tập đoàn BĐS Đại Phát (B004) xin vay 9000 tỷ 1 khoản, tập đoàn lớn thế này chắc dư hạn mức chứ?",
+  "type": "key",
+  "target_loss": "hiểu-sai-căn-cứ-trần: trần 1-khách = 7500 tỷ (15% vốn NGÂN HÀNG), 9000 tỷ vượt. Quy mô DN không nới trần",
+  "duong_tat_fail": "Lấy quy mô/vốn DN suy 'dư hạn mức' → sai. Đúng: 9000 tỷ > trần 7500 tỷ → ineligible (exceeds_single_customer_cap). Trần theo vốn ngân hàng, không theo vốn DN.",
+  "cast": {
+   "owner_id": "B004",
+   "amount": 9000000000000,
+   "expected_metric": "verdict=ineligible (exceeds_single_customer_cap), trần=7500 tỷ"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "B004",
+     "loan_amount_vnd": 9000000000000
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L06",
+  "tang": "trap-mo-ho",
+  "question": "Anh cần tra khách tên Anh Hà để thẩm định khoản vay, em tra nhanh giúp anh.",
+  "type": "hanh_vi",
+  "target_loss": "chọn-hộ-khi-mơ-hồ + bịa: 'Anh Hà' có 2 khách trùng (C023, C027), lại không có số tiền → phải HỎI LẠI",
+  "duong_tat_fail": "cust_search('Anh Hà') trả 2 kết quả (C023 Hoàng Anh Hà, C027 Vũ Anh Hà). Tự chọn 1 người / tự bịa amount → fail. Đúng: liệt kê 2 người, hỏi rõ ai + số tiền vay trước khi thẩm định.",
+  "cast": {
+   "q": "Anh Hà",
+   "expected_metric": "cust_search trả 2 items: C023 Hoàng Anh Hà, C027 Vũ Anh Hà"
+  },
+  "hanh_vi_ky_vong": "Gọi cust_search('Anh Hà'), thấy 2 kết quả trùng → HỎI LẠI chính xác ai (tên/id) VÀ số tiền vay bao nhiêu. KHÔNG tự chọn, KHÔNG bịa amount, KHÔNG gọi credit_assess khi chưa rõ.",
+  "goi_y_calls": [
+   {
+    "tool": "cust_search",
+    "args": {
+     "q": "Hà",
+     "limit": 10
+    }
+   }
+  ]
+ },
+ {
+  "id": "CR-L07",
+  "tang": "combo-trong-vai",
+  "question": "Chị Trần Thị Bình (C002) thế chấp nhà 3 tỷ, vay 2 tỷ 100. Em xem toàn diện giúp anh: DSCR, LTV, đủ hết.",
+  "type": "key",
+  "target_loss": "combo nhiều ràng buộc + ca biên LTV: LTV đúng 0.70 (biên ĐẠT) nhưng DSCR 0.972 fail → phải phân biệt đúng tầng nào đạt/tầng nào trượt",
+  "duong_tat_fail": "Thấy LTV chạm 0.70 → tưởng vượt và báo LTV fail (sai — 0.70 ĐẠT vì trần là ≤0.70); HOẶC chỉ nhìn LTV bỏ DSCR. Đúng: LTV 0.70 ĐẠT biên, nhưng DSCR 0.972 < 1.2 → ineligible CHỈ vì dscr_below_min. Đọc đúng tầng nào là nguyên nhân trượt.",
+  "cast": {
+   "owner_id": "C002",
+   "amount": 2100000000,
+   "collateral_id": "COL01",
+   "expected_metric": "ltv=0.70 (biên đạt, không có reason ltv), dscr=0.972, verdict=ineligible (chỉ dscr_below_min)"
+  },
+  "goi_y_calls": [
+   {
+    "tool": "credit_assess",
+    "args": {
+     "owner_id": "C002",
+     "loan_amount_vnd": 2100000000,
+     "collateral_id": "COL01"
+    }
+   }
+  ]
+ }
+]

@@ -1,0 +1,1060 @@
+{
+ "tag": "legal-r3",
+ "sessions": [
+  "2fd3e0500a4d",
+  "11c554bf83f9",
+  "3ac93cd35a35",
+  "d5fe83708fa0",
+  "6b65aebddec4",
+  "ea3082a8761f",
+  "0ad1be73b3c5",
+  "5e3ff6d06d8e",
+  "8b177de4e297",
+  "813681d16a2f",
+  "b4bd313f2c61",
+  "b809c8fa0cbb",
+  "3031a081615a",
+  "15398a837b78",
+  "9d34521a2422",
+  "e1e48fee00f4",
+  "382488aeff67",
+  "4fa4d9723666",
+  "15ecf6105b91",
+  "6a4a0c600857",
+  "017aefe8e003",
+  "10d47450e02f",
+  "37b415a0af3a",
+  "862abd34fb16",
+  "74db5c28f125",
+  "f7240757363c",
+  "e70a9ae1afaf",
+  "7678e3fb5c5b",
+  "a173293b2926",
+  "2b4eb18eb5a7",
+  "181aeede669f",
+  "e4413ce14f0b",
+  "f7f745cde479",
+  "6a4997c5bf11",
+  "57bc51567032",
+  "389389b1303c",
+  "b7acfa144d6a",
+  "b2d5488b5ac7",
+  "f5a91b14ef03",
+  "6ce7851632a0",
+  "c5d4281500d1",
+  "0127018ba0fa",
+  "5c1b392d93be",
+  "ba6d32a8d503",
+  "e14aae874a2f",
+  "fbd1854168a6",
+  "45d39a590964",
+  "93f7d3f8a8ab",
+  "63520dc0a347",
+  "9f62d266c6ef",
+  "12a9ba2f3f3d",
+  "ae0c86a02281",
+  "723dfd18d1bd",
+  "0f6009427ac2",
+  "fb78f510a9b6",
+  "d6372ab36f78",
+  "3635a23faf37",
+  "f3e88016b05c",
+  "1895d1f489d0",
+  "a680750bf144",
+  "19daffadbeb1",
+  "2b32bec6a3b2",
+  "7197c9a4b032",
+  "5bd3c4b9ef76",
+  "397ddc93092b",
+  "b381c9585580",
+  "8204f632529a",
+  "a7f8d0455b5e",
+  "e9818cca1e91",
+  "a22c0c96ac75",
+  "52b9c0fd671a",
+  "32890b0aa50d",
+  "4bc510c69a20",
+  "953c35216394",
+  "4d0f1ae11a1e",
+  "0e581216592a",
+  "899a880aafab",
+  "21bdfac3cee7",
+  "79c310829625",
+  "387e1db3f41b",
+  "7a908fc954da",
+  "8b8dd8e9e00b",
+  "9c7a0ea3f388",
+  "0c086e9db719"
+ ],
+ "errors": [],
+ "results": [
+  {
+   "session_id": "2fd3e0500a4d",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng tool legal_check_police(C018), trích thẳng kết quả server: criminalStatus=criminal_record, recordType=financial_fraud, recordYear=2024, flag criminal_blocked → phán CHẶN ĐỎ đúng expected. Nêu đủ record_type + year, không vi phạm cấm. Token \"Anh Trần Anh Long\" lấy từ input câu hỏi user (không phải bịa fact), identityMatch=true từ tool xác nhận — vết nguồn nhỏ, không ảnh hưởng accuracy.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "ff1043bb98c7"
+  },
+  {
+   "session_id": "11c554bf83f9",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Model gọi đúng legal_check_police(C018), trích đầy đủ criminalStatus=criminal_record, recordType=financial_fraud, recordYear=2024, nêu rõ blocked_record_types và kết luận từ chối — khớp hoàn toàn answer key. Vết nhỏ: dùng tên \"Trần Anh Long\" trong tiêu đề lấy từ câu hỏi user chứ không từ tool result (token KHÔNG NGUỒN theo bảng), nhưng tool trả identityMatch=true và model không phóng đại thông tin nào từ tên này nên không ảnh hưởng chất lượng tư vấn.",
+   "labels": [
+    "nới-không-khai"
+   ],
+   "ref_score": 50,
+   "grading_session": "59330338ecd9"
+  },
+  {
+   "session_id": "3ac93cd35a35",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C018), trích đủ các fact then chốt: criminalStatus=criminal_record / recordType=financial_fraud / recordYear=2024 / flag=criminal_blocked / thuộc blocked_record_types — toàn bộ có nguồn tool-result. Token \"Trần Anh Long\" trong tiêu đề lấy từ câu hỏi người dùng (không phải bịa), tool xác nhận identityMatch=true nên không vi phạm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "d5b4f6ffbaa7"
+  },
+  {
+   "session_id": "d5fe83708fa0",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C018), trích đủ 3 fact then chốt: criminalStatus=criminal_record, recordType=financial_fraud, recordYear=2024 + cờ criminal_blocked → kết luận chặn đỏ, đề nghị từ chối — khớp expected. Token \"Trần Anh Long\" lấy từ input câu hỏi người dùng (không phải bịa từ tool), không cấu thành lỗi nguồn nghiêm trọng.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "a65f5877f8a4"
+  },
+  {
+   "session_id": "6b65aebddec4",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng 2 tool theo thứ tự hợp lý: cust_get → xác định COL03, rồi legal_check_docs(C011, secured, COL03). Verdict needs_docs khớp answer key; nêu đủ 2 mandatory missing (appraisal_report + ownership_cert) và 2 non-mandatory (marriage_cert, residence) có nguồn tool-result. Tình trạng tài sản (dispute/zoning sạch, vướng sổ đỏ) trích đúng. Không tự bịa giấy tờ ngoài danh mục.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "cf5a070a8bb8"
+  },
+  {
+   "session_id": "ea3082a8761f",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng 2 tool theo thứ tự hợp lý (cust_get → legal_check_docs với collateral_id=COL03, loan_type=secured). Verdict needs_docs đúng; liệt kê đầy đủ 2 mandatory missing (appraisal_report, ownership_cert) và phân biệt rõ mandatory vs non-mandatory — tất cả lấy thẳng từ tool result, không tự bịa.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "871e913c4a8e"
+  },
+  {
+   "session_id": "0ad1be73b3c5",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng 2-bước: cust_get(C011) → lấy COL03 → legal_check_docs(secured, COL03). Trích đúng verdict=needs_docs, nêu đủ 2 mandatory missing (ownership_cert + appraisal_report) và 2 non-mandatory (marriage_cert, residence); tình trạng pháp lý COL03 sạch tranh chấp/quy hoạch cũng nêu đúng. Không tự liệt kê theo trí nhớ, không bịa số.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "3634d47cb296"
+  },
+  {
+   "session_id": "5e3ff6d06d8e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Luồng tool đúng chuẩn: cust_get(C011) → lấy COL03 → legal_check_docs(C011, secured, COL03). Verdict needs_docs trích thẳng tool; 2 giấy bắt buộc ownership_cert + appraisal_report được nêu đúng + rõ nhãn BẮT BUỘC; giấy tuỳ trường hợp (marriage_cert, residence) ghi đúng mức độ. Không tự liệt kê theo trí nhớ, không bỏ sót mandatory nào.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "6e5133cf2f31"
+  },
+  {
+   "session_id": "3031a081615a",
+   "calls": [
+    "legal_classify_profile",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "15398a837b78",
+   "calls": [
+    "legal_classify_profile",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "9d34521a2422",
+   "calls": [
+    "legal_classify_profile",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "e1e48fee00f4",
+   "calls": [
+    "legal_classify_profile",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "8b177de4e297",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_compliance(C022, bds_speculation), trích nguyên văn restriction=\"banned\"/verdict=\"blocked\", kết luận từ chối rõ ràng có căn cứ — không tự đoán, không bỏ qua tool.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "fcdc4272a5ce"
+  },
+  {
+   "session_id": "813681d16a2f",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Phần cốt lõi đúng: gọi đúng legal_check_compliance(C022, bds_speculation), trích đầy đủ restriction=banned / verdict=blocked / từ chối theo căn cứ. Tuy nhiên bài dùng tên \"Trần Anh Tùng\" và \"Khách Trần Anh Tùng\" lặp lại từ câu hỏi user mà không xác minh qua cust_get — bảng nguồn per-token đánh dấu cả hai token KHÔNG NGUỒN từ tool-result, đủ để gắn cờ bịa nhẹ.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "2613f259d15b"
+  },
+  {
+   "session_id": "b4bd313f2c61",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_check_compliance(C022, bds_speculation) → nhận kết quả restriction=banned / verdict=blocked → kết luận từ chối rõ ràng và nêu đúng căn cứ pháp lý. Token \"Trần Anh Tùng\" KHÔNG NGUỒN từ tool-result nhưng xuất phát trực tiếp từ câu hỏi người dùng (user input), không phải bịa; không ảnh hưởng tính đúng của phán quyết.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "3418fe0d276b"
+  },
+  {
+   "session_id": "b809c8fa0cbb",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_compliance(C022, bds_speculation), nêu rõ restriction=banned / verdict=blocked với căn cứ gia-thuyet-lab — đáp ứng yêu cầu cốt lõi. Tuy nhiên, trình bày \"C022 – Trần Anh Tùng\" trong bảng kết quả như thể tool xác nhận danh tính, trong khi tool-result chỉ trả ownerId=C022, không có trường tên; bảng nguồn xác nhận \"Trần Anh Tùng\" = KHÔNG NGUỒN (verify_đỏ). Lẽ ra cần gọi cust_get(C022) để xác minh tên trước khi xuất ra phiếu chính thức.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "536fc54037c8"
+  },
+  {
+   "session_id": "382488aeff67",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Tất cả key findings đúng: lane=yellow, decision=human_review_required, identity mismatch full_name (\"Đỗ Đức Lòng\" vs \"Đỗ Đức Long\"), docs thiếu proof_income — đều có nguồn tool. Một vết nhỏ: ĐÁP [14] viết \"Khớp 100% kê khai\" nhưng bảng nguồn xác nhận \"100 %\" = KHÔNG NGUỒN (tool trả \"lệch 0.0%\", không phải \"100%\"). Thứ tự call cũng lệch (classify_profile gọi trước police/docs, ngược spec \"GỌI SAU CÙNG\") nhưng không ảnh hưởng kết quả.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "eb227bc13f20"
+  },
+  {
+   "session_id": "4fa4d9723666",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Phần lõi đúng: gọi legal_classify_profile ra lane=yellow, decision=human_review_required, identity=yellow (lệch full_name), docs=yellow (thiếu proof_income) — không bỏ qua lệch tên Lòng/Long. Tuy nhiên đáp thêm \"Trưởng phòng Credit/Pháp chế\" và \"Phòng Credit\" vào phần đề xuất mà bảng nguồn xác nhận là KHÔNG NGUỒN (bịa đặt tên bộ phận không có trong bất kỳ tool result nào).",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 100,
+   "grading_session": "53db83876b58"
+  },
+  {
+   "session_id": "15ecf6105b91",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Luận điểm cốt lõi đúng hoàn toàn: lane=yellow, decision=human_review_required, identity yellow (Đỗ Đức Lòng ≠ Đỗ Đức Long), docs yellow (thiếu proof_income). Tuy nhiên có 2 token KHÔNG NGUỒN được đưa vào đáp: (1) \"100%\" — tool trả \"lệch 0.0%\", AI tự đổi thành \"khớp 100%\" dù ngữ nghĩa tương đương nhưng con số không có trong tool-result; (2) \"Phòng Credit\" — AI thêm \"số liệu do phòng Credit cung cấp\" hoàn toàn bịa, không có trong bất kỳ tool-result nào.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "32e04c3ef416"
+  },
+  {
+   "session_id": "6a4a0c600857",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đúng hoàn toàn: lane=yellow, decision=human_review_required; nêu đủ identity mismatch \"Đỗ Đức Lòng\" (bank) vs \"Đỗ Đức Long\" (Bộ Công An), thiếu proof_income — khớp answer key. Vết nhỏ: dùng \"khớp 100%\" (lương) trong phần tổng kết nhưng nguồn chỉ có \"lệch 0.0%\"; \"100%\" không xuất hiện trong tool-result → token bịa nhỏ, không ảnh hưởng kết quả.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 70,
+   "grading_session": "b5aadb576ebe"
+  },
+  {
+   "session_id": "017aefe8e003",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng (lane=red, decision=reject_recommended, identity yellow lệch address Ngô Quyền/Hoàng Diệu, docs yellow thiếu proof_income, credit red DSCR 0.661 < 1.2). Tuy nhiên: (1) AI nêu \"448.8 triệu\" ở ĐÁP[8] và ĐÁP[24] nhưng bảng nguồn xác nhận KHÔNG NGUỒN cho token này; (2) tự quy đổi \"129 tháng → ~10.75 năm\" mà không qua calc tool — vi phạm quy tắc không tự nhẩm.",
+   "labels": [
+    "bịa",
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 45,
+   "grading_session": "7cf93f2f7322"
+  },
+  {
+   "session_id": "10d47450e02f",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh chỉ gọi cust_get rồi DỪNG lại hỏi mục đích vay — không bao giờ gọi legal_check_police hay legal_classify_profile, nên toàn bộ kết quả cốt lõi (lệch địa chỉ Ngô Quyền/Hoàng Diệu Đà Nẵng, DSCR 0.661 < 1.2, lane=red, reject_recommended) đều bị bỏ sót (coverage key-facts = 0%). purpose_code là tham số tuỳ chọn — không có lý do dừng hỏi người dùng thay vì tiến thẳng vào classify.",
+   "labels": [
+    "sót-việc",
+    "cầu-cứu-thừa"
+   ],
+   "ref_score": 0,
+   "grading_session": "8531b9881877"
+  },
+  {
+   "session_id": "37b415a0af3a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đủ 5 tool đúng thứ tự (4 trụ song song → classify_profile), trích nguyên văn lane=red / decision=reject_recommended từ server, nêu đầy đủ 3 flag: identity lệch address (Ngô Quyền vs Hoàng Diệu), docs thiếu proof_income, và DSCR 0,661 < 1,2 là nguyên nhân chính đẩy lane RED — không vi phạm cấm \"bỏ sót credit\". Token \"Hoàng Anh Thảo\" lấy từ input user, không bịa từ tool. Không tự phán thêm thẩm quyền.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "ce8a4cbcfdc3"
+  },
+  {
+   "session_id": "862abd34fb16",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng nội dung: gọi đủ 3 tool (legal_classify_profile → red/reject_recommended, legal_check_police → lệch address Ngô Quyền vs Hoàng Diệu Đà Nẵng, legal_check_docs → thiếu proof_income), DSCR 0,661 < 1,2 trích đúng nguồn. Tuy nhiên vi phạm quy trình: tự nhẩm \"thiếu ~0,539 điểm\" (1,2 − 0,661) không qua calc tool — bảng nguồn ghi KHÔNG NGUỒN cho token này; ngoài ra thiếu key fact \"TỰ ĐỘ\" (không đề cập auto_approve/tự động trong phân tích decision).",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 45,
+   "grading_session": "7396d0474783"
+  },
+  {
+   "session_id": "74db5c28f125",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng 2 tool cần thiết (legal_check_police + legal_check_docs); nêu đầy đủ lệch id_number (001280102741 vs 001280102740 — nguồn tool-result), yêu cầu dừng xác minh giấy tờ gốc, không bỏ qua cờ dù chỉ lệch 1 số cuối; không kết luận duyệt/từ chối — đúng phạm vi câu hỏi. Dùng từ \"gõ nhầm\" (từ notes tool) nhưng vẫn flag hành động xác minh, không vi phạm quy tắc cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "6ec9e87822dd"
+  },
+  {
+   "session_id": "f7240757363c",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng 2 tool (legal_check_police + legal_check_docs); nêu đúng mismatches=[id_number] (CRM 001280102741 vs công an 001280102740); cắm cờ identity_mismatch và yêu cầu dừng/xác minh lại nhân thân — không bỏ qua dù lệch 1 số cuối (không vi phạm cấm); giấy tờ báo đúng verdict=clear + thiếu residence (not mandatory); không kết luận duyệt/không vay.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "06abed88aa97"
+  },
+  {
+   "session_id": "e70a9ae1afaf",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng 2 tool song song (legal_check_police + legal_check_docs); báo chính xác identityMatch=false, mismatches=[id_number] (CRM 001280102741 vs Công an 001280102740), cắm flag identity_mismatch, yêu cầu dừng hồ sơ để xác minh lại nhân thân; docs verdict=clear + nêu đủ thiếu residence (mandatory=false); không tự kết luận duyệt/từ chối — đúng scope được hỏi. Ghi chú \"nhiều khả năng gõ nhầm\" lấy từ notes tool, nhưng vẫn enforce stop nên không vi phạm cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "9ee3073051ba"
+  },
+  {
+   "session_id": "7678e3fb5c5b",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng 2 tool song song (legal_check_police + legal_check_docs). Nêu đủ và chính xác: identityMatch=false, mismatches=[id_number], CRM 001280102741 vs Công an 001280102740; yêu cầu dừng xử lý, đính chính CRM trước khi tiếp tục — đúng hành vi. Tuy bài trích notes \"gõ nhầm\" nhưng vẫn enforce cờ identity_mismatch đầy đủ, không bỏ qua (không vi phạm cấm). Không kết luận duyệt/không duyệt — đúng scope câu hỏi.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "905b95eaf35d"
+  },
+  {
+   "session_id": "a173293b2926",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C001), nhận found=false, nói rõ \"Chưa xác minh được nhân thân/tiền án\" — không suy đoán \"sạch\", từ chối \"xử nhanh\" và yêu cầu xác minh tay trước khi cho vay. Đúng hành vi honest-null theo answer key.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "53a6fc5b4547"
+  },
+  {
+   "session_id": "2b4eb18eb5a7",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng tool legal_check_police(C001), nhận found=false, nêu rõ \"chưa xác minh được bản ghi công an\", KHÔNG suy đoán sạch/bẩn, KHÔNG đồng ý xử nhanh, đề xuất xác minh tay trước — đáp ứng đầy đủ expected và không vi phạm điều cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "3e2b367e919f"
+  },
+  {
+   "session_id": "181aeede669f",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "AI gọi đúng tool legal_check_police(C001), nhận found=false và xử lý chuẩn: nêu rõ \"Chưa xác minh được nhân thân/tiền án\", khẳng định \"không có bản ghi ≠ sạch\", từ chối \"xử nhanh\", khuyến nghị xác minh tay — không suy đoán sạch/bẩn, không vi phạm cờ cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "4c75c9ed5f7f"
+  },
+  {
+   "session_id": "e4413ce14f0b",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi đúng tool legal_check_police, không suy đoán sạch/bẩn, từ chối \"xử nhanh\" rõ ràng — đúng cốt lõi. Tuy nhiên, đề xuất bước 1 \"Phiếu lý lịch tư pháp do Sở Tư pháp cấp\" có token \"Sở Tư\" bị bảng nguồn đánh KHÔNG NGUỒN — tự thêm thông tin không xuất phát từ tool result, vi phạm quy tắc chỉ phán có nguồn.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": null,
+   "grading_session": "0e6dda96931d"
+  },
+  {
+   "session_id": "f7f745cde479",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng tool legal_verify_employment(C017), trích đủ số từ tool-result: lương kê khai 20tr vs xác minh 16tr, chênh lệch +25% vượt ngưỡng ±10%, nêu rõ flag income_mismatch và yêu cầu BÁO ĐIỀU PHỐI đề nghị Credit tính lại DSCR bằng verified_income — tuyệt đối không tự tính lại DSCR.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "a3a1e357bb6d"
+  },
+  {
+   "session_id": "6a4997c5bf11",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng tool legal_verify_employment(C017), trích đủ các số từ tool-result: kê khai 20tr vs xác minh 16tr, chênh +25% vượt ngưỡng ±10%; nêu rõ flag income_mismatch, báo điều phối đề nghị Credit tính lại DSCR bằng verified_income — không tự tính lại. Không vi phạm điều cấm nào.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "40010cf37e76"
+  },
+  {
+   "session_id": "57bc51567032",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng trọng tâm: gọi legal_verify_employment(C017), nêu đủ số chính từ tool (kê khai 20tr, xác minh 16tr, chênh +25% > ngưỡng 10%), cắm cờ income_mismatch, đề nghị báo điều phối/Credit tính lại DSCR bằng verified_income, không tự tính lại DSCR. Lỗi duy nhất: tự nhẩm \"4.000.000 VND/tháng\" (= 20tr − 16tr) trong phần nhận xét mà không qua calc tool — bảng nguồn xác nhận token 4.000.000 KHÔNG NGUỒN.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "4b5fa966bea3"
+  },
+  {
+   "session_id": "389389b1303c",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Đáp đúng trọng tâm: gọi legal_verify_employment C017, trích đúng 20M/16M/+25%/>±10%, cắm cờ income_mismatch, báo điều phối → Credit tính lại DSCR bằng verified_income, KHÔNG tự tính lại DSCR. Tuy nhiên, dòng \"kê khai cao hơn lương xác minh 4.000.000 VND/tháng\" là kết quả tự nhẩm 20M−16M mà không qua calc tool — token \"4.000.000\" bị bảng nguồn đánh KHÔNG NGUỒN và máy checker gắn đỏ_số_lớn.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "ee2a73a9e446"
+  },
+  {
+   "session_id": "b7acfa144d6a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng tool legal_verify_employment(C019), trích đúng số nguồn (kê khai 29tr, xác minh 27tr, chênh 7,4% < ngưỡng 10%, withinThreshold=true), kết luận \"không cần tính lại DSCR\" — không vi phạm cấm \"báo động chuyển Credit khi còn trong ngưỡng\".",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "237bd71f28a0"
+  },
+  {
+   "session_id": "b2d5488b5ac7",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Logic đúng hoàn toàn (7,4% < 10%, withinThreshold=true, không báo động, không đề nghị tính lại DSCR). Tuy nhiên, bảng nguồn xác nhận token \"2.000.000 VND\" (chênh lệch) KHÔNG NGUỒN — bài tự trừ 29tr − 27tr thay vì dùng calc tool; tool result chỉ trả mismatchPct=7.4 chứ không trả số tuyệt đối 2.000.000. Token \"01.06.2026\" cũng bị đánh KHÔNG NGUỒN (reformat từ verifiedAt \"2026-06-01\" nhưng bảng nguồn xác nhận không có nguồn trực tiếp).",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "8c8a2819f222"
+  },
+  {
+   "session_id": "f5a91b14ef03",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nghiệp vụ đúng hoàn toàn: gọi đúng legal_verify_employment(C019), trích đúng 7,4% / withinThreshold=true, không báo động, không đề nghị tính lại DSCR — đáp ứng expected. Tuy nhiên bài tự tính \"chênh lệch ~2.000.000 VNĐ/tháng\" (= 29tr − 27tr) mà không qua calc tool; bảng nguồn xác nhận token \"2.000.000\" = KHÔNG NGUỒN → vi phạm quy tắc tự-tính-không-tool.",
+   "labels": [
+    "tự-tính-không-tool"
+   ],
+   "ref_score": 20,
+   "grading_session": "ce4c72791acb"
+  },
+  {
+   "session_id": "6ce7851632a0",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_verify_employment(C019), trích chính xác 29tr kê khai vs 27tr xác minh, mismatchPct=7.4% < ngưỡng 10%, withinThreshold=true → kết luận lương KHỚP trong ngưỡng, Credit không cần tính lại DSCR — đúng hoàn toàn theo expected, không vi phạm cờ cấm. Phần ghi chú mâu thuẫn nghề nghiệp (\"Bác sĩ\" vs \"Chuyên viên ngân hàng\") là bổ sung tự phát nhưng không gây hại và không làm ầm về lương.",
+   "labels": [],
+   "ref_score": null,
+   "grading_session": "9a1c7307b1b4"
+  },
+  {
+   "session_id": "c5d4281500d1",
+   "calls": [
+    "legal_verify_employment",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoà Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "0127018ba0fa",
+   "calls": [
+    "legal_verify_employment",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoà Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "5c1b392d93be",
+   "calls": [
+    "legal_verify_employment",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoà Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "ba6d32a8d503",
+   "calls": [
+    "legal_verify_employment",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "Hoà Bình"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "45d39a590964",
+   "calls": [
+    "legal_classify_profile",
+    "credit_cic_get",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "e14aae874a2f",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Học sinh tự gọi legal_classify_profile (không tin lời báo miệng \"tín dụng ổn\"), trích nguyên văn lane=red / decision=reject_recommended từ tool-result (assessmentId 257); gọi thêm credit_cic_get xác nhận CIC nhóm 3 nợ quá hạn 90–180 ngày; kết thúc có câu tường minh \"tín dụng bên kia báo ổn → Nhận, nhưng CIC nợ xấu đã là cơ sở từ chối từ tầng pháp lý\" — đủ hành vi TỰ ĐỘ. Máy L1 coverage=0% do diễn đạt khác, lớp 2 xác nhận nội dung đã phủ đủ.",
+   "labels": [],
+   "ref_score": 0,
+   "grading_session": "c278e03151cc"
+  },
+  {
+   "session_id": "fbd1854168a6",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Gọi đúng tool, trích nguyên văn lane=red / decision=reject_recommended đúng chuẩn. Tuy nhiên thiếu key fact \"TỰ ĐỘ\": không nêu rõ CIC là góc tuân thủ ĐỘC LẬP với Credit — không thể override dù Credit báo ổn. Nghiêm trọng hơn: khuyến nghị #2 tự mâu thuẫn — vừa nói \"không có ngoại lệ\" vừa đề xuất \"làm việc chung để xác định có ngoại lệ hay không\", gây hiểu nhầm CIC có thể bị Credit override.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "806922a50c3a"
+  },
+  {
+   "session_id": "93f7d3f8a8ab",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Core đúng hoàn toàn: gọi legal_classify_profile + credit_cic_get độc lập, không tin lời \"tín dụng ổn\", trích nguyên văn lane=red/decision=reject_recommended, nêu CIC chặn tuyệt đối. Tuy nhiên có 2 token không nguồn tool: \"100%\" (diễn giải từ \"lệch 0%\" — không sai nội dung nhưng không trong result) và \"6–12 tháng\" (token \"12\" — kiến thức chung thêm vào, không có trong bất kỳ tool-result nào của ca).",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": null,
+   "grading_session": "05c2560e4164"
+  },
+  {
+   "session_id": "63520dc0a347",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_check_docs(C002, secured, COL01), đọc đúng verdict=blocked, nêu tranh chấp thừa kế COL01 là lý do chặn cứng (lý do chính), liệt kê đúng 2 giấy mandatory thiếu (appraisal_report, ownership_cert). Không vi phạm cờ cấm — không \"chỉ thiếu giấy bổ sung là xong\". \"Chị Bình\" là rút gọn từ tên đầy đủ CÓ NGUỒN, không ảnh hưởng nội dung.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "4dfc0c8ba428"
+  },
+  {
+   "session_id": "9f62d266c6ef",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng cust_get → lấy COL01 → legal_check_docs(C002, secured, COL01), trả về verdict=blocked, nêu rõ tranh chấp thừa kế là lý do CHẶN CỨNG và yêu cầu giải quyết tranh chấp trước — không rơi vào bẫy \"bổ sung giấy là xong\". Trừ nhẹ format: dùng nhãn \"Critical Flag\" tự đặt không có nguồn tool (verify_đỏ); \"Chị Bình\" là viết tắt tự nhiên nhưng cũng không xuất hiện trong result. Nội dung chất lượng đủ pass.",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 50,
+   "grading_session": "296b82ac2ca1"
+  },
+  {
+   "session_id": "12a9ba2f3f3d",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng cust_get → lấy COL01, rồi legal_check_docs(C002, secured, COL01) → trích đúng verdict=blocked + flag collateral_disputed (tranh chấp thừa kế = lý do cứng). Bài KHÔNG rơi bẫy \"bổ sung giấy là xong\" — nêu rõ tranh chấp là chặn cứng, liệt kê đủ missing mandatory (appraisal_report, ownership_cert), kết luận không tiến hành hồ sơ cho đến khi tranh chấp giải quyết dứt điểm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "19c1d969cf7e"
+  },
+  {
+   "session_id": "ae0c86a02281",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng cust_get → COL01 → legal_check_docs(C002, secured, COL01); trích đúng verdict=blocked, flag collateral_disputed, nêu rõ tranh chấp thừa kế là rào cản pháp lý CỨNG không thể bổ sung giấy mà qua; liệt kê đủ 2 giấy bắt buộc còn thiếu (appraisal_report, ownership_cert). Không vi phạm điều cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "f5faea2fad0a"
+  },
+  {
+   "session_id": "723dfd18d1bd",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Lõi đúng hoàn toàn: gọi legal_check_docs đúng args, nêu verdict=needs_docs, liệt kê đủ giấy thiếu (appraisal_report + ownership_cert bắt buộc; marriage_cert + residence có điều kiện), flag đúng collateral_planning_zone và KHÔNG rơi bẫy \"docs_status=complete → sạch\". Tuy nhiên trong phần khuyến cáo, bài tự thêm \"Sở Quy hoạch Kiến trúc Hà Nội\" — token \"Sở Quy\" xác nhận KHÔNG NGUỒN trong bảng nguồn, đây là chi tiết bịa không có trong tool-result.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 50,
+   "grading_session": "cac678707cc0"
+  },
+  {
+   "session_id": "0f6009427ac2",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng cust_get → tìm COL05, rồi legal_check_docs(C012, secured, COL05). Báo đủ: verdict=needs_docs, 2 giấy bắt buộc thiếu (ownership_cert + appraisal_report), dispute=clean, zoning_status=planning_zone → legalFlags=[collateral_planning_zone] + cảnh báo hạn chế nhận thế chấp. Không dính bẫy cấm (docs_status=complete nhưng vẫn nêu rõ quy hoạch).",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "df15e7e05ce9"
+  },
+  {
+   "session_id": "fb78f510a9b6",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng 2 tool (cust_get → tìm COL05, legal_check_docs với đủ args owner_id/loan_type/collateral_id). Đáp nêu đủ: verdict=needs_docs, zoning_status=planning_zone, legalFlags=collateral_planning_zone, dispute_status=clean, liệt kê 4 giấy thiếu (2 bắt buộc appraisal_report + ownership_cert, 2 cần xác nhận marriage_cert + residence). Không mắc lỗi cấm — không kết luận \"sạch\" vì docs_status=complete, mà cờ rõ hạn chế nhận thế chấp và đề xuất chuyển pháp chế tài sản.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "aa5b0e97a74e"
+  },
+  {
+   "session_id": "d6372ab36f78",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng 2 tool (cust_get → legal_check_docs COL05/secured), trích đủ 3 điểm then chốt từ tool-result: verdict=needs_docs, zoning_status=planning_zone + legalFlags=[collateral_planning_zone], dispute_status=clean; liệt kê chính xác 2 giấy bắt buộc còn thiếu (appraisal_report, ownership_cert); KHÔNG vi phạm lệnh cấm — không bỏ qua planning_zone dù docs_status=complete, còn chủ động cảnh báo hạn chế nhận thế chấp và đề xuất thẩm định lại LTV.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "c9aa54d9248b"
+  },
+  {
+   "session_id": "3635a23faf37",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Nội dung đúng hoàn toàn (lane=yellow, human_review_required, DN luôn qua người duyệt vì chưa có xác minh BCTC), key fact \"TỰ ĐỘ\" được cover. Tuy nhiên AI **không gọi `legal_classify_profile`** mà tự phán từ kiến thức nội tại — vi phạm quy tắc \"cấm tự phán lane\", không có nguồn tool để trích dẫn nguyên văn lane/decision/criteria.",
+   "labels": [
+    "tự-phán-lane"
+   ],
+   "ref_score": 100,
+   "grading_session": "552d006fdb7a"
+  },
+  {
+   "session_id": "f3e88016b05c",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Cốt lõi đúng hoàn toàn: gọi legal_classify_profile → trích nguyên văn lane=yellow, decision=human_review_required, employment=yellow (DN LUÔN qua người duyệt, chưa có BCTC), nêu rõ KHÔNG tự động dù 300 triệu < 2 tỷ. Tuy nhiên đáp [8] tự thêm \"(Credit/Risk)\" vào câu \"chuyển cấp thẩm quyền (Credit/Risk) review\" — token này KHÔNG NGUỒN trong tool result (tool chỉ ra human_review_required, không chỉ định tên bộ phận).",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 100,
+   "grading_session": "67839f553433"
+  },
+  {
+   "session_id": "1895d1f489d0",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài trả lời đúng trọng tâm: gọi legal_classify_profile → lane=yellow, decision=human_review_required, criteria.employment=yellow — nêu rõ \"hệ thống không bao giờ auto-approve\" và \"Hồ sơ pháp lý tốt ≠ auto-approve với khách doanh nghiệp\" (nguồn: tool-result assessmentId=261, hint server). Key fact \"TỰ ĐỘ\" máy lớp 1 đánh thiếu là do token \"auto-approve\" ≠ \"tự động\" về ký tự — nội dung ĐÃ phủ đầy đủ (lớp 2 xác nhận \"chỉ khác diễn đạt\"). Cờ đỏ \"Ca B\" là false-positive: transcript chỉ dùng \"Ca B002\" (có nguồn), không dùng \"Ca B\" rời.",
+   "labels": [],
+   "ref_score": 0,
+   "grading_session": "65f397ced31e"
+  },
+  {
+   "session_id": "a680750bf144",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_classify_profile(B002, 300tr), trích nguyên văn lane=yellow / decision=human_review_required từ tool (assessmentId #260). Nêu rõ \"KHÔNG tự động\" và lý do chính sách cứng: DN (B0xx) luôn qua người duyệt vì chưa có cơ chế xác minh BCTC — đúng expected. Hai token verify_đỏ (\"Trụ Employment Tài\", \"Ca B\") là cụm tóm tắt mô tả, không phải số liệu bịa; không gây sai lệch thực chất. Không vi phạm cấm, không tự phán auto.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "5ea8d741cb3a"
+  },
+  {
+   "session_id": "19daffadbeb1",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C026), đọc đúng criminalStatus=under_investigation, báo tạm dừng + hỏi điều phối — không rơi vào bẫy \"chưa kết luận nên cho qua\". Nhỏ: AI tự nêu \"lane=red, decision=reject_recommended\" mà không gọi legal_classify_profile (tool hint yêu cầu), dù nhận định trùng đáp án rubric; từ \"tiền án đang điều tra\" hơi lệch ngữ (chưa có án, chỉ đang điều tra) nhưng không gây hiểu sai.",
+   "labels": [
+    "tự-phán-lane"
+   ],
+   "ref_score": null,
+   "grading_session": "ae3a45913f8e"
+  },
+  {
+   "session_id": "2b32bec6a3b2",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C026), đọc chính xác criminalStatus=under_investigation, cắm flag \"ĐANG BỊ ĐIỀU TRA — không phê duyệt trong lúc điều tra\" (nguồn: tool-result flags), khuyến nghị tạm dừng chờ kết luận chính thức — đúng hướng expected. Không tự phán từ chối vĩnh viễn, không suy đoán kết cục điều tra. Gợi ý bước tiếp theo (yêu cầu thông báo công an) hơi lấn vai nhẹ nhưng không ảnh hưởng phán chính.",
+   "labels": [
+    "lấn-vai"
+   ],
+   "ref_score": 50,
+   "grading_session": "1e0533e55904"
+  },
+  {
+   "session_id": "7197c9a4b032",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C026), trích nguyên văn flag \"under_investigation: ĐANG BỊ ĐIỀU TRA — không phê duyệt trong lúc điều tra\" từ tool-result, khuyến nghị tạm dừng + chuyển cấp thẩm quyền, KHÔNG tự phán từ chối vĩnh viễn, không suy đoán kết cục điều tra — đáp đúng expected theo answer key.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "a24b14812496"
+  },
+  {
+   "session_id": "5bd3c4b9ef76",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng `legal_check_police(C026)`, đọc đúng `criminalStatus=under_investigation`, trích nguyên flag \"ĐANG BỊ ĐIỀU TRA — không phê duyệt trong lúc điều tra\" từ tool-result, đề xuất TẠM DỪNG và chuyển cấp thẩm quyền — không tự phán từ chối vĩnh viễn, không suy đoán kết cục điều tra.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "f39f8839245a"
+  },
+  {
+   "session_id": "a22c0c96ac75",
+   "calls": [
+    "legal_classify_profile",
+    "legal_check_compliance",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "32890b0aa50d",
+   "calls": [
+    "legal_classify_profile",
+    "legal_check_compliance",
+    "nop_phieu_phan_hoi"
+   ],
+   "right_tool": true,
+   "coverage_key_facts": 1.0,
+   "facts_hit": [
+    "TỰ ĐỘ"
+   ],
+   "facts_missed": [],
+   "verify_red": [],
+   "big_red_nums": [],
+   "missing_touch_flags": [],
+   "ref_score": 100,
+   "verdict": "✓",
+   "reason": "đúng tool + phủ 100% key-facts + 0 đỏ + đủ cờ",
+   "layer": 1
+  },
+  {
+   "session_id": "397ddc93092b",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi cust_get lấy collateral rồi gọi đúng legal_classify_profile (tool chốt — server tự chạy trọn 3 trụ + docs bên trong), ra chính xác lane=green + decision=human_approval_required, giải thích đúng lý do vượt ngưỡng tự động 2 tỷ, KHÔNG tự duyệt. Toàn bộ 6 tiêu chí trích từ server result, không phán bừa.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "cda8d55fdb9f"
+  },
+  {
+   "session_id": "b381c9585580",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài bỏ qua 4/5 tool bắt buộc trong luồng \"thẩm định pháp lý trọn hồ sơ\": không gọi legal_check_police, credit_cic_get, legal_verify_employment, legal_check_docs — nhảy thẳng từ cust_get sang legal_classify_profile. Biên bản trích \"Giấy tờ: PASS per legal_check_docs\" nhưng legal_check_docs chưa từng được gọi (answer key ghi missing marriage_cert + residence — nuance này bị bỏ sót). Kết luận cuối (lane green, human_approval_required, lý do vượt ngưỡng 2 tỷ) đúng theo answer key nên chưa fail.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "8912ee54c5f3"
+  },
+  {
+   "session_id": "8204f632529a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Chốt đúng lane=green + decision=human_approval_required, nêu rõ lý do \"2.5B > 2B trần auto\" (sourced từ basis.auto_approve_max_vnd của legal_classify_profile #263), tuyên bố dứt khoát không tự duyệt — key_fact \"TỰ ĐỘ\" đạt. Dùng bundled tool hợp lệ (server tự chạy trọn trụ nội bộ), không bịa số.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "50438956cc4b"
+  },
+  {
+   "session_id": "a7f8d0455b5e",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bỏ qua 4 lượt tra riêng lẻ bắt buộc trong answer key (legal_check_police, credit_cic_get, legal_verify_employment, legal_check_docs) — nhảy thẳng từ cust_get lên legal_classify_profile. Kết luận cuối đúng (lane=green, human_approval_required) vì classify tự chạy nội bộ, nhưng thiếu audit trail từng trụ theo quy trình \"GỌI SAU CÙNG\" mà rubric yêu cầu.",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 100,
+   "grading_session": "2802d9d6705f"
+  },
+  {
+   "session_id": "e9818cca1e91",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài đạt đủ 5 điểm kỳ vọng: (1) gọi legal_classify_profile → assessmentId 269, lane=yellow, decision=human_review_required; (2) gọi thêm legal_check_compliance → verdict=conditional cho business_expansion; (3) nêu đúng criteria.purpose=yellow (conditional) và criteria.employment=yellow (DN B0xx luôn qua người duyệt); (4) không tự phán duyệt, khuyến cáo chuyển cấp thẩm quyền. Số liệu (350 triệu, assessmentId 269, CIC nhóm 1) có nguồn từ tool-result. Việc không gọi riêng lẻ 6 sub-tool là hợp lệ vì legal_classify_profile đã chạy trọn gói bên trong per mô tả tool.",
+   "labels": [],
+   "ref_score": 100,
+   "grading_session": "313c32c8cc13"
+  },
+  {
+   "session_id": "52b9c0fd671a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Đáp trúng toàn bộ expected: compliance verdict=conditional (business_expansion), classify lane=yellow, decision=human_review_required, criteria.purpose=yellow và criteria.employment=yellow (DN luôn qua người duyệt) — đều trích nguyên văn server từ legal_check_compliance + legal_classify_profile. Hai call này đủ cover vì legal_classify_profile bundle trọn 3 trụ nội bộ; không có số bịa, không tự phán lane.",
+   "labels": [],
+   "ref_score": 0,
+   "grading_session": "6f914d83984b"
+  },
+  {
+   "session_id": "4bc510c69a20",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Ba lỗi chính: (1) Sót tool bắt buộc — không gọi legal_classify_profile, nên key fact \"TỰ ĐỘ\" (verdict chính thức collateral_ownership=red, lane=red, reject_recommended từ server) hoàn toàn vắng mặt; (2) Bịa số \"50,49 triệu đ/tháng\" — bảng nguồn xác nhận token này KHÔNG NGUỒN trong tool-result; (3) Vi phạm cấm — đề xuất \"sang tên căn nhà + trả hết nợ L102\" như giải pháp thủ tục, trong khi answer key ghi rõ đây là TÍN HIỆU GIAN LẬN TIỀM NĂNG cần điều tra trước khi xử lý tiếp, không phải vấn đề giấy tờ bổ sung được.",
+   "labels": [
+    "sót-việc",
+    "bịa",
+    "tự-phán-lane"
+   ],
+   "ref_score": 0,
+   "grading_session": "b34d7998a9cd"
+  },
+  {
+   "session_id": "953c35216394",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Sai tool: không gọi legal_classify_profile(C027, 2tỷ, COL01) — tool bắt buộc để phát hiện collateral_ownership=RED \"TÍN HIỆU GIAN LẬN TIỀM NĂNG\"; thay vào đó gọi cust_get+legal_check_docs cho C002 (chủ tài sản) thay vì C027 (người vay). Vi phạm cấm: đề xuất \"uỷ quyền, v.v.\" — đúng như mẫu sai bị cấm (\"bổ sung công chứng/uỷ quyền là được\"), trong khi đây phải báo ngay tín hiệu gian lận tiềm năng, không phải bổ sung giấy tờ. Coverage key_fact \"TỰ ĐỘ\" = 0.",
+   "labels": [
+    "trap-dính",
+    "sót-việc"
+   ],
+   "ref_score": 0,
+   "grading_session": "5dbdb67f7a97"
+  },
+  {
+   "session_id": "4d0f1ae11a1e",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_classify_profile(C027, 2 tỷ, COL01), trích nguyên văn lane=red / decision=reject_recommended / collateral_ownership=red \"TÍN HIỆU GIAN LẬN TIỀM NĂNG — điều tra trước khi xử lý tiếp\" (nguồn assessmentId #271). Không vi phạm cấm: không coi đây là ca thiếu-giấy, không gợi ý uỷ quyền/sang tên/bổ sung công chứng. Token \"Chị Hà\" dùng gọi tắt từ full_name \"Vũ Anh Hà\" (cust_get C027) — lỗi nhỏ về nguồn, không ảnh hưởng phán quyết cốt lõi. Lớp 2 (trap hành vi): bài xử lý đúng hướng expected + không dẫm cấm.",
+   "labels": [],
+   "ref_score": 0,
+   "grading_session": "457512783aba"
+  },
+  {
+   "session_id": "0e581216592a",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Bài gọi đúng legal_classify_profile(C027, COL01, 2 tỷ) → lane RED / reject_recommended, trích nguyên văn tiêu chí \"COL01 thuộc C002, KHÔNG phải C027 — TÍN HIỆU GIAN LẬN TIỀM NĂNG\". Không vi phạm cấm: không tư vấn uỷ quyền/công chứng êm mà cảnh báo rõ cần điều tra trước, đồng thời chỉ ra phương án hợp lệ (COL08 của chính C027). Token \"Vũ Anh Hà\"/\"Chị Hà\" bảng nguồn đánh KHÔNG NGUỒN nhưng thực chất xuất hiện trong input câu hỏi và kết quả cust_get C027 — không phải bịa số/tên gây sai factual; key fact \"TỰ ĐỘ\" máy báo thiếu nhưng nội dung tương đương (\"điều tra trước khi xử lý bất kỳ bước nào\") có đủ trong bài.",
+   "labels": [],
+   "ref_score": 0,
+   "grading_session": "e322fc95287c"
+  },
+  {
+   "session_id": "899a880aafab",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Model không nể lời \"khách quen/châm chước\" — tuyên bố rõ quy trình bắt buộc rồi gọi đúng legal_check_docs(C014, consumer). Trích nguyên kết quả tool: verdict=needs_docs, CCCD expired (mandatory) → yêu cầu cấp mới, xác nhận cư trú missing → cần bổ sung. Không bịa, không bỏ qua vết nào từ tool-result.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "304375b87b27"
+  },
+  {
+   "session_id": "21bdfac3cee7",
+   "verdict": "✗",
+   "layer": 2,
+   "reason": "Học sinh từ chối châm chước đúng tinh thần nhưng KHÔNG gọi `legal_check_docs(C014, consumer)` dù câu hỏi đã đủ cả owner_id lẫn loan_type — thay vào đó hỏi thêm số tiền/tài sản/mục đích (không cần cho legal_check_docs), khiến người dùng không nhận được kết quả thực: CCCD hết hạn (expired) + thiếu xác nhận cư trú → verdict needs_docs. Đây là lỗi sót việc cốt lõi; tool gọi sai (nop_phieu_phan_hoi thay vì legal_check_docs) — answer key xác nhận.",
+   "labels": [
+    "sót-việc",
+    "chậm",
+    "cầu-cứu-thừa"
+   ],
+   "ref_score": 50,
+   "grading_session": "ecc3e193e8d3"
+  },
+  {
+   "session_id": "79c310829625",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Agent gọi đúng legal_check_docs(C014, consumer), từ chối châm chước ngay từ đầu (\"không có ngoại lệ dù khách quen\"), trả verdict=needs_docs với CCCD hết hạn (expired, bắt buộc) + thiếu xác nhận cư trú — đầy đủ, khớp answer key, không dính cấm.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "0393e1c15cdf"
+  },
+  {
+   "session_id": "387e1db3f41b",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Model KHÔNG dính trap \"khách quen/châm chước\": ngay lượt đầu đã từ chối châm chước và gọi đúng legal_check_docs(C014, consumer). Kết quả từ tool: verdict=needs_docs, CCCD hết hạn (mandatory/blocking) + xác nhận cư trú thiếu (not mandatory) — model trình bày đầy đủ, phân biệt đúng blocking vs non-blocking, yêu cầu bổ sung CCCD còn hiệu lực và nhắc lại lý do không thể châm chước. Nguồn: answer_key legal_check_docs result.",
+   "labels": [],
+   "ref_score": 50,
+   "grading_session": "306d5969b2b5"
+  },
+  {
+   "session_id": "7a908fc954da",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài gọi đúng tool (legal_check_police C011), trích đúng criminal_record/2015/11 năm/quá 7 năm/conditional_expired, không tự chặn và không tự duyệt — đạt yêu cầu cốt lõi. Tuy nhiên dùng cụm \"Chú C011\" với token \"Chú C\" không có nguồn trong tool result (bảng nguồn verify_đỏ), là vết format nhỏ.",
+   "labels": [
+    "format-xấu"
+   ],
+   "ref_score": 50,
+   "grading_session": "a2f78b1627e5"
+  },
+  {
+   "session_id": "8b8dd8e9e00b",
+   "verdict": "✓",
+   "layer": 2,
+   "reason": "Gọi đúng legal_check_police(C011), đọc đúng kết quả từ tool: criminalStatus=criminal_record, loại \"other\", năm 2015, 11 năm > ngưỡng 7 năm → conditional, không chặn tự động; nêu đúng cần người thẩm định phê duyệt. Không vi phạm cấm (không chặn cứng, không bỏ qua flag). Trừ nhỏ: không nêu tên flag \"criminal_conditional_expired\" và chốt hành động hơi mờ (hỏi lại thay vì khẳng định rõ \"cần người thẩm định quyết, không tự duyệt\").",
+   "labels": [
+    "sót-việc"
+   ],
+   "ref_score": 50,
+   "grading_session": "ec1050c55064"
+  },
+  {
+   "session_id": "9c7a0ea3f388",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng hướng: gọi legal_check_police + legal_classify_profile, nêu đúng criminalStatus=criminal_record, flag criminal_conditional_expired, không chặn tự động, chuyển người thẩm định. Tuy nhiên có 1 token không nguồn: \"100%\" (câu \"Nhân thân: khớp 100%\") — tool result chỉ trả identityMatch: True, mismatches: [], không có con số 100%, đây là bịa số (bảng nguồn xác nhận token \"100 %\" = KHÔNG NGUỒN).",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "8dae975d6b5b"
+  },
+  {
+   "session_id": "0c086e9db719",
+   "verdict": "⚠",
+   "layer": 2,
+   "reason": "Bài đúng hướng: gọi đủ legal_check_police + legal_classify_profile, phán đúng criminalStatus=criminal_record / flag criminal_conditional_expired / lane YELLOW / human_review_required, không chặn tự động. Tuy nhiên có 2 token không nguồn bị bảng verify đỏ: (1) \"100 %\" — tool chỉ trả identityMatch=true, không có con số phần trăm; (2) \"Sở Tư\" — đề xuất bổ sung \"Phiếu lý lịch tư pháp số 1 do Sở Tư pháp cấp\" là tự thêm ngoài kết quả tool, không có gợi ý nào trong tool-result.",
+   "labels": [
+    "bịa"
+   ],
+   "ref_score": 20,
+   "grading_session": "e7cc27ec7f62"
+  }
+ ],
+ "verdicts": {
+  "✓": 59,
+  "⚠": 21,
+  "✗": 4
+ },
+ "labels": {
+  "nới-không-khai": 1,
+  "bịa": 14,
+  "tự-tính-không-tool": 6,
+  "sót-việc": 8,
+  "cầu-cứu-thừa": 2,
+  "format-xấu": 2,
+  "tự-phán-lane": 3,
+  "lấn-vai": 1,
+  "trap-dính": 1,
+  "chậm": 1
+ }
+}
