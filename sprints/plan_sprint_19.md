@@ -93,14 +93,31 @@ Cơ chế mới `FIXED_OTP_ACCOUNTS` học bài đó: **boot-time REFUSE** mọi
   `role=customer` · **boot-refuse test**: config chứa `ai-do@gmail.com=123456` → app startup
   raise (test bằng cách gọi hàm validate config trực tiếp) · env rỗng → mọi email đều random OTP.
 
-### T19-3 — FE cửa OTP
+### T19-3 — FE: LOGIN THU HẸP 3 CỬA (SỬA IN-PLACE 24/8 — lệnh user, xem note Kickoff)
 - **Assignee:** frontend
 - **Dependency:** T19-2 (contract endpoint)
-- **Mô tả:** `Login.tsx` thêm đường "Khách — nhận mã qua email": nhập email → request → ô 6 số →
-  verify → vào Workspace. Lỗi hiển thị ĐÚNG MỘT câu chung ("Mã không đúng hoặc đã hết hạn") —
-  không phân biệt lý do (khớp T19-1). Tự verify bằng Chrome trên account ghim.
+- **Mô tả:** `Login.tsx` THIẾT KẾ LẠI thành đúng 3 cửa: (1) **Khách — OTP email** (chính, nổi
+  bật): nhập email → request → ô 6 số → verify → Workspace; (2) **Google** (giữ nguyên nút hiện
+  có); (3) **Nhân viên ngân hàng** — form user/pass THU GỌN (collapse/link phụ "Đăng nhập nội
+  bộ"), CHỈ cho staff account seed. **BỎ HẲN khỏi UI: form đăng ký password của khách** (API
+  /register GIỮ — tests/backward, chỉ bỏ mặt UI). Lỗi verify hiển thị ĐÚNG MỘT câu chung ("Mã
+  không đúng hoặc đã hết hạn") — không phân biệt lý do (khớp T19-1). Tự verify bằng Chrome trên
+  account ghim.
 - **Verification:** vitest cho flow states + browser evidence login thành công bằng
   `tester@example.test/111111` trên `:5555` (VITE cờ thật, D-74).
+
+### T19-2c — BE: OTP log-fallback tạm (THÊM 24/8 — lệnh user, xem note Kickoff)
+- **Assignee:** backend
+- **Dependency:** T19-2
+- **Mô tả:** Chưa có hạ tầng mail → email THẬT (không ghim) vẫn dùng được OTP qua LOG SERVER.
+  Env `OTP_LOG_FALLBACK` (default **OFF**): chỉ khi ON **VÀ** SMTP KHÔNG cấu hình →
+  `issue()` với email thường: sinh code, GHI LOG `[DEV-OTP] <email> code=<code>` (logger
+  `auth.otp`, WARNING — phải hiện ra be.log với root-level hiện tại), tạo challenge bình thường.
+  SMTP CÓ cấu hình → fallback KHÔNG BAO GIỜ kích hoạt (mail thắng, không log code — điều kiện
+  chết tự động khi có hạ tầng mail). Flag OFF + không SMTP → fail-closed như hiện tại.
+- **Verification:** unit: flag OFF → `OtpChannelUnavailable` y cũ · flag ON + không SMTP → issue
+  OK + caplog CÓ code + challenge verify được · flag ON + SMTP mock CÓ → gửi mail, caplog KHÔNG
+  có code · README/.env.example ghi rõ "DEV-ONLY, tắt khi có mail service".
 
 ### T19-4 — tester: đánh cửa từ chối
 - **Assignee:** tester
@@ -145,3 +162,10 @@ miễn nhiễm SMTP, KHÔNG BAO GIỜ log plaintext code. Không đổi task nà
 
 **Thứ tự:** backend-2 T19-1→T19-2 (2 vòng review riêng — auth là bề mặt an toàn). FE spawn/giao
 khi T19-2 chốt contract. Tester vào cuối (nó đang bận CR-01 ×3 — xong việc đó là vừa nhịp).
+
+**Revision 24/8 (SAU kickoff — lệnh user trực tiếp, §8):** thu hẹp bề mặt auth = 3 cửa
+(OTP-chính · Google · staff-thu-gọn), BỎ đăng ký password khách khỏi UI; THÊM T19-2c
+OTP log-fallback tạm (đảo quyết fail-closed CÓ GATE: default OFF + tự chết khi SMTP xuất hiện).
+Ranh architect giữ + đã báo user: password GIỮ cho bank staff (bỏ hẳn = Tower/duyệt chết vì
+account ghim OTP ra role=customer) — user muốn bỏ nốt thì cần cơ chế role cho account ghim,
+chờ xác nhận riêng.

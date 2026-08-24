@@ -90,7 +90,16 @@ chứng nhân quả độc lập duy nhất** (DSCR 2.312, nguồn kín cấu tr
 **purpose_code resolution non-deterministic** — nút thắt che mọi phép đo sau nó, SKILL luật #3
 không cắn ổn định → backlog cơ-chế-thay-lời-dặn. Sổ: `end_sprint_18.md`.
 
-**Hàng đợi:** **S19 auth OTP** (kickoff khi backend-2 xong micro-task bench) · micro-task bench
+**Sprint 19 — ĐÓNG** (24/8, D-108): auth demo-grade — user ĐỊNH NGHĨA LẠI scope giữa sprint
+(2 nhịp): Login cuối = **2 CỬA** (OTP mặt tiền + Google), password/đăng ký GỠ HẲN UI; bank staff
+đi OTP account ghim (`admin-demo@…` role neo DB — cơ chế có sẵn, 0 code mới); log-fallback
+`[DEV-OTP]` CÓ PHANH (SMTP xuất hiện → tự chết). 4 commit build (`efa8d51`/`32b8315`/`7f2b154`/
+`71e483b`), BE 533→575 + FE 327. Tester 9/9 (brute/replay/cross/rate/boot-refuse/oracle/ghim-
+không-log + 2 persona tới Tower thật). Review chặn 1 lần: lỗ ĐỔI-PHÂN-BỐ-INPUT OTP→Google
+(→ playbook §C mục cố định). Sổ: `end_sprint_19.md`. ĐÃ PUSH private.
+
+**Hàng đợi:** purpose-RESOLVER tất định (backlog nóng D-104, sếp xếp — hồ sơ mode đủ: 4 mode +
+D1/D2, n=15 điểm) · S20 per-role routing (plan DRAFT D-102) · micro-task bench
 backend-2 (4 việc: base-url · APPBENCH-BR01 · seed-reset · reset-assessments quy-tắc C0xx, đang
 chạy — lần chạy thật đầu = test cơ chế trên mìn #217/#220) · ~~CR-01/TRAP-03 ×3~~ HỦY (D-104 — lời đáp hội tụ; CR-01 chốt (b)) · **purpose-RESOLVER tất định** (backlog nóng, sếp xếp — có thể chen trước S20) ·
 **backlog S18**: purpose_code cơ-chế + cách trình bày khối + đo lại T18-4 1-round · S20 per-role
@@ -122,4 +131,5 @@ routing (plan DRAFT, D-102) · staleness + `reason` nhánh human (D-96/D-98) · 
 | 16 | 45968cb, 81b69cc, c2f8221, 6356f78 + đóng | Tracing/cost: instrument + cost API z-score + chart Tổng quan + trace per-ca. 637 test (410+227). |
 | 17 | (bench 19/7, đóng hồi tố 24/8 — D-99) | Bench single-vs-multi 15×2, scorer opus: 5/5/5. Phanh giữ CẢ 2 kiến trúc → an toàn từ tầng tool. Spot-rerun 4 case/7 run: mỏ neo đứng, lệch có hồ sơ. end_sprint_17 + REPORT §ERRATA. |
 | 18 | 628234f, 4e8b5c4 + đóng | Sổ chung phòng ban (case_findings ĐẨY vào prompt sub). SHIPPED, hành vi KHÔNG-CHỨNG-MINH-ĐƯỢC (3 vòng cô lập, khung chốt trước). C016 = nhân quả độc lập (DSCR 2.312 nguồn kín). Phát hiện: purpose_code non-deterministic. 533 test. D-103. |
+| 19 | efa8d51, 32b8315, 7f2b154, 71e483b + đóng | Auth 2 CỬA (OTP+Google), password gỡ UI, admin qua OTP role-DB, log-fallback có phanh. User đổi scope 2 nhịp giữa sprint. Tester 9/9. BE 575 + FE 327. D-108. Review chặn 1 (đổi-phân-bố-input). |
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |

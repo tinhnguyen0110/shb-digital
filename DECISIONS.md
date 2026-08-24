@@ -11,6 +11,29 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-108 · Thu hẹp bề mặt auth — lệnh user 24/8 (2 nhịp), chốt cuối: 2 CỬA (OTP + Google)** — user chốt: bỏ sign-in/login thường; chỉ còn (1) account fix, (2) OTP — tạm bắn code
+  trong log server, mở rộng khi có hạ tầng mail, (3) Google. Thi hành (§8 lệnh user thắng, đảo
+  được): **UI Login = 3 cửa** (Khách-OTP chính · Google · Nhân-viên-ngân-hàng form user/pass THU
+  GỌN), **BỎ form đăng ký password khách khỏi UI** (API /register GIỮ — tests/backward).
+  **CẬP NHẬT cùng ngày — user chốt nốt: "OTP luôn cũng được, role mình tự set trong DB"** →
+  Login = **2 CỬA** (OTP · Google), bỏ HẲN form user/pass kể cả staff. Cơ chế role KHÔNG cần build:
+  `upsert_otp_user` khi row tồn tại trả role HIỆN CÓ không ghi đè + `otp_verify` đúc role từ row
+  vào JWT — set role trong DB một lần là đủ (T19-2c bổ sung: seed row `admin-demo@example.test`
+  role=admin, pass_hash NULL). API `/auth/login`+`/register` GIỮ ngầm (tests/bench/DEV_SKIP_AUTH
+  không đổi). Câu hỏi dài hạn của user ("mở rộng API config role, hay admin ở hệ duyệt app
+  KHÁC?") — architect assessment: (a) ngắn hạn API config role = 1 endpoint admin nhỏ, đủ cho
+  lab 1-hệ; (b) tách back-office riêng = đúng hướng ngân hàng thật (blast-radius cửa khách ≠ cửa
+  vận hành) NHƯNG là re-architecture (Tower/approvals/SSE đang chung app) — chưa cần ở giai đoạn
+  này, personas D-56 đã tách đủ theo role trong 1 app; ghi hướng, quyết khi có nhu cầu thật.
+  (Ranh cũ "giữ password cho staff" đã được user override — ghi lại để thấy vết: password login GIỮ cho bank staff seed —
+  bỏ hẳn là Control Tower/duyệt phiếu chết, vì account ghim OTP hiện `upsert_otp_user` luôn ra
+  `role=customer`; user muốn bỏ nốt → cần cơ chế role cho account ghim (làm được, chưa làm khi
+  chưa xác nhận). **OTP log-fallback (T19-2c) — đảo một phần fail-closed NHƯNG có phanh máy**:
+  env `OTP_LOG_FALLBACK` default OFF · chỉ kích hoạt khi KHÔNG có SMTP · SMTP xuất hiện → fallback
+  chết TỰ ĐỘNG bất kể flag (cửa tạm không sống sót lặng lẽ vào prod — tránh lặp bài AIConnect
+  LogMailer lọt log tập trung) · log mức WARNING logger auth.otp (root-level nuốt INFO). — Đổi:
+  có mail service → tắt/bỏ flag, fallback tự vô hiệu từ trước; muốn bỏ password staff → xác nhận
+  với user + thêm role-mapping account ghim.
 - **D-107 · SERVER-LEASE cho `:8888` — mở rộng single-writer D-106 sang tài nguyên server;
   án run3-CR-01 chết vì reload** — Sự cố (24/8, tester phát hiện + báo ĐÚNG luật D-74 "ai đang
   sửa → HỎI, không tự suy"): run3 CR-01 mất 602s, MAIN follow-up turn bị `--reload` CẮT GIỮA
