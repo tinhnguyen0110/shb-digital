@@ -1,0 +1,77 @@
+/* embed/embed.css — S24 T24-4. Style RIÊNG của khung widget. Hai ràng buộc khác app thường:
+   1. Widget sống trên trang NGƯỜI KHÁC → không được đụng style của host: mọi rule đều bắt đầu
+      bằng `.shb-embed`, không style thẻ trần (body/h1/input…), không reset toàn cục.
+   2. Không dựa vào tokens.css của app (host không tải nó) → khai biến MÀU NGAY TẠI `.shb-embed`.
+      Component tái dùng (Composer/MessageBubble) mang CSS riêng của nó và có tham chiếu
+      var(--...) — nên các biến đó phải được định nghĩa ở đây, nếu không sẽ rỗng trên trang host. */
+
+.shb-embed {
+  /* palette tối giản, tự đủ — trùng tên biến với tokens.css để component tái dùng ăn đúng */
+  --bg: #ffffff; --bg2: #f2efe8; --p1: #ffffff;
+  --bd: #e2ddd2; --tx: #2a2723; --dim: #5c574e; --mute: #857e72; --faint: #a89f90;
+  --acc: #d97757; --acc-bg: rgba(217, 119, 87, 0.16);
+  --pass: #82b878; --warn: #dda94a; --fail: #e0705f; --main: #b98cd9; --run: #5fb2c9;
+  --tone-fail-bg: rgba(224, 112, 95, 0.1); --tone-fail-bd: rgba(224, 112, 95, 0.4);
+  --mono: ui-monospace, Menlo, monospace;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 320px;
+  max-height: 100%;
+  background: var(--bg);
+  color: var(--tx);
+  border: 1px solid var(--bd);
+  border-radius: 14px;
+  overflow: hidden;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  box-sizing: border-box;
+}
+.shb-embed *, .shb-embed *::before, .shb-embed *::after { box-sizing: border-box; }
+
+@media (prefers-color-scheme: dark) {
+  .shb-embed {
+    --bg: #1a1917; --bg2: #161514; --p1: #211f1d;
+    --bd: #37332f; --tx: #f2efe8; --dim: #b0a99d; --mute: #7d766a; --faint: #544e45;
+  }
+}
+
+.shb-embed__head {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px; border-bottom: 1px solid var(--bd); background: var(--p1);
+  flex: 0 0 auto;
+}
+.shb-embed__title { font-weight: 700; font-size: 13px; }
+.shb-embed__who { margin-left: auto; font-size: 11px; color: var(--mute); }
+
+.shb-embed__messages { flex: 1 1 auto; overflow-y: auto; padding: 12px 14px; min-height: 0; }
+.shb-embed__hint { color: var(--mute); font-size: 12.5px; padding: 8px 0; }
+.shb-embed__state { color: var(--mute); font-size: 12px; padding: 10px 14px; }
+
+.shb-embed__alert {
+  margin: 8px 12px; padding: 9px 12px; font-size: 12px; line-height: 1.55;
+  color: var(--fail); background: var(--tone-fail-bg); border: 1px solid var(--tone-fail-bd); border-radius: 9px;
+}
+.shb-embed__alert code {
+  font: 600 11px var(--mono); background: var(--bg2); color: var(--dim); padding: 1px 5px; border-radius: 4px;
+}
+
+/* form OTP gọn */
+.shb-embed__login { padding: 16px 14px; display: flex; flex-direction: column; gap: 9px; }
+.shb-embed__login-title { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+.shb-embed__input {
+  font: inherit; font-size: 13px; padding: 9px 11px; color: var(--tx);
+  background: var(--bg2); border: 1px solid var(--bd); border-radius: 9px; outline: none; width: 100%;
+}
+.shb-embed__input:focus { border-color: var(--acc); }
+.shb-embed__btn {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 9px 14px; cursor: pointer;
+  color: #fff; background: var(--acc); border: none; border-radius: 9px;
+}
+.shb-embed__btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.shb-embed__link {
+  font: inherit; font-size: 11.5px; color: var(--mute); background: none; border: none;
+  cursor: pointer; text-decoration: underline; padding: 0; align-self: flex-start;
+}

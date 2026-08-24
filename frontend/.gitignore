@@ -9,6 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
+# S24 T24-4: output build widget nhúng (`npm run build:embed`) — SINH RA được, không commit.
+# Nằm trong public/ vì vite dev phục vụ public/ NGUYÊN XI (ngoài đó bị transform → demo sẽ thử
+# nhầm artifact). Xem comment trong vite.embed.config.ts.
+public/embed
 dist-ssr
 *.local
 

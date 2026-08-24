@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Demo nhúng — Trợ lý SHB</title>
+<!--
+  S24 T24-4 phase 1 — TRANG HOST GIẢ LẬP.
+  Đây đóng vai "app của bên thứ ba": trang HTML tĩnh, KHÔNG dùng React/Vite gì của app chính,
+  chỉ có đúng 1 thẻ <script> + 1 thẻ <div> + 1 lời gọi mount() — bằng đúng thứ tài liệu hướng dẫn.
+
+  QUAN TRỌNG — trang này nạp FILE ĐÃ BUILD (`/embed/shb-assistant.js`), KHÔNG nạp source.
+  Nếu trỏ vào `src/embed/index.ts` cho tiện thì sẽ thành ra đo một artifact KHÁC với thứ đem giao
+  (bài học "phép đo đúng, đối tượng sai") → phải chạy `npm run build:embed` trước.
+
+  CÙNG ORIGIN: trang chạy ở :5555, `apiBase` bỏ trống ⇒ widget gọi đường tương đối `/api/...`,
+  vite proxy sang :8888 thật. Backend HIỆN CHƯA CÓ CORS nên đây là cách duy nhất chạy được ở
+  phase 1 (đã báo blocker). Đặt apiBase sang origin khác → widget báo lỗi rõ, không chết câm.
+-->
+<style>
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         background: #eeeae2; color: #2a2723; }
+  .host { max-width: 1000px; margin: 0 auto; padding: 28px 20px 60px; }
+  .host h1 { font-size: 20px; margin: 0 0 4px; }
+  .host p  { font-size: 13.5px; color: #5c574e; line-height: 1.6; margin: 0 0 16px; }
+  .host code { font: 600 12px ui-monospace, Menlo, monospace; background: #fff; padding: 2px 6px;
+               border-radius: 4px; border: 1px solid #e2ddd2; }
+  .fake-content { background: #fff; border: 1px solid #e2ddd2; border-radius: 12px;
+                  padding: 18px 20px; margin-bottom: 20px; }
+  .fake-content h2 { font-size: 15px; margin: 0 0 8px; }
+  /* Widget nằm trong khung do HOST quy định kích thước — widget tự co theo (height:100%). */
+  #tro-ly { height: 560px; max-width: 460px; }
+</style>
+</head>
+<body>
+<div class="host">
+  <h1>Ngân hàng ABC — trang giả lập của đối tác</h1>
+  <p>
+    Trang này <b>không thuộc</b> app Digital Expert Guild. Nó đóng vai một website bên thứ ba nhúng
+    trợ lý bằng đúng 3 thứ: một thẻ <code>&lt;script&gt;</code>, một thẻ <code>&lt;div&gt;</code>,
+    và một lời gọi <code>ShbAssistant.mount()</code>.
+  </p>
+
+  <div class="fake-content">
+    <h2>Nội dung sẵn có của trang host</h2>
+    <p style="margin:0">
+      Khối này ở đây để thấy widget <b>không phá layout</b> và không đụng style của trang chủ nhà.
+    </p>
+  </div>
+
+  <!-- 1) chỗ để gắn widget -->
+  <div id="tro-ly"></div>
+</div>
+
+<!-- 2) nạp widget: ĐÚNG 1 file, đã gồm cả CSS bên trong -->
+<script src="/embed/shb-assistant.js"></script>
+<!-- 3) gắn vào trang -->
+<script>
+  ShbAssistant.mount({
+    el: '#tro-ly',
+    // apiBase: bỏ trống = cùng origin (phase 1). Muốn thử nhánh báo lỗi CORS thì đặt
+    // apiBase: 'http://127.0.0.1:8888' (khác origin với localhost:5555) → widget báo rõ.
+    // token: '<JWT>'  — nếu host tự cấp token thì widget bỏ qua bước đăng nhập.
+    title: 'Trợ lý SHB',
+  });
+</script>
+</body>
+</html>

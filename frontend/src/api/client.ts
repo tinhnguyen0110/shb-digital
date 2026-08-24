@@ -2,6 +2,7 @@
 // Success = resource trần (không bọc {success,data}); error = 4-field {code,message,hint,retryable}.
 // Auth: S1 bypass (D-13/task T1-4 cho phép bypass + ghi deviation) — không gắn JWT header ở đây.
 
+import { apiUrl, authHeaders } from './runtimeConfig';
 import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
 
 export class ApiRequestError extends Error {
@@ -17,13 +18,16 @@ export class ApiRequestError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
+  // S24 T24-4: apiUrl/authHeaders đến từ runtimeConfig — app thường KHÔNG set gì → apiUrl trả
+  // ĐÚNG path cũ và authHeaders trả {} ⇒ hành vi không đổi một ly. Chỉ widget nhúng mới set.
+  const res = await fetch(apiUrl(path), {
     ...init,
     // JWT qua cookie (CONTRACT §1 · streaming-sse §4 — EventSource không set custom header,
     // nên cả REST dùng cookie cho nhất quán). S1 có thể bypass auth (deviation), header sẵn.
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
+      ...authHeaders(),
       ...(init?.headers ?? {}),
     },
   });

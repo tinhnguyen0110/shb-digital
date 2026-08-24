@@ -12,6 +12,8 @@
 import { apiClient, ApiRequestError } from './client';
 import { createMockEventSource, mockBackend, type MinimalEventSource } from './mock';
 import { mockGetAgentSurface, mockGetAuditStory } from './mockData';
+import { apiUrl, getRuntimeConfig } from './runtimeConfig';
+import { fetchEventSource } from './sseFetch';
 import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
 
 // True when the app talks to the in-memory mock backend instead of the real REST API.
@@ -170,7 +172,10 @@ const mockApi: ConversationApi = {
 // Open the real SSE stream and adapt DOM EventSource to the MinimalEventSource shape.
 // wrap DOM EventSource → MinimalEventSource (bỏ event-arg, chỉ chuyển .data + tín hiệu open/error).
 function browserEventSource(convId: string): MinimalEventSource {
-  const src = new EventSource(`/api/conversations/${convId}/sse`, { withCredentials: true });
+  // S24 T24-4: có token (widget nhúng) → PHẢI đi fetch-stream, vì EventSource không set được
+  // header Authorization. Không token (app thường) → EventSource + cookie y như cũ, không đổi.
+  if (getRuntimeConfig().token) return fetchEventSource(convId);
+  const src = new EventSource(apiUrl(`/api/conversations/${convId}/sse`), { withCredentials: true });
   const es: MinimalEventSource = {
     onopen: null,
     onmessage: null,
