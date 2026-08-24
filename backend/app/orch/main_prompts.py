@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Any
 
 log = logging.getLogger("orch.prompts")
 
@@ -138,6 +139,112 @@ def _runtime_context_block(conv_id: str, resume: str | None) -> str:
     if customer:
         body += "\n" + customer.strip()
     return f"\n\n<runtime_context>\n{body}\n</runtime_context>"
+
+
+# T18-1 (S18): ngân sách cắt 2 tầng cho _case_findings_block — mỗi task riêng, rồi tổng khối.
+_PER_TASK_CHARS = 1500
+_BLOCK_CHARS = 8000
+# task_to_dict (store.py) đã coi 'timeout' → render 'failed' — status thật từ list_tasks KHÔNG
+# BAO GIỜ còn là 'timeout' riêng. Giữ 'timeout' trong set này CHO ĐÚNG Ý ĐỊNH SPEC (phòng khi
+# render-layer đổi) — filter rỗng-tay ở đây, không phải bug nếu 'timeout' không bao giờ match.
+_TERMINAL_STATUSES = {"done", "failed", "timeout"}
+
+
+def _task_finding_text(result: dict[str, Any] | None) -> str:
+    """Rút nội dung CÓ NGHĨA từ `task.result` — CHỈ field 'text' (câu trả lời cuối cùng của sub,
+    NƠI số liệu như DSCR thật sự nằm — run_sub_turn trả {"text":..., "tool_calls":[...]}) hoặc
+    'reason' (outcome failed/timeout, xem sub_runner._run_sub). KHÔNG BAO GIỜ dump tool_calls —
+    input của tool_calls mang owner_id/application_id/loan_id (SPEC §15: ID chỉ sống trong code,
+    không lên prompt) — dump nguyên result sẽ rò ID qua đường khác ngoài ý muốn."""
+    if not result:
+        return ""
+    text = result.get("text")
+    if text:
+        return str(text).strip()
+    reason = result.get("reason")
+    if reason:
+        return str(reason).strip()
+    return ""
+
+
+def _render_task_finding(task: dict[str, Any]) -> str:
+    """1 khối `### <role> — <title>  [<outcome>]` + nội dung, cắt tầng-1 (_PER_TASK_CHARS). KHÔNG
+    bao giờ đưa task['id']/['conv_id'] vào chuỗi — định danh cho model là TÊN role + tiêu đề."""
+    content = _task_finding_text(task.get("result"))
+    if len(content) > _PER_TASK_CHARS:
+        content = content[:_PER_TASK_CHARS] + "…[cắt bớt]"
+    role = task.get("role") or "?"
+    title = task.get("title") or ""
+    status = task.get("status") or "?"
+    return f"### {role} — {title}  [{status}]\n{content}"
+
+
+def _case_findings_block(conv_id: str, exclude_task_id: str | None) -> str:
+    """T18-1 (S18) — "SỔ CHUNG" giữa các phòng ban: bịt kênh trí nhớ TRƯỚC ĐÂY chỉ đi qua MAIN
+    (thủng 2 chỗ — `_summarize` cắt cứng 3000 ký tự + luật D-52 "chép NGUYÊN VĂN" chỉ là LỜI DẶN
+    trong MAIN_SKILL, đo được ~27% hiệu quả — xem `.claude/agent-memory/backend/doi-hinh-dang-
+    du-lieu-manh-hon-loi-dan-skill.md`). Đây là ĐẨY (không phải tool `case_findings()` — bắt agent
+    NHỚ GỌI lại rơi về tầng lời-dặn): VỎ tự bơm hồ sơ ca THẬT vào system_prompt của sub kế tiếp,
+    KHÔNG cần MAIN nhớ chép. CÙNG KHUÔN `_runtime_context_block` (D-86): đọc DB MỖI LẦN, KHÔNG
+    cache — bảng việc ca đổi liên tục giữa các lượt sub.
+
+    Nguồn: `store._list_tasks_sync` (SAME query với `store.list_tasks` — bản sync, KHÔNG viết
+    query mới; gọi thẳng bản sync vì hàm này PHẢI chạy được từ `_build_sub_options`, một hàm
+    ĐỒNG BỘ — `store.list_tasks` là async wrapper qua `asyncio.to_thread`, không await được ở
+    đây, và `asyncio.run()` sẽ nổ vì đã có event loop đang chạy quanh nó).
+
+    Lọc: `status` kết thúc (`_TERMINAL_STATUSES`), bỏ `exclude_task_id` (task ĐANG CHẠY chính là
+    người gọi — nó chưa có result, cũng tự động bị lọc), bỏ task chưa có `result`. Sắp TĂNG DẦN
+    theo `ended_at` (không phải `queued_at` mà SQL trả — task chạy song song có thể xong khác thứ
+    tự bắt đầu; sort lại ở Python để "đọc như dòng bệnh án", phòng sau thấy đúng thứ tự bàn giao).
+
+    SPEC §15: KHÔNG BAO GIỜ in `task_id`/`conv_id`/`id` vào prompt — xem `_render_task_finding`/
+    `_task_finding_text`. Ngân sách CẮT 2 TẦNG (D-85 cấp con số kích thước prompt, nay có việc
+    thật): mỗi task ≤ `_PER_TASK_CHARS` (cắt đuôi + '…[cắt bớt]'); tổng khối ≤ `_BLOCK_CHARS` —
+    vượt thì BỎ TASK CŨ NHẤT TRƯỚC (gần-hiện-tại liên quan nhất tới bàn giao), ghi 1 dòng
+    '[đã lược N kết quả cũ hơn]' — CẤM cắt im lặng (mất thông tin phải NHÌN THẤY được).
+
+    Rỗng (chưa có task nào kết thúc phù hợp) → "" (chuỗi rỗng, KHÔNG phải thẻ rỗng — giống
+    `_customer_prompt_block` khi không phải ca khách; đảm bảo ca ĐẦU TIÊN của mọi conv giữ
+    NGUYÊN system_prompt cũ byte-for-byte — T18-2 verification (b)).
+
+    Fail-open TUYỆT ĐỐI: bắt MỌI Exception (KHÔNG chỉ `psycopg2.Error` như các hàm khác trong file
+    này) — khối này CHỈ là tiện nghi, KHÔNG BAO GIỜ được làm hỏng 1 lượt sub dù lỗi ở bất kỳ bước
+    nào (DB, sort, cắt chuỗi)."""
+    try:
+        from app.orch.store import _list_tasks_sync
+
+        tasks = _list_tasks_sync(conv_id)
+        eligible = [
+            t
+            for t in tasks
+            if t.get("status") in _TERMINAL_STATUSES and t.get("id") != exclude_task_id and t.get("result")
+        ]
+        if not eligible:
+            return ""
+        eligible.sort(key=lambda t: t.get("ended_at") or "")
+        rendered = [_render_task_finding(t) for t in eligible]
+
+        kept = rendered
+        dropped = 0
+        while kept and len("\n\n".join(kept)) > _BLOCK_CHARS:
+            kept = kept[1:]  # bỏ CŨ NHẤT trước (đầu danh sách — đã sort tăng dần theo ended_at)
+            dropped += 1
+        if not kept:
+            return ""  # phòng hờ lý thuyết — 1 task ≤ ~1.6K ký tự << 8000, không thực sự xảy ra
+
+        body = "\n\n".join(kept)
+        if dropped:
+            body = f"[đã lược {dropped} kết quả cũ hơn]\n\n{body}"
+
+        intro = (
+            "Kết quả các phòng ĐÃ LÀM trong chính ca này. Dùng làm ngữ cảnh và đối chiếu — "
+            "KHÔNG mặc nhiên tin; số nào cần chắc thì gọi tool của phòng mình kiểm lại."
+        )
+        return f"\n\n<case_findings>\n{intro}\n\n{body}\n</case_findings>"
+    except Exception as e:  # noqa: BLE001 — fail-open TUYỆT ĐỐI (xem docstring)
+        log.warning("case_findings_block lỗi conv=%s (bỏ qua, trả rỗng): %s", conv_id, e, exc_info=True)
+        return ""
 
 
 def _build_event_prompt(event: str, data: dict) -> str:
