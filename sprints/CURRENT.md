@@ -98,16 +98,22 @@ không cắn ổn định → backlog cơ-chế-thay-lời-dặn. Sổ: `end_spr
 không-log + 2 persona tới Tower thật). Review chặn 1 lần: lỗ ĐỔI-PHÂN-BỐ-INPUT OTP→Google
 (→ playbook §C mục cố định). Sổ: `end_sprint_19.md`. ĐÃ PUSH private.
 
-**Hàng đợi:** purpose-RESOLVER tất định (backlog nóng D-104, sếp xếp — hồ sơ mode đủ: 4 mode +
-D1/D2, n=15 điểm) · S20 per-role routing (plan DRAFT D-102) · micro-task bench
-backend-2 (4 việc: base-url · APPBENCH-BR01 · seed-reset · reset-assessments quy-tắc C0xx, đang
-chạy — lần chạy thật đầu = test cơ chế trên mìn #217/#220) · ~~CR-01/TRAP-03 ×3~~ HỦY (D-104 — lời đáp hội tụ; CR-01 chốt (b)) · **purpose-RESOLVER tất định** (backlog nóng, sếp xếp — có thể chen trước S20) ·
-**backlog S18**: purpose_code cơ-chế + cách trình bày khối + đo lại T18-4 1-round · S20 per-role
-routing (plan DRAFT, D-102) · staleness + `reason` nhánh human (D-96/D-98) · hai sổ (D-97) ·
-"MAIN trả thẳng ca đơn-phòng?" (chờ người) · rebuild chót panel-phải · B-05 + t9go1 chờ gu user.
+**Sprint 21 — ĐÓNG** (24/8, chạy TRƯỚC S20 theo D-109): purpose-RESOLVER tất định — đồng-xu-
+4-mode thành đường-thẳng-1-mode. T21-0 `reason` có số + tuổi assessment mọi nhánh human (nợ
+D-96 mù) · T21-1 `purpose_resolve` vỏ/COMMON/không-LLM + catalog 2 tầng (D-110, deviation
+duyệt) · T21-2 CẢ 3 ĐẠT: 6/6-0-D2 (audit đối chiếu) + **T18-4 đo lại 3/3 khớp thập phân →
+điều kiện xét lại D-103 ĐÓNG: khối case_findings ĐÃ CHỨNG MINH ĐƯỢC DÙNG** (lật verdict S18,
+mở, có ngày) + ambiguous hỏi-1-lượt-kèm-candidates. BE 575→600 + FE 336 (kèm leak-fix Lobby3D
+`9649051` ngoài sprint). Sổ: `end_sprint_21.md`.
 
-**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_19.md` (kickoff kế tiếp) ·
-`plan_sprint_20.md` (DRAFT, sau S19).
+**Hàng đợi:** **S20 per-role routing ĐANG CHẠY** (kickoff `9380971` — backend-2 build T20-1/2
+trong worktree `s20-routing`; T20-3 tester sau merge) · ~~backlog S18~~ ĐÓNG TRỌN (cơ-chế =
+S21; "cách trình bày khối" HẾT CẦN — 3/3; đo lại = T21-2b) · CR-01 bench-lại đủ điều kiện
+(D-104/D-99 — chỉ khi cần số tươi, không tự chạy) · staleness-CHẶN (chờ user — hiển thị đã
+xong T21-0) · hai sổ (D-97) · quirk hero-3D option defer (gu user) · "MAIN trả thẳng ca
+đơn-phòng?" (chờ người) · rebuild chót panel-phải · B-05 + t9go1 chờ gu user.
+
+**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_20.md` (ĐANG CHẠY).
 
 **Lịch sử:**
 
@@ -133,3 +139,4 @@ routing (plan DRAFT, D-102) · staleness + `reason` nhánh human (D-96/D-98) · 
 | 18 | 628234f, 4e8b5c4 + đóng | Sổ chung phòng ban (case_findings ĐẨY vào prompt sub). SHIPPED, hành vi KHÔNG-CHỨNG-MINH-ĐƯỢC (3 vòng cô lập, khung chốt trước). C016 = nhân quả độc lập (DSCR 2.312 nguồn kín). Phát hiện: purpose_code non-deterministic. 533 test. D-103. |
 | 19 | efa8d51, 32b8315, 7f2b154, 71e483b + đóng | Auth 2 CỬA (OTP+Google), password gỡ UI, admin qua OTP role-DB, log-fallback có phanh. User đổi scope 2 nhịp giữa sprint. Tester 9/9. BE 575 + FE 327. D-108. Review chặn 1 (đổi-phân-bố-input). |
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |
+| 21 | 2a80875, d9a1c36 + đóng (chạy trước S20 — D-109) | purpose_resolve tất định (vỏ/COMMON, catalog 2 tầng D-110) + reason-có-số nhánh human. T21-2: 6/6-0-D2 + T18-4 đo lại 3/3 → D-103 lật: case_findings ĐÃ CHỨNG MINH. 600 BE + 336 FE. |

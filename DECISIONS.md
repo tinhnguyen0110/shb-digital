@@ -11,7 +11,18 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
-- **D-?? · User lệnh "chạy hết task còn lại" — architect xếp thứ tự hàng đợi (số cấp lúc
+- **D-110 · S21 ĐÓNG (3/3 tiêu chí) + catalog purpose 2 TẦNG là deviation ĐƯỢC DUYỆT** —
+  (a) `purpose_resolve` tất định biến đồng-xu-4-mode thành đường-thẳng-1-mode: T21-2 đo 6/6
+  tới classify không hỏi người, 0/6 D2 (audit đối chiếu resolver-output ↔ classify-input khớp
+  1-1), ambiguous thật → hỏi đúng 1 lượt kèm candidates. (b) **Deviation catalog 2 TẦNG**
+  (khảo sát T21-1 lật giả định dispatch — spec-reality gap, lỗi spec architect): toàn hệ chỉ có
+  6 mã `restricted_purposes` trong DB, KHÔNG có catalog mục-đích-bình-thường → backend-2 thêm
+  tầng `category` 7 mã VỎ-ĐỊNH-NGHĨA (vehicle_purchase/home_renovation/home_purchase/education/
+  medical/wedding/general_consumption), khai tường minh "không DB backing" qua field `source`,
+  precedence restricted-THẮNG-category có test, `basis` không bao giờ rỗng. — Đổi: LAB nào drop
+  catalog purpose THẬT → tầng category nhường chỗ (đảo 1 dict trong `purpose_resolver.py`;
+  SKILL.present.md đã tự khai điều kiện này).
+- **D-109 · User lệnh "chạy hết task còn lại" — architect xếp thứ tự hàng đợi (số cấp lúc
   commit)** — thứ tự chốt: **S21 purpose-resolver TRƯỚC** (nút thống trị D-104, hồ sơ mode đủ
   n=15, và backlog-S18 "đo lại T18-4" bị chặn sau nó) → S20 per-role routing (D-102) → backlog
   S18 còn lại. Số hiệu sprint KHÔNG renumber (S20 đã gắn routing trong sổ) — S21 chạy trước S20,
@@ -132,6 +143,12 @@
   hành vi sau nó → backlog cơ-chế-thay-lời-dặn (end_sprint_18 §7). — Đổi: điều kiện xét lại
   khối = sau khi purpose_code hết là nút thắt, đo lại ĐÚNG 1 round protocol round-3; muốn gỡ
   khối = revert `4e8b5c4` (1 dòng ghép), test (b) byte-for-byte đảm bảo gỡ sạch.
+  **THI HÀNH 24/8 (S21, T21-2) — điều kiện xét lại ĐÃ KÍCH HOẠT và ĐÓNG:** purpose-resolver
+  (D-110) gỡ nút thắt → đo lại đúng 1 round protocol round-3: **3/3 khớp CHÍNH XÁC thập phân**
+  (0.757 · 0,403 · 2.229x). Verdict cập nhật MỞ (không sửa lặng chữ cũ): khối case_findings từ
+  "không chứng minh được" → **ĐÃ CHỨNG MINH ĐƯỢC DÙNG** khi phép đo tới được điểm cần nó —
+  chẩn đoán "nút purpose che khuất phép đo" được hậu kiểm là đúng nguyên nhân. Backlog "đổi
+  cách trình bày khối" HẾT CẦN. Chi tiết: end_sprint_21 §3–4.
 - **D-102 · S20 per-ROLE provider/model routing — user mở scope 24/8** —
   lệnh user: "config mỗi role 1 provider/model khác nhau, đặt ở env hay đâu đó, để sau dễ mở
   rộng — đôi khi mỗi role cần 1 model train khác hoặc mức độ khác nhau". Ma trận routing hiện có
