@@ -283,6 +283,14 @@ Provider chọn **per-conversation** và cấp qua env của SDK **per-session**
 env) — nhiều ca chạy nhiều model song song không giẫm nhau; key nằm trong `.env` server-side,
 FE chỉ thấy `has_key` true/false.
 
+**Per-ROLE routing (S20):** mỗi phòng ban (credit/legal/products/operations) chạy được
+provider/model RIÊNG trong CÙNG một ca — vd credit (thẩm định khó nhất) dùng model tinh, products
+(gợi ý gói) dùng model rẻ, legal dùng model on-prem cho dữ liệu pháp lý không rời hạ tầng. Khai
+`role_models:` trong `configs/providers.yaml` (bền) hoặc đè nhanh bằng env
+`SHB_ROLE_PROVIDER_<ROLE>`/`SHB_ROLE_MODEL_<ROLE>` (không sửa file, cho thí nghiệm) — role không
+khai gì thì đi routing per-conversation như cũ, 0 đổi hành vi mặc định. Provider sai tên trong
+yaml khiến server từ chối khởi động (fail-fast) thay vì âm thầm rơi về mặc định.
+
 **Chủ quyền dữ liệu (on-prem):** hệ chạy được **model local** — Ollama nói giọng Anthropic API
 native nên chỉ cần khai một provider (`local`) trong `configs/providers.yaml` rồi chọn live trên
 model picker, dữ liệu ngân hàng không rời hạ tầng. Đã kiểm chứng thực tế trên máy 24 GB RAM với

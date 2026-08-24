@@ -89,21 +89,32 @@ def _float(v: Any) -> float | None:
 
 
 def log_turn(
-    *, conv_id: str, actor: str, provider: str | None, model: str | None, base_url: str | None, metrics: dict[str, Any]
+    *,
+    conv_id: str,
+    actor: str,
+    provider: str | None,
+    model: str | None,
+    base_url: str | None,
+    metrics: dict[str, Any],
+    route_source: str | None = None,
 ) -> None:
     """1 dòng log có cấu trúc/turn (T15-2 evidence — bằng chứng MÁY 'model/base_url đổi per-turn').
 
     base_url = từ env RESOLVED thực sự đẩy vào SDK (KHÔNG conv.provider — có thể null→effective).
-    provider lạ / cost ngoài Anthropic → vẫn ghi (FE label 'ước tính'). KHÔNG raise (best-effort)."""
+    provider lạ / cost ngoài Anthropic → vẫn ghi (FE label 'ước tính'). KHÔNG raise (best-effort).
+
+    `route_source` (S20 T20-2, optional — MAIN không route theo role nên None): nhãn debug
+    "vì sao route này" từ `providers.role_sub_route` (env-role/yaml-role/conv/default)."""
     try:
         _turn_log.info(
-            "turn conv=%s actor=%s provider=%s model=%s base_url=%s duration_ms=%s "
+            "turn conv=%s actor=%s provider=%s model=%s base_url=%s route_source=%s duration_ms=%s "
             "in_tok=%s out_tok=%s cache_read=%s cache_create=%s cost_usd=%s",
             conv_id,
             actor,
             provider,
             metrics.get("model") or model,
             base_url or "(default)",
+            route_source or "-",
             metrics.get("duration_ms"),
             metrics.get("input_tokens"),
             metrics.get("output_tokens"),

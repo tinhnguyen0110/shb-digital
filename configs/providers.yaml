@@ -50,3 +50,17 @@ providers:
     models: [qwen3:8b]
     sub_model: qwen3:8b   # sub KHÔNG dùng alias haiku (Ollama không map tên claude)
     note: "model local qua Ollama — on-prem/chủ quyền dữ liệu; cost_usd KHÔNG TIN"
+
+# Per-ROLE routing (S20 T20-1): role nào KHÔNG khai = đi chain cũ (conv provider → sub_model →
+# haiku) — 0 đổi hành vi mặc định. provider PHẢI tồn tại trong `providers:` trên — sai tên → server
+# KHÔNG BOOT (validate lúc reload/startup). KHUYẾN NGHỊ khai CẢ CẶP provider+model — khai provider
+# trần thì model rơi về sub_model CỦA PROVIDER ĐÓ (thiếu nốt → SUB_MODEL haiku alias, có thể 502
+# với provider ngoài nhà Claude không map alias — đúng bệnh wrap T12-5 đã trả giá, xem sub_model
+# ở từng provider trên). Đè bằng env cho thí nghiệm không sửa file: SHB_ROLE_PROVIDER_<ROLE> /
+# SHB_ROLE_MODEL_<ROLE> (uppercase tên role, vd SHB_ROLE_MODEL_CREDIT=sonnet).
+# ⚠️ Đổi model per-role làm bench/eval baseline hết so sánh được — ai bật rồi đo PHẢI ghi rõ config
+# này trong báo cáo (bài học errata S17 chạy 1 model).
+# role_models:
+#   credit:   {provider: claude-cli, model: sonnet}         # ví dụ: thẩm định = model tinh
+#   products: {provider: zai,        model: glm-4.5-flash}  # gợi ý gói = rẻ
+#   legal:    {provider: local,      model: "qwen3:8b"}     # pháp lý = on-prem
