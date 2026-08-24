@@ -1783,3 +1783,14 @@
   (để nó là step thì bị sort theo `created_at` ngày-trần và rơi xuống cuối câu chuyện). **Cách
   đổi:** gỡ `include_router(audit_story_router)` + xoá `app/audit_story.py` + `app/api/audit_story.py`
   — thuần đọc, additive, không thành phần nào phụ thuộc.
+- **D-128 · Field BẮT BUỘC trong hợp đồng mà VẮNG lúc chạy → hiện thành LỖI HỢP ĐỒNG, cấm map
+  sang giá trị trung tính; 2 nguồn độc lập cùng nói một sự thật → phải đối chiếu chéo, lệch là
+  finding** (hotfix hậu-gate S23, 24/8; frontend tự khai bằng luật tester vừa đúc, lead-kiêm-
+  architect duyệt) — **quyết gì:** `AgentSurfaceView` bỏ `roles_failed_names ?? []` (biến dữ-liệu-
+  thiếu thành khẳng-định-an-toàn — sai về phía TRẤN AN, cùng lớp bug polarity
+  `tables_possibly_incomplete`); thay bằng `Array.isArray` kiểm thật lúc chạy: field vắng → banner
+  LỖI HỢP ĐỒNG; `roles_failed_names.length ≠ counters.roles_failed` → banner LỆCH NGUỒN (không tự
+  chọn nguồn đúng rồi im). **Vì sao:** tờ khai quyền là bề mặt "hệ tự nói về mình" — nó sai về
+  phía trấn an thì mọi giá trị của tờ khai sụp; type khai báo không bảo vệ được ca BE-lệch-hợp-đồng
+  (lúc đó chính type là thứ nói dối). Luật áp cho MỌI bề mặt khai báo về sau. **Cách đổi:** revert
+  commit fix(agent-surface); nhưng muốn bỏ luật thì phải lật entry này có sếp duyệt.

@@ -163,11 +163,50 @@ describe('AgentSurfaceView — S23 T23-1a-fe', () => {
   });
 
   it('roles_failed_names ≠ [] → báo rõ role NÀO lỗi, khác species với roles:[] toàn bộ', async () => {
-    vi.spyOn(conversationApi, 'getAgentSurface').mockResolvedValue({ ...baseSurface, roles_failed_names: ['products'] });
+    // counters.roles_failed phải KHỚP độ dài danh sách (2 nguồn cùng nói 1 sự thật) — fixture tự nhất quán
+    vi.spyOn(conversationApi, 'getAgentSurface').mockResolvedValue({
+      ...baseSurface, roles_failed_names: ['products'], counters: { ...baseSurface.counters, roles_failed: 1 },
+    });
     render(<AgentSurfaceView />);
     await waitFor(() => expect(screen.getByText(/Không đọc được danh mục cho 1 role: products/)).toBeInTheDocument());
     // role khác (credit/operations) vẫn hiện bình thường — không bị ẩn theo
     expect(screen.getByText('credit_calc_dscr')).toBeInTheDocument();
+    // 2 nguồn khớp → KHÔNG được báo lệch
+    expect(screen.queryByTestId('asf-rolesfailed-mismatch')).not.toBeInTheDocument();
+  });
+
+  // ── hotfix sau T23-10: field VẮNG ≠ "không role nào lỗi" (khẳng định an toàn từ dữ liệu THIẾU) ──
+  it('roles_failed_names VẮNG (BE lệch hợp đồng) → báo LỖI HỢP ĐỒNG, TUYỆT ĐỐI không im lặng coi như "không role nào lỗi"', async () => {
+    vi.spyOn(conversationApi, 'getAgentSurface').mockResolvedValue(
+      { ...baseSurface, roles_failed_names: undefined } as unknown as AgentSurface,
+    );
+    render(<AgentSurfaceView />);
+    await waitFor(() => expect(screen.getByTestId('asf-rolesfailed-missing')).toBeInTheDocument());
+    expect(screen.getByText(/backend không trả field/)).toBeInTheDocument();
+    // KHÔNG được suy ra khẳng định an toàn từ dữ liệu thiếu
+    expect(screen.queryByText(/Không đọc được danh mục cho 0 role/)).not.toBeInTheDocument();
+    // bảng vẫn render bình thường (đây là lỗi 1 field, không phải sập cả tờ khai)
+    expect(screen.getByText('credit_calc_dscr')).toBeInTheDocument();
+  });
+
+  it('field vắng NHƯNG counters.roles_failed > 0 → nói thẳng "có N role lỗi mà không có tên nào"', async () => {
+    vi.spyOn(conversationApi, 'getAgentSurface').mockResolvedValue(
+      { ...baseSurface, roles_failed_names: undefined, counters: { ...baseSurface.counters, roles_failed: 2 } } as unknown as AgentSurface,
+    );
+    render(<AgentSurfaceView />);
+    await waitFor(() => expect(screen.getByTestId('asf-rolesfailed-missing')).toBeInTheDocument());
+    expect(screen.getByText(/KHÔNG có tên role nào kèm theo/)).toBeInTheDocument();
+  });
+
+  it('counters.roles_failed LỆCH độ dài roles_failed_names → báo LỆCH NGUỒN, không tự chọn nguồn nào đúng rồi im', async () => {
+    vi.spyOn(conversationApi, 'getAgentSurface').mockResolvedValue({
+      ...baseSurface, roles_failed_names: ['products'], counters: { ...baseSurface.counters, roles_failed: 3 },
+    });
+    render(<AgentSurfaceView />);
+    await waitFor(() => expect(screen.getByTestId('asf-rolesfailed-mismatch')).toBeInTheDocument());
+    expect(screen.getByText(/Hai con số này phải khớp/)).toBeInTheDocument();
+    // vẫn hiện danh sách tên đang có — không nuốt mất thông tin đã biết
+    expect(screen.getByText(/Không đọc được danh mục cho 1 role: products/)).toBeInTheDocument();
   });
 
   it('roles:[] → thông điệp "không đọc được danh mục vai trò" là LỖI DẪN XUẤT, không render bảng cho ROLES (common_retrieval_tools là mối riêng, vẫn hiện đúng nếu có)', async () => {

@@ -59,7 +59,16 @@ export function AgentSurfaceView() {
   }
 
   const rolesUnavailable = data.roles.length === 0;
-  const rolesFailed = data.roles_failed_names ?? [];
+  // `roles_failed_names` KHÔNG optional trong hợp đồng (types.ts) → field vắng = LỖI HỢP ĐỒNG BE,
+  // KHÔNG phải "không role nào lỗi". Trước đây viết `?? []` — biến dữ liệu THIẾU thành một khẳng
+  // định AN TOÀN, sai đúng về phía TRẤN AN, trên chính cái bảng dùng để khoe giới hạn quyền (cùng
+  // lớp bug polarity `tables_possibly_incomplete`). Dùng Array.isArray: kiểm THẬT lúc chạy, không
+  // tin khai báo type (BE lệch hợp đồng thì type nói dối).
+  const rolesFailedMissing = !Array.isArray(data.roles_failed_names);
+  const rolesFailed = rolesFailedMissing ? [] : data.roles_failed_names;
+  // 2 nguồn ĐỘC LẬP nói cùng một sự thật (số role lỗi dẫn xuất) thì PHẢI khớp. Lệch = finding thật,
+  // không phải lỗi hiển thị — và không được tự chọn nguồn nào đúng rồi im lặng: báo LỆCH.
+  const rolesFailedCountMismatch = !rolesFailedMissing && rolesFailed.length !== data.counters.roles_failed;
 
   return (
     <div className="ct__section asf">
@@ -75,9 +84,24 @@ export function AgentSurfaceView() {
         <Counter label="Role lỗi dẫn xuất" value={data.counters.roles_failed} danger={data.counters.roles_failed > 0} />
       </div>
 
+      {/* field VẮNG ≠ "không role nào lỗi" — nói thẳng là lỗi hợp đồng, đừng suy ra khẳng định an toàn */}
+      {rolesFailedMissing && (
+        <div className="ct__error" role="alert" data-testid="asf-rolesfailed-missing">
+          ⚠ LỖI HỢP ĐỒNG — backend không trả field <code>roles_failed_names</code>. KHÔNG kết luận được &quot;mọi role đều đọc được&quot;: có thể có role lỗi dẫn xuất mà tờ khai này không biết. Báo backend/architect.
+          {data.counters.roles_failed > 0 && <> Bộ đếm đang báo <b>{data.counters.roles_failed}</b> role lỗi nhưng KHÔNG có tên role nào kèm theo.</>}
+        </div>
+      )}
+
       {/* roles_failed_names: MỘT SỐ role lỗi, khác species với rolesUnavailable (TOÀN BỘ lỗi) — báo rõ role NÀO */}
       {rolesFailed.length > 0 && (
         <div className="ct__error" role="alert">Không đọc được danh mục cho {rolesFailed.length} role: {rolesFailed.join(', ')} (lỗi dẫn xuất phía backend cho riêng role này — role khác vẫn hiện đúng bên dưới).</div>
+      )}
+
+      {/* 2 nguồn độc lập lệch nhau → báo LỆCH, không tự chọn nguồn nào đúng rồi im */}
+      {rolesFailedCountMismatch && (
+        <div className="ct__error" role="alert" data-testid="asf-rolesfailed-mismatch">
+          ⚠ LỆCH NGUỒN — bộ đếm báo <b>{data.counters.roles_failed}</b> role lỗi dẫn xuất, nhưng danh sách tên chỉ có <b>{rolesFailed.length}</b> ({rolesFailed.length > 0 ? rolesFailed.join(', ') : 'rỗng'}). Hai con số này phải khớp — đây là finding thật, không phải lỗi hiển thị. Báo backend/architect.
+        </div>
       )}
 
       <GuaranteesBlock guarantees={data.guarantees} legend={data.proof_kind_legend} />
