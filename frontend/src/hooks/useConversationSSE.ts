@@ -4,7 +4,11 @@
 // sự thật; SSE chỉ là thông báo "có cái mới" (streaming-sse.md §0).
 
 import { useEffect, useRef } from 'react';
-import { conversationApi } from '../api';
+// S27 T27-2: lấy bộ API từ context thay vì import thẳng singleton — không có Provider (app chính)
+// thì context trả ĐÚNG singleton cũ, nên hành vi không đổi; có Provider (mỗi root nhúng) thì hook
+// tự dùng đúng backend/danh tính của root đó.
+import { useApi } from '../api/ApiContext';
+import type { ConversationApi } from '../api';
 import type {
   Card,
   ChatDeltaData,
@@ -37,12 +41,15 @@ interface TurnBuffer {
 export function useConversationSSE(convId: string | null, handlers: ConversationSSEHandlers): void {
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
+  const conversationApi = useApi();
+  const apiRef = useRef(conversationApi);
+  apiRef.current = conversationApi;
 
   useEffect(() => {
     if (!convId) return;
 
     const turns = new Map<string, TurnBuffer>();
-    let es: ReturnType<typeof conversationApi.openEventSource> | null = null;
+    let es: ReturnType<ConversationApi['openEventSource']> | null = null;
     let timer = 0;
     let watchdog = 0;
     let retry = 0;
@@ -70,14 +77,14 @@ export function useConversationSSE(convId: string | null, handlers: Conversation
     };
 
     const connect = () => {
-      es = conversationApi.openEventSource(convId);
+      es = apiRef.current.openEventSource(convId);
       armWatchdog(); // bắt đầu đếm ngay khi mở — nếu không có cả frame đầu cũng bắt được
 
       es.onopen = () => {
         retry = 0;
         armWatchdog(); // có tín hiệu open → gia hạn
         turns.clear(); // lượt dở dang → chờ done.full_text hoặc refetch tự lành
-        conversationApi
+        apiRef.current
           .getConversation(convId)
           .then((state) => handlersRef.current.applyFullState(state))
           .catch(() => {

@@ -32,14 +32,27 @@ lúc sinh ca — không đổi được về sau**. Trỏ vào ca `full` thì wi
 khách xem những thứ **không tồn tại trong widget**. Cần nối tiếp một ca cũ thì tạo ca đó với
 `surface:'embed'` ngay từ đầu.
 
-## Giới hạn phase 2a: MỘT cấu hình cho cả trang
+## Nhiều widget trên một trang: mỗi cái một cấu hình riêng
 
-Nhúng nhiều widget trên cùng một trang thì được, **miễn là cùng `apiBase` và cùng `token`**.
-`mount()` với cấu hình KHÁC widget đang chạy sẽ **ném lỗi ngay** — vì hiện `apiBase`/`token` dùng
-chung cả trang, để chạy tiếp thì widget cũ sẽ âm thầm bắn yêu cầu sang backend/danh tính của widget
-mới. Thà chết to lúc gắn còn hơn sai âm thầm.
+Nhúng bao nhiêu widget cũng được, **mỗi cái có `apiBase`/`token` riêng** — kể cả trỏ hai backend
+khác nhau, hoặc hai danh tính khác nhau trên cùng một trang. Cấu hình sống trong từng widget, gỡ
+widget này không đụng widget kia.
 
-Cần mỗi widget một backend/danh tính riêng → phase 3 (mỗi gốc một cấu hình).
+```html
+<div id="tro-ly-a"></div><div id="tro-ly-b"></div>
+<script>
+  ShbAssistant.mount({ el: '#tro-ly-a', apiBase: 'https://bank-a.example.com', token: TOKEN_A });
+  ShbAssistant.mount({ el: '#tro-ly-b', apiBase: 'https://bank-b.example.com', token: TOKEN_B });
+</script>
+```
+
+> **Đổi so với phase 2a.** Trước đây `apiBase`/`token` dùng chung cả trang, nên gắn widget thứ hai
+> với cấu hình khác sẽ **ném lỗi** (chặn có chủ ý — nếu cho chạy thì widget cũ âm thầm bắn yêu cầu
+> sang backend của widget mới). Giới hạn đó **đã gỡ**; lời gọi trước đây bị chặn nay chạy đúng.
+> Không có gì phải sửa ở phía host: cách nhúng cũ (một widget, hoặc nhiều widget cùng cấu hình)
+> vẫn y nguyên.
+
+Vẫn còn cho lần sau: mỗi widget **tự làm mới token riêng** chưa có (phase 3b).
 
 ## Giữ mạch khi khách F5
 

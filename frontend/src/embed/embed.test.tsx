@@ -79,61 +79,83 @@ describe('mount() — hợp đồng công khai', () => {
     h2.unmount(); h1.unmount();
   });
 
-  it('instance thứ 2 KHÁC cấu hình → NÉM rõ, KHÔNG âm thầm ghi đè cấu hình widget đang chạy', async () => {
+  // ── S27 T27-2: giới hạn "một cấu hình cho cả trang" ĐÃ GỠ ────────────────────────────────
+  // Guard "khác cấu hình → NÉM" của phase 2a tồn tại CHỈ để chặn việc mount sau ghi đè config của
+  // mount trước (config nằm ở biến toàn cục). Giờ mỗi root mang config riêng nên cái giẫm đó không
+  // còn — guard hết lý do, và 4 test dưới đây khoá hành vi MỚI thay cho hành vi cũ.
+  //
+  // Cách quan sát config-per-root từ ngoài: dùng nhánh CORS. apiBase khác origin → widget hiện
+  // khối `embed-crossorigin`; cùng origin → không. Hai instance cho ra hai kết quả khác nhau CÙNG
+  // LÚC = mỗi cái đang đọc config của chính nó (chính là cảnh S25 đo được là hỏng).
+  it('2 instance KHÁC cấu hình → CHẠY SONG SONG, mỗi cái giữ config riêng (không còn giẫm nhau)', async () => {
     vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
     const a = document.createElement('div'); const b = document.createElement('div');
     document.body.append(a, b);
-    const h1 = mount({ el: a, token: 'tok-1' });
-    await waitFor(() => expect(a.querySelector('.shb-embed')).toBeTruthy());
 
-    expect(() => mount({ el: b, token: 'tok-KHAC' })).toThrowError(/cấu hình khác/);
-    expect(() => mount({ el: b, apiBase: 'https://khac.example.com', token: 'tok-1' })).toThrowError(/cấu hình khác/);
-    // cấu hình của instance đang chạy KHÔNG bị đụng
-    expect(getRuntimeConfig()).toEqual({ apiBase: '', token: 'tok-1' });
-    h1.unmount();
-  });
-
-  it('unmount 1 instance khi VẪN CÒN instance khác → KHÔNG reset cấu hình (widget còn lại giữ token)', async () => {
-    vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
-    const a = document.createElement('div'); const b = document.createElement('div');
-    document.body.append(a, b);
-    const h1 = mount({ el: a, token: 'tok-1' });
-    const h2 = mount({ el: b, token: 'tok-1' });
+    const h1 = mount({ el: a, apiBase: 'https://khac-origin.example.com', title: 'A' });
+    const h2 = mount({ el: b, title: 'B' }); // cùng origin
     await waitFor(() => expect(document.querySelectorAll('.shb-embed').length).toBe(2));
 
-    h2.unmount();
-    expect(getRuntimeConfig()).toEqual({ apiBase: '', token: 'tok-1' }); // còn h1 → giữ nguyên
-    h1.unmount();
-    expect(getRuntimeConfig()).toEqual({ apiBase: '', token: null }); // hết instance → mới dọn
-  });
-
-  // Bug bắt được lúc verify Chrome (S25): guard ném SAU khi đã gỡ instance tại node → lời gọi bị
-  // TỪ CHỐI vẫn phá widget đang chạy ở đó. Ném lỗi là đúng; để lại đống đổ nát thì không.
-  it('mount bị guard TỪ CHỐI → KHÔNG được phá widget đang chạy ở node đó (trang y nguyên)', async () => {
-    vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
-    const a = document.createElement('div'); const b = document.createElement('div');
-    document.body.append(a, b);
-    const h1 = mount({ el: a, token: 'tok-1' });
-    const h2 = mount({ el: b, token: 'tok-1' });
-    await waitFor(() => expect(document.querySelectorAll('.shb-embed').length).toBe(2));
-
-    expect(() => mount({ el: b, token: 'tok-KHAC' })).toThrowError(/cấu hình khác/);
-    // b PHẢI còn nguyên widget cũ, không bị gỡ trắng
-    expect(b.querySelector('.shb-embed')).toBeTruthy();
-    expect(document.querySelectorAll('.shb-embed').length).toBe(2);
+    // A thấy cross-origin, B thì không — CÙNG một thời điểm
+    expect(a.querySelector('[data-testid="embed-crossorigin"]')).toBeTruthy();
+    expect(b.querySelector('[data-testid="embed-crossorigin"]')).toBeNull();
     h2.unmount(); h1.unmount();
   });
 
-  it('mount ĐÈ lên cùng một node không tính là instance thứ 2 (được đổi cấu hình tại chỗ)', async () => {
+  it('mount instance thứ 2 KHÔNG đụng gì tới instance đang chạy (không phá, không đổi hành vi)', async () => {
+    vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
+    const a = document.createElement('div'); const b = document.createElement('div');
+    document.body.append(a, b);
+    const h1 = mount({ el: a, title: 'A' }); // cùng origin → KHÔNG có khối CORS
+    await waitFor(() => expect(a.querySelector('.shb-embed')).toBeTruthy());
+
+    const h2 = mount({ el: b, apiBase: 'https://khac-origin.example.com', title: 'B' });
+    await waitFor(() => expect(b.querySelector('.shb-embed')).toBeTruthy());
+
+    // A vẫn còn, và vẫn KHÔNG bị lây cấu hình cross-origin của B
+    expect(a.querySelector('.shb-embed')).toBeTruthy();
+    expect(a.querySelector('[data-testid="embed-crossorigin"]')).toBeNull();
+    h2.unmount(); h1.unmount();
+  });
+
+  it('unmount 1 instance → instance còn lại KHÔNG bị ảnh hưởng (hết bug "gỡ 1 cái mất token cái kia")', async () => {
+    vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
+    const a = document.createElement('div'); const b = document.createElement('div');
+    document.body.append(a, b);
+    const h1 = mount({ el: a, apiBase: 'https://khac-origin.example.com', title: 'A' });
+    const h2 = mount({ el: b, title: 'B' });
+    await waitFor(() => expect(document.querySelectorAll('.shb-embed').length).toBe(2));
+
+    h2.unmount();
+    await waitFor(() => expect(document.querySelectorAll('.shb-embed').length).toBe(1));
+    // A giữ nguyên config của nó (vẫn báo cross-origin), không rơi về mặc định
+    expect(a.querySelector('[data-testid="embed-crossorigin"]')).toBeTruthy();
+    h1.unmount();
+  });
+
+  it('mount ĐÈ lên cùng node → đổi config TẠI CHỖ, vẫn 1 instance', async () => {
     vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
     const a = document.createElement('div');
     document.body.appendChild(a);
-    mount({ el: a, token: 'tok-1' });
+    mount({ el: a, title: 'lần 1' }); // cùng origin
     await waitFor(() => expect(a.querySelector('.shb-embed')).toBeTruthy());
-    const h2 = mount({ el: a, token: 'tok-2' }); // thay thế tại chỗ → KHÔNG ném
-    await waitFor(() => expect(a.querySelector('.shb-embed')).toBeTruthy());
-    expect(getRuntimeConfig().token).toBe('tok-2');
+    expect(a.querySelector('[data-testid="embed-crossorigin"]')).toBeNull();
+
+    const h2 = mount({ el: a, apiBase: 'https://khac-origin.example.com', title: 'lần 2' });
+    await waitFor(() => expect(a.querySelector('[data-testid="embed-crossorigin"]')).toBeTruthy());
+    expect(document.querySelectorAll('.shb-embed').length).toBe(1); // thay thế, không chồng 2 cái
     h2.unmount();
+  });
+
+  it('mount KHÔNG còn ghi vào runtimeConfig TOÀN CỤC (config sống trong root, không rò ra ngoài)', async () => {
+    vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('401'));
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const h = mount({ el: host, apiBase: 'https://khac-origin.example.com', token: 'jwt-abc' });
+    await waitFor(() => expect(host.querySelector('.shb-embed')).toBeTruthy());
+    // đây là điểm chốt của T27-2: global phải SẠCH TRƠN
+    expect(getRuntimeConfig()).toEqual({ apiBase: '', token: null });
+    h.unmount();
   });
 
   it('theme lạ → NÉM, không im lặng rơi về auto (host tưởng ép được theme mà thật ra không)', () => {
@@ -143,7 +165,7 @@ describe('mount() — hợp đồng công khai', () => {
     expect(() => mount({ el: host, theme: 'Dark' })).toThrowError(/theme="Dark"/);
   });
 
-  it('mount thành công → render vào ĐÚNG node host + set runtimeConfig từ tham số', async () => {
+  it('mount thành công → render vào ĐÚNG node host (title truyền vào hiện đúng)', async () => {
     vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('chưa đăng nhập'));
     const host = document.createElement('div');
     host.id = 'diem-gan';
@@ -152,12 +174,15 @@ describe('mount() — hợp đồng công khai', () => {
     const handle = mount({ el: '#diem-gan', apiBase: '', token: 'jwt-abc', title: 'Trợ lý test' });
     await waitFor(() => expect(host.querySelector('.shb-embed')).toBeTruthy());
 
-    expect(getRuntimeConfig()).toEqual({ apiBase: '', token: 'jwt-abc' });
     expect(host.textContent).toContain('Trợ lý test');
     handle.unmount();
   });
 
-  it('unmount → gỡ DOM và XOÁ cấu hình runtime (không để token rò sang lần mount sau)', async () => {
+  // S27 T27-2: trước đây test này khoá "unmount phải reset config TOÀN CỤC". Global giờ không còn
+  // được ghi nữa nên vế đó thành hiển nhiên — giữ lại như một CHỐT CHẶN: nếu sau này ai đưa
+  // setRuntimeConfig() trở lại trong mount(), test này đỏ ngay. Đổi tên cho khớp thứ nó thật sự đo,
+  // vì một test mang tên sai còn tệ hơn không có test.
+  it('unmount → gỡ sạch DOM, và global runtimeConfig vẫn NGUYÊN mặc định (không ai ghi lén)', async () => {
     vi.spyOn(conversationApi, 'me').mockRejectedValue(new Error('chưa đăng nhập'));
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -389,5 +414,47 @@ describe('EmbedChat — nhánh trạng thái', () => {
 
     await waitFor(() => expect(screen.getByTestId('embed-code')).toBeInTheDocument());
     expect(req).toHaveBeenCalledWith('a@b.test');
+  });
+});
+
+// ── S27 T27-3: cảnh báo gắn vào ca thuộc BỀ MẶT KHÁC ─────────────────────────────────────────
+describe('EmbedChat — ca lệch surface (T27-3)', () => {
+  const fullState = (surface: unknown) => ({
+    conversation: { id: 'c1', title: 'Ca', status: 'idle', ...(surface === undefined ? {} : { surface }) },
+    messages: [], tasks: [],
+  });
+
+  const mountWith = (surface: unknown) => {
+    vi.spyOn(conversationApi, 'me').mockResolvedValue({ user: { username: 'k@d.test', role: 'customer', owner_id: 'C1' } });
+    vi.spyOn(conversationApi, 'getConversation').mockResolvedValue(fullState(surface) as never);
+    vi.spyOn(conversationApi, 'openEventSource').mockReturnValue({ onopen: null, onmessage: null, onerror: null, close: () => {} });
+    return render(<EmbedChat hasToken convId="c1" />);
+  };
+
+  it("surface='full' → HIỆN 1 dòng nhắc, KHÔNG chặn dùng (vẫn gõ được)", async () => {
+    mountWith('full');
+    await waitFor(() => expect(screen.getByTestId('embed-surface-note')).toBeInTheDocument());
+    expect(screen.getByText(/màn hình không có ở đây/)).toBeInTheDocument();
+    // KHÔNG chặn: ô nhập vẫn còn, và không phải alert lỗi
+    expect(screen.getByPlaceholderText('Nhập câu hỏi…')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it("surface='embed' → KHÔNG nhắc gì (đúng bề mặt)", async () => {
+    mountWith('embed');
+    await waitFor(() => expect(screen.getByTestId('embed-messages')).toBeInTheDocument());
+    expect(screen.queryByTestId('embed-surface-note')).not.toBeInTheDocument();
+  });
+
+  it('surface THIẾU hẳn (server cũ) → IM, không suy "thiếu ⇒ full" rồi nhắc bừa', async () => {
+    mountWith(undefined);
+    await waitFor(() => expect(screen.getByTestId('embed-messages')).toBeInTheDocument());
+    expect(screen.queryByTestId('embed-surface-note')).not.toBeInTheDocument();
+  });
+
+  it('surface = giá trị LẠ (BE thêm sau) → vẫn nhắc, và nêu đúng tên bề mặt đó', async () => {
+    mountWith('mobile-app');
+    await waitFor(() => expect(screen.getByTestId('embed-surface-note')).toBeInTheDocument());
+    expect(screen.getByTestId('embed-surface-note')).toHaveTextContent(/mobile-app/);
   });
 });

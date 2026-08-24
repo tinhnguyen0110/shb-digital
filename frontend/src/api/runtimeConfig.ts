@@ -55,14 +55,50 @@ export function resetRuntimeConfig(): void {
   current = { ...DEFAULT_CONFIG };
 }
 
+// ── S27 T27-2: bản THUẦN (nhận config theo tham số) — dùng cho per-root config ────────────────
+// Ba hàm dưới không đọc biến module nào: cùng một input luôn ra cùng một output. Nhờ vậy mỗi
+// instance widget mang config riêng mà không giẫm lên instance khác. Bản đọc-global bên dưới giữ
+// nguyên cho app chính, chỉ là lớp mỏng gọi vào đây.
+
+/** Ghép path API ('/api/...') với apiBase. apiBase rỗng → giữ nguyên đường tương đối (hành vi cũ). */
+export function apiUrlFor(cfg: RuntimeConfig, path: string): string {
+  return cfg.apiBase ? `${cfg.apiBase}${path}` : path;
+}
+
+/** Header auth — RỖNG khi không có token (app thường dùng cookie, không đổi gì). */
+export function authHeadersFor(cfg: RuntimeConfig): Record<string, string> {
+  return cfg.token ? { Authorization: `Bearer ${cfg.token}` } : {};
+}
+
+/** apiBase của MỘT config có trỏ sang origin khác trang hiện tại không? (xem doc `isCrossOrigin`) */
+export function isCrossOriginFor(cfg: RuntimeConfig): boolean {
+  if (!cfg.apiBase) return false;
+  if (typeof window === 'undefined' || !window.location) return false;
+  try {
+    return new URL(cfg.apiBase, window.location.href).origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Chuẩn hoá config thô từ host ({apiBase?, token?}) → RuntimeConfig đầy đủ, đã normalize. */
+export function makeRuntimeConfig(input: Partial<RuntimeConfig> = {}): RuntimeConfig {
+  return {
+    apiBase: normalizeBase(input.apiBase ?? ''),
+    token: input.token || null,
+  };
+}
+
+// ── bản đọc-global (app chính) — giữ nguyên chữ ký cũ để 0 call-site phải sửa ─────────────────
+
 /** Ghép path API ('/api/...') với apiBase. apiBase rỗng → giữ nguyên đường tương đối (hành vi cũ). */
 export function apiUrl(path: string): string {
-  return current.apiBase ? `${current.apiBase}${path}` : path;
+  return apiUrlFor(current, path);
 }
 
 /** Header auth — RỖNG khi không có token (app thường dùng cookie, không đổi gì). */
 export function authHeaders(): Record<string, string> {
-  return current.token ? { Authorization: `Bearer ${current.token}` } : {};
+  return authHeadersFor(current);
 }
 
 /**
@@ -72,11 +108,5 @@ export function authHeaders(): Record<string, string> {
  * tầng fetch, đừng đoán thay người dùng).
  */
 export function isCrossOrigin(): boolean {
-  if (!current.apiBase) return false;
-  if (typeof window === 'undefined' || !window.location) return false;
-  try {
-    return new URL(current.apiBase, window.location.href).origin !== window.location.origin;
-  } catch {
-    return false;
-  }
+  return isCrossOriginFor(current);
 }

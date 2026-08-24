@@ -2,7 +2,7 @@
 // Success = resource trần (không bọc {success,data}); error = 4-field {code,message,hint,retryable}.
 // Auth: S1 bypass (D-13/task T1-4 cho phép bypass + ghi deviation) — không gắn JWT header ở đây.
 
-import { apiUrl, authHeaders } from './runtimeConfig';
+import { apiUrlFor, authHeadersFor, getRuntimeConfig, type RuntimeConfig } from './runtimeConfig';
 import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
 export class ApiRequestError extends Error {
@@ -17,17 +17,20 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  // S24 T24-4: apiUrl/authHeaders đến từ runtimeConfig — app thường KHÔNG set gì → apiUrl trả
-  // ĐÚNG path cũ và authHeaders trả {} ⇒ hành vi không đổi một ly. Chỉ widget nhúng mới set.
-  const res = await fetch(apiUrl(path), {
+// S27 T27-2 (per-root config): `request` nhận CFG theo lời gọi thay vì đọc biến module-global.
+// `getCfg` là HÀM chứ không phải giá trị — client mặc định phải đọc config TẠI THỜI ĐIỂM GỌI
+// (app thường không set gì, nhưng widget cũ vẫn có thể setRuntimeConfig giữa chừng); snapshot lúc
+// tạo client sẽ đóng băng nhầm.
+async function request<T>(getCfg: () => RuntimeConfig, path: string, init?: RequestInit): Promise<T> {
+  const cfg = getCfg();
+  const res = await fetch(apiUrlFor(cfg, path), {
     ...init,
     // JWT qua cookie (CONTRACT §1 · streaming-sse §4 — EventSource không set custom header,
     // nên cả REST dùng cookie cho nhất quán). S1 có thể bypass auth (deviation), header sẵn.
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...authHeaders(),
+      ...authHeadersFor(cfg),
       ...(init?.headers ?? {}),
     },
   });
@@ -48,12 +51,15 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-export const apiClient = {
+/** Tạo client gắn với MỘT nguồn config. Mỗi root nhúng có client riêng ⇒ 2 widget khác
+ *  apiBase/token không còn giẫm nhau (giới hạn "một cấu hình cho cả trang" của phase 2a). */
+export function createApiClient(getCfg: () => RuntimeConfig) {
+  return {
   // Authenticate with username/password; server sets httponly JWT cookie on success.
   // login: cookie httponly shb_token do server set (credentials:'include' → browser tự lưu +
   // gửi lại mọi call sau, gồm EventSource withCredentials). CONTRACT §1.
   login(username: string, password: string): Promise<LoginResult> {
-    return request<LoginResult>('/api/auth/login', {
+    return request<LoginResult>(getCfg, '/api/auth/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
@@ -63,7 +69,7 @@ export const apiClient = {
   // đăng xuất THẬT (T11-x): POST /api/auth/logout → server delete_cookie shb_token. Sau đó reload =
   // anon (/me 401 → Landing). KHÁC "set anon client-side" cũ (cookie sống → reload tự vào lại = bug).
   logout(): Promise<void> {
-    return request<void>('/api/auth/logout', { method: 'POST' });
+    return request<void>(getCfg, '/api/auth/logout', { method: 'POST' });
   },
 
   // Register a new customer account; returns auth result and sets cookie (auto-login).
@@ -72,7 +78,7 @@ export const apiClient = {
   register(username: string, password: string, email?: string): Promise<LoginResult> {
     const body: { username: string; password: string; email?: string } = { username, password };
     if (email) body.email = email;
-    return request<LoginResult>('/api/auth/register', {
+    return request<LoginResult>(getCfg, '/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -84,7 +90,7 @@ export const apiClient = {
   // Map từ TOP-LEVEL (có owner_id — role customer/admin/user); fallback `user` wrap nếu server cũ
   // chỉ trả wrap (owner_id thiếu → null, không crash — defensive D-56).
   async me(): Promise<{ user: AuthUser }> {
-    const p = await request<{ username?: string; role?: string; owner_id?: string | null; user?: AuthUser }>('/api/me');
+    const p = await request<{ username?: string; role?: string; owner_id?: string | null; user?: AuthUser }>(getCfg, '/api/me');
     const username = p.username ?? p.user?.username ?? '';
     const role = (p.role ?? p.user?.role ?? 'user') as AuthUser['role'];
     const owner_id = p.owner_id ?? null;
@@ -94,13 +100,13 @@ export const apiClient = {
   // List enabled auth providers so the UI shows only available login buttons.
   // providers (public): FE render đúng nút login. Google bật = server đủ env (bool-only).
   getAuthProviders(): Promise<{ password: boolean; google: boolean }> {
-    return request<{ password: boolean; google: boolean }>('/api/auth/providers');
+    return request<{ password: boolean; google: boolean }>(getCfg, '/api/auth/providers');
   },
 
   // S19 T19-3 — cửa OTP email cho khách (D-56 persona, song song Google). Request LUÔN {ok:true}
   // với email đúng format (chống enumeration — server-side, FE không suy diễn gì thêm).
   otpRequest(email: string): Promise<{ ok: true }> {
-    return request<{ ok: true }>('/api/auth/otp/request', {
+    return request<{ ok: true }>(getCfg, '/api/auth/otp/request', {
       method: 'POST',
       body: JSON.stringify({ email }),
     });
@@ -109,7 +115,7 @@ export const apiClient = {
   // verify OK → {token, user} + cookie set sẵn (y login). Mọi lý do fail (hết hạn/sai/dùng rồi/
   // vượt attempt-cap) collapse về CÙNG error 401 otp_invalid ở BE (T19-1) — FE không phân biệt lại.
   otpVerify(email: string, code: string): Promise<LoginResult> {
-    return request<LoginResult>('/api/auth/otp/verify', {
+    return request<LoginResult>(getCfg, '/api/auth/otp/verify', {
       method: 'POST',
       body: JSON.stringify({ email, code }),
     });
@@ -117,7 +123,7 @@ export const apiClient = {
 
   // List conversations visible to the current user (server-scoped by role).
   listConversations(): Promise<Conversation[]> {
-    return request<Conversation[]>('/api/conversations');
+    return request<Conversation[]>(getCfg, '/api/conversations');
   },
 
   // Create a conversation; optional provider/model pin the LLM for every turn in it.
@@ -130,7 +136,7 @@ export const apiClient = {
     if (provider) body.provider = provider;
     if (model) body.model = model;
     if (surface) body.surface = surface;
-    return request<Conversation>('/api/conversations', {
+    return request<Conversation>(getCfg, '/api/conversations', {
       method: 'POST',
       body: JSON.stringify(body),
     });
@@ -140,7 +146,7 @@ export const apiClient = {
   // PATCH /api/conversations/{id}. Đổi title = rename ca; đổi provider/model = lượt CHAT sau đi model
   // mới (per-turn switch). Ca đang running → BE trả 409 (không đổi giữa lượt). Trả conv đã cập nhật.
   updateConversation(id: string, patch: { title?: string; provider?: string; model?: string }): Promise<Conversation> {
-    return request<Conversation>(`/api/conversations/${id}`, {
+    return request<Conversation>(getCfg, `/api/conversations/${id}`, {
       method: 'PATCH',
       body: JSON.stringify(patch),
     });
@@ -149,19 +155,19 @@ export const apiClient = {
   // Delete a conversation. S15 T15-3. DELETE /api/conversations/{id}. 409 hai loại: phiếu pending
   // chưa quyết / ca đang chạy (BE trả message hint 4-field → FE hiện). 200/204 = xoá xong.
   deleteConversation(id: string): Promise<void> {
-    return request<void>(`/api/conversations/${id}`, { method: 'DELETE' });
+    return request<void>(getCfg, `/api/conversations/${id}`, { method: 'DELETE' });
   },
 
   // Fetch full conversation state (messages, tasks, cards) — source of truth on reload.
   getConversation(id: string): Promise<ConversationFullState> {
-    return request<ConversationFullState>(`/api/conversations/${id}`);
+    return request<ConversationFullState>(getCfg, `/api/conversations/${id}`);
   },
 
   // Admin decision on an approval ticket (approve/reject) by approval_id.
   // admin quyết phiếu (T3-2 · CONTRACT §11). id = card.approval_id (phiếu vỏ-inject).
   // decision CHỐT "approved"|"rejected" (backend T3-2). Response 200 approval row trần; 409 already_decided.
   decideApproval(id: string, decision: 'approved' | 'rejected', reason: string): Promise<unknown> {
-    return request<unknown>(`/api/approvals/${id}/decide`, {
+    return request<unknown>(getCfg, `/api/approvals/${id}/decide`, {
       method: 'POST',
       body: JSON.stringify({ decision, reason }),
     });
@@ -170,37 +176,37 @@ export const apiClient = {
   // List approval tickets by status (admin approval queue).
   // list phiếu (approval queue Control Tower — admin). CONTRACT §11.
   listApprovals(status = 'pending'): Promise<ApprovalRow[]> {
-    return request<ApprovalRow[]>(`/api/approvals?status=${encodeURIComponent(status)}`);
+    return request<ApprovalRow[]>(getCfg, `/api/approvals?status=${encodeURIComponent(status)}`);
   },
 
   // Query the system-wide tool-call audit log with optional filters.
   // audit toàn hệ + filter (Control Tower audit view). filters: conv_id/task_id/tool/actor.
   auditFiltered(filters: Record<string, string> = {}): Promise<AuditRow[]> {
     const qs = new URLSearchParams(filters).toString();
-    return request<AuditRow[]>(`/api/audit${qs ? `?${qs}` : ''}`);
+    return request<AuditRow[]>(getCfg, `/api/audit${qs ? `?${qs}` : ''}`);
   },
 
   // List providers and their models for the model picker.
   // model/provider list (dropdown D-45b).
   getModels(): Promise<ModelsResponse> {
-    return request<ModelsResponse>('/api/models');
+    return request<ModelsResponse>(getCfg, '/api/models');
   },
 
   // Dashboard counters for the admin overview tab (window=24h|7d|30d — S16 unified).
   // stats tab Tổng quan: approvals/assessments/conversations + delta + spark 24-bucket (T16-2).
   getStats(window: StatsWindow = '24h'): Promise<StatsResponse> {
-    return request<StatsResponse>(`/api/stats?window=${encodeURIComponent(window)}`);
+    return request<StatsResponse>(getCfg, `/api/stats?window=${encodeURIComponent(window)}`);
   },
 
   // S16 T16-3: cost & vận hành AI (contract). cost_estimated=true → provider ngoài "ước tính".
   getCost(window: StatsWindow = '24h'): Promise<CostResponse> {
-    return request<CostResponse>(`/api/stats/cost?window=${encodeURIComponent(window)}`);
+    return request<CostResponse>(getCfg, `/api/stats/cost?window=${encodeURIComponent(window)}`);
   },
 
   // S16 T16-3: cost-trend long-format (buckets[].series{name:cost}) — FE pivot sang wide cho recharts.
   getCostTrend(window: StatsWindow, bucket: 'hour' | 'day', groupBy: 'model' | 'role'): Promise<CostTrendResponse> {
     const qs = new URLSearchParams({ window, bucket, group_by: groupBy });
-    return request<CostTrendResponse>(`/api/stats/cost-trend?${qs.toString()}`);
+    return request<CostTrendResponse>(getCfg, `/api/stats/cost-trend?${qs.toString()}`);
   },
 
   // List credit assessments (newest-first, cap 100) for the AI-reasoning panel.
@@ -210,14 +216,14 @@ export const apiClient = {
     if (owner) qs.set('owner', owner);
     if (limit) qs.set('limit', String(limit));
     const s = qs.toString();
-    return request<Assessment[]>(`/api/assessments${s ? `?${s}` : ''}`);
+    return request<Assessment[]>(getCfg, `/api/assessments${s ? `?${s}` : ''}`);
   },
 
   // Submit a customer intake form; creates the customer profile on success.
   // khách nộp hồ sơ form (D-57 T9-3) → 200 {owner_id, customer_created}. 400 missing_fields/bad_income
   // · 409 form_already_submitted · 404 (đều 4-field).
   submitForm(convId: string, cardId: string, values: Record<string, string>): Promise<FormSubmitResult> {
-    return request<FormSubmitResult>(`/api/conversations/${convId}/form-submit`, {
+    return request<FormSubmitResult>(getCfg, `/api/conversations/${convId}/form-submit`, {
       method: 'POST',
       body: JSON.stringify({ card_id: cardId, values }),
     });
@@ -226,13 +232,13 @@ export const apiClient = {
   // Fetch customer notifications for the bell (404 while the endpoint is not yet deployed).
   // bell thông báo khách (D-57 T9-3 · T9-2). Server T9-2 chưa lên → 404 (bell ẩn im, hook lo).
   getNotifications(): Promise<NotificationItem[]> {
-    return request<NotificationItem[]>('/api/notifications');
+    return request<NotificationItem[]>(getCfg, '/api/notifications');
   },
 
   // Run the single-agent vs multi-agent comparison (long-running ~90s).
   // compare single vs multi-agent (deliverable #5). Chạy DÀI ~90s → FE loading rõ. body {question}.
   runCompare(question: string): Promise<CompareResult> {
-    return request<CompareResult>('/api/compare', {
+    return request<CompareResult>(getCfg, '/api/compare', {
       method: 'POST',
       body: JSON.stringify({ question }),
     });
@@ -241,19 +247,19 @@ export const apiClient = {
   // Fetch persisted tool-call trace for a whole conversation (rehydrate on reload).
   // trace history toàn ca (TraceBlock reload T4-2): GET /api/audit?conv_id → tool_calls persist.
   auditByConv(convId: string): Promise<AuditRow[]> {
-    return request<AuditRow[]>(`/api/audit?conv_id=${encodeURIComponent(convId)}`);
+    return request<AuditRow[]>(getCfg, `/api/audit?conv_id=${encodeURIComponent(convId)}`);
   },
 
   // Fetch persisted tool-call trace for a single sub-agent task (newest-first).
   // trace history 1 sub (SubAgentView T4-3): GET /api/audit?task_id → tool_calls persist newest-first.
   auditByTask(taskId: string): Promise<AuditRow[]> {
-    return request<AuditRow[]>(`/api/audit?task_id=${encodeURIComponent(taskId)}`);
+    return request<AuditRow[]>(getCfg, `/api/audit?task_id=${encodeURIComponent(taskId)}`);
   },
 
   // Cancel a running sub-agent task by task_id.
   // huỷ 1 sub đang chạy (T4-3 · POST interrupt — BE chốt shape). target=task_id. 200 {cancelled} · 404/409.
   interruptTask(convId: string, taskId: string): Promise<unknown> {
-    return request<unknown>(`/api/conversations/${convId}/interrupt`, {
+    return request<unknown>(getCfg, `/api/conversations/${convId}/interrupt`, {
       method: 'POST',
       body: JSON.stringify({ target: taskId }),
     });
@@ -262,27 +268,34 @@ export const apiClient = {
   // S23 T23-1a — tờ khai quyền đội agent, DẪN XUẤT TỪ CODE (không hardcode phía BE). Chỉ đọc,
   // không tham số. 2 mặt FE đọc chung endpoint này: bảng đầy đủ (Control Tower) + bản gọn khách.
   getAgentSurface(): Promise<AgentSurface> {
-    return request<AgentSurface>('/api/agent-surface');
+    return request<AgentSurface>(getCfg, '/api/agent-surface');
   },
 
   // S26 T26-2 — sổ đối chiếu bóng: máy đề xuất X, người quyết Y, trùng bao nhiêu %. Admin.
   // Không tham số; mẫu số (comparable_rows) + các rổ loại trừ nằm ngay trong response.
   getShadowAgreement(): Promise<ShadowAgreementResponse> {
-    return request<ShadowAgreementResponse>('/api/stats/shadow-agreement');
+    return request<ShadowAgreementResponse>(getCfg, '/api/stats/shadow-agreement');
   },
 
   // S23 T23-9 — kể lại câu chuyện 1 hồ sơ/biên nhận cho thanh tra/hậu kiểm (BE T23-8). key = mã hồ
   // sơ (vd APP08) hoặc mã biên nhận (vd RC-2026-100004) — cùng 1 endpoint, BE tự nhận dạng. 404
   // 4-field khi không tìm thấy.
   getAuditStory(key: string): Promise<AuditStory> {
-    return request<AuditStory>(`/api/audit/story/${encodeURIComponent(key)}`);
+    return request<AuditStory>(getCfg, `/api/audit/story/${encodeURIComponent(key)}`);
   },
 
   // Send a user message into a conversation (202; streamed reply arrives via SSE).
   sendChat(id: string, content: string): Promise<void> {
-    return request<void>(`/api/conversations/${id}/chat`, {
-      method: 'POST',
-      body: JSON.stringify({ content }),
-    });
-  },
-};
+      return request<void>(getCfg, `/api/conversations/${id}/chat`, {
+        method: 'POST',
+        body: JSON.stringify({ content }),
+      });
+    },
+  };
+}
+
+/** Client MẶC ĐỊNH của app chính — đọc runtimeConfig toàn cục y như trước T27-2.
+ *  Giữ export này để 0 file gọi nào phải sửa. */
+export const apiClient = createApiClient(getRuntimeConfig);
+
+export type ApiClient = ReturnType<typeof createApiClient>;

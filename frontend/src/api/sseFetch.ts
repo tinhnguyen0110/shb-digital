@@ -16,10 +16,11 @@
 // dòng `data:` nối bằng '\n'. Bỏ qua `event:`/`id:`/`retry:` — backend gửi ping bằng DATA-frame
 // (D-54), không dùng named event, nên không cần xử. Dòng bắt đầu bằng ':' là comment → bỏ.
 
-import { apiUrl, authHeaders } from './runtimeConfig';
+import { apiUrlFor, authHeadersFor, getRuntimeConfig, type RuntimeConfig } from './runtimeConfig';
 import type { MinimalEventSource } from './mock';
 
-export function fetchEventSource(convId: string): MinimalEventSource {
+// S27 T27-2: nhận config theo lời gọi. Bỏ trống → đọc global (hành vi cũ, app chính không đổi).
+export function fetchEventSource(convId: string, cfg: RuntimeConfig = getRuntimeConfig()): MinimalEventSource {
   const ctrl = new AbortController();
   let closed = false;
 
@@ -39,10 +40,10 @@ export function fetchEventSource(convId: string): MinimalEventSource {
 
   (async () => {
     try {
-      const res = await fetch(apiUrl(`/api/conversations/${convId}/sse`), {
+      const res = await fetch(apiUrlFor(cfg, `/api/conversations/${convId}/sse`), {
         method: 'GET',
         credentials: 'include',
-        headers: { Accept: 'text/event-stream', ...authHeaders() },
+        headers: { Accept: 'text/event-stream', ...authHeadersFor(cfg) },
         signal: ctrl.signal,
       });
       // 401/403/404… → coi như lỗi kết nối; useConversationSSE tự backoff-reconnect (không tự ý

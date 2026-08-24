@@ -16,8 +16,9 @@
 //     sai chỗ; đây là deviation CÓ CHỦ Ý, ghi ở báo cáo.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { conversationApi } from '../api';
-import { getRuntimeConfig, isCrossOrigin } from '../api/runtimeConfig';
+// S27 T27-2: API + config lấy theo ROOT (context), không đọc biến toàn cục nữa → 2 widget khác
+// apiBase/token trên cùng trang không còn giẫm nhau.
+import { useApi, useApiConfig, useIsCrossOrigin } from '../api/ApiContext';
 import { clearConvId, loadConvId, saveConvId } from './convStore';
 import { useConversationSSE } from '../hooks/useConversationSSE';
 import { Composer } from '../components/Composer';
@@ -45,11 +46,15 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
   const [streaming, setStreaming] = useState<StreamingBubble | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // S27 T27-3: bề mặt của ca đang gắn, nếu KHÁC 'embed' (null = không cảnh báo)
+  const [surfaceNote, setSurfaceNote] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const conversationApi = useApi();
+  const apiConfig = useApiConfig();
 
   // Chặn SỚM và NÓI RÕ: BE chưa có CORS (đo 24/8) → apiBase khác origin thì trình duyệt chặn.
   // Thà báo thẳng còn hơn để người nhúng nhìn widget im lặng rồi đoán (D-128).
-  const crossOrigin = isCrossOrigin();
+  const crossOrigin = useIsCrossOrigin();
 
   useEffect(() => {
     if (crossOrigin) { setBooting(false); return; }
@@ -73,7 +78,7 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
     if (!hasToken && !user) return; // chưa đăng nhập thì chưa gắn ca
     if (convId) return; // đã có ca rồi
 
-    const base = getRuntimeConfig().apiBase;
+    const base = apiConfig.apiBase;
     const restored = hostConvId ? null : loadConvId(base);
     const target = hostConvId ?? restored;
     if (!target) return;
@@ -86,6 +91,20 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
         setConvId(target);
         setMessages(state.messages ?? []);
         saveConvId(base, target); // gia hạn TTL khi thật sự dùng lại được
+        // S27 T27-3 — ca gắn vào có thể thuộc BỀ MẶT KHÁC. `surface` nằm LỒNG trong
+        // `conversation` (D-149), không ở top-level của full-state.
+        // Bề mặt là thuộc tính lúc SINH ca, không sửa được ⇒ ca 'full' hiển thị trong widget thì
+        // trợ lý vẫn dùng prompt của bản đầy đủ và có thể mời khách "xem tờ trình trên canvas" —
+        // thứ KHÔNG TỒN TẠI ở đây. Báo 1 dòng để khách khỏi đi tìm; KHÔNG chặn dùng.
+        //
+        // CHỈ cảnh báo khi surface BIẾT CHẮC và khác 'embed'. Thiếu/null (server cũ, cột chưa
+        // backfill) → IM: suy "thiếu ⇒ full" là khẳng định từ dữ liệu không có, đúng thứ D-128 cấm;
+        // mà cảnh báo này là tiện ích chứ không phải cảnh báo an toàn, nên chưa biết thì đừng đoán.
+        // Đọc qua `string | undefined` chứ KHÔNG tin kiểu khai `'full'|'embed'`: kiểu là LỜI KHAI
+        // của hợp đồng, không phải bảo đảm lúc chạy — server cũ trả thiếu, hoặc BE thêm giá trị
+        // thứ ba, thì cái khai đó thành nói dối (đúng bài `tables_possibly_incomplete` S23).
+        const surface = state.conversation?.surface as string | undefined;
+        setSurfaceNote(typeof surface === 'string' && surface !== '' && surface !== 'embed' ? surface : null);
       })
       .catch(() => {
         if (!alive) return;
@@ -158,7 +177,7 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
         .then((id) => {
           // Gia hạn TTL ở MỖI lần gửi: mốc 30' đếm từ lần chạm cuối, không phải từ lúc tạo ca —
           // đang trò chuyện dở mà bị cắt vì "ca tạo quá 30 phút" là đúng thứ cần tránh.
-          saveConvId(getRuntimeConfig().apiBase, id);
+          saveConvId(apiConfig.apiBase, id);
           setMessages((prev) =>
             upsertById(prev, {
               id: `local_${Date.now()}`, conv_id: id, ts: new Date().toISOString(), sender: 'user', content: text,
@@ -201,6 +220,12 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
 
   return (
     <Shell title={title} theme={theme} who={user?.username}>
+      {surfaceNote && (
+        <div className="shb-embed__note" data-testid="embed-surface-note">
+          Ca này thuộc bề mặt đầy đủ ({surfaceNote}) — một số hướng dẫn của trợ lý có thể nhắc tới
+          màn hình không có ở đây. Vẫn trò chuyện bình thường được.
+        </div>
+      )}
       <div className="shb-embed__messages" ref={scrollRef} data-testid="embed-messages">
         {messages.length === 0 && !streaming && (
           <div className="shb-embed__hint">Hỏi một câu để bắt đầu — ví dụ “Tôi muốn vay mua nhà, cần gì?”.</div>
@@ -231,6 +256,7 @@ function Shell({ title, who, theme = 'auto', children }: { title: string; who?: 
 
 // Form OTP gọn — gọi ĐÚNG 2 endpoint sẵn có, không cửa auth mới (plan cấm).
 function OtpLogin({ onDone }: { onDone: (u: AuthUser) => void }) {
+  const conversationApi = useApi(); // S27 T27-2: cùng bộ API với root cha, không phải singleton
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -252,7 +278,7 @@ function OtpLogin({ onDone }: { onDone: (u: AuthUser) => void }) {
     setBusy(true); setErr(null);
     conversationApi
       .otpVerify(email.trim(), code.trim())
-      .then((r) => onDone(r.user))
+      .then((r: { user: AuthUser }) => onDone(r.user))
       .catch((e: unknown) => setErr(describeError(e, 'Mã không đúng hoặc đã hết hạn.')))
       .finally(() => setBusy(false));
   };

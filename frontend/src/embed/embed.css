@@ -84,3 +84,12 @@
   font: inherit; font-size: 11.5px; color: var(--mute); background: none; border: none;
   cursor: pointer; text-decoration: underline; padding: 0; align-self: flex-start;
 }
+
+/* S27 T27-3 — dòng nhắc "ca thuộc bề mặt khác". KHÔNG dùng tông lỗi (không phải lỗi, không chặn
+   gì), nhưng cũng không mờ tới mức bỏ qua được: khách cần biết vì sao trợ lý nhắc tới một màn
+   hình họ không thấy. */
+.shb-embed__note {
+  margin: 8px 12px 0; padding: 8px 11px; font-size: 11.5px; line-height: 1.55;
+  color: var(--dim); background: var(--bg2); border: 1px solid var(--bd);
+  border-left: 3px solid var(--warn); border-radius: 8px;
+}

@@ -9,10 +9,10 @@
 // =false trước `npm run test` để test bắn API thật (đường cho e2e sau này).
 // Mọi report/log PHẢI khai trạng thái cờ này (CLAUDE.md nghề FE — mock sau CỜ ENV tắt-được).
 
-import { apiClient, ApiRequestError } from './client';
+import { createApiClient, ApiRequestError } from './client';
 import { createMockEventSource, mockBackend, type MinimalEventSource } from './mock';
 import { mockGetAgentSurface, mockGetAuditStory, mockGetShadowAgreement } from './mockData';
-import { apiUrl, getRuntimeConfig } from './runtimeConfig';
+import { apiUrlFor, getRuntimeConfig, type RuntimeConfig } from './runtimeConfig';
 import { fetchEventSource } from './sseFetch';
 import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
@@ -176,11 +176,11 @@ const mockApi: ConversationApi = {
 
 // Open the real SSE stream and adapt DOM EventSource to the MinimalEventSource shape.
 // wrap DOM EventSource → MinimalEventSource (bỏ event-arg, chỉ chuyển .data + tín hiệu open/error).
-function browserEventSource(convId: string): MinimalEventSource {
+function browserEventSourceWith(cfg: RuntimeConfig, convId: string): MinimalEventSource {
   // S24 T24-4: có token (widget nhúng) → PHẢI đi fetch-stream, vì EventSource không set được
   // header Authorization. Không token (app thường) → EventSource + cookie y như cũ, không đổi.
-  if (getRuntimeConfig().token) return fetchEventSource(convId);
-  const src = new EventSource(apiUrl(`/api/conversations/${convId}/sse`), { withCredentials: true });
+  if (cfg.token) return fetchEventSource(convId, cfg);
+  const src = new EventSource(apiUrlFor(cfg, `/api/conversations/${convId}/sse`), { withCredentials: true });
   const es: MinimalEventSource = {
     onopen: null,
     onmessage: null,
@@ -195,40 +195,54 @@ function browserEventSource(convId: string): MinimalEventSource {
   return es;
 }
 
-// Real REST implementation — delegates to apiClient plus the browser SSE adapter.
-const realApi: ConversationApi = {
-  login: apiClient.login,
-  register: apiClient.register,
-  otpRequest: apiClient.otpRequest,
-  otpVerify: apiClient.otpVerify,
-  logout: apiClient.logout,
-  me: apiClient.me,
-  getAuthProviders: apiClient.getAuthProviders,
-  listConversations: apiClient.listConversations,
-  createConversation: apiClient.createConversation,
-  updateConversation: apiClient.updateConversation,
-  deleteConversation: apiClient.deleteConversation,
-  getConversation: apiClient.getConversation,
-  sendChat: apiClient.sendChat,
-  decideApproval: apiClient.decideApproval,
-  auditByConv: apiClient.auditByConv,
-  auditByTask: apiClient.auditByTask,
-  interruptTask: apiClient.interruptTask,
-  listApprovals: apiClient.listApprovals,
-  auditFiltered: apiClient.auditFiltered,
-  getModels: apiClient.getModels,
-  runCompare: apiClient.runCompare,
-  getStats: apiClient.getStats,
-  getCost: apiClient.getCost,
-  getCostTrend: apiClient.getCostTrend,
-  listAssessments: apiClient.listAssessments,
-  submitForm: apiClient.submitForm,
-  getNotifications: apiClient.getNotifications,
-  getAgentSurface: apiClient.getAgentSurface,
-  getAuditStory: apiClient.getAuditStory,
-  getShadowAgreement: apiClient.getShadowAgreement,
-  openEventSource: browserEventSource,
-};
+// S27 T27-2: dựng bộ API REST gắn với MỘT config (per-root). `conversationApi` mặc định vẫn là
+// bản đọc-global → app chính + mọi test cũ không đổi một ly.
+function createRealApi(getCfg: () => RuntimeConfig): ConversationApi {
+  const c = createApiClient(getCfg);
+  return {
+    login: c.login,
+    register: c.register,
+    otpRequest: c.otpRequest,
+    otpVerify: c.otpVerify,
+    logout: c.logout,
+    me: c.me,
+    getAuthProviders: c.getAuthProviders,
+    listConversations: c.listConversations,
+    createConversation: c.createConversation,
+    updateConversation: c.updateConversation,
+    deleteConversation: c.deleteConversation,
+    getConversation: c.getConversation,
+    sendChat: c.sendChat,
+    decideApproval: c.decideApproval,
+    auditByConv: c.auditByConv,
+    auditByTask: c.auditByTask,
+    interruptTask: c.interruptTask,
+    listApprovals: c.listApprovals,
+    auditFiltered: c.auditFiltered,
+    getModels: c.getModels,
+    runCompare: c.runCompare,
+    getStats: c.getStats,
+    getCost: c.getCost,
+    getCostTrend: c.getCostTrend,
+    listAssessments: c.listAssessments,
+    submitForm: c.submitForm,
+    getNotifications: c.getNotifications,
+    getAgentSurface: c.getAgentSurface,
+    getAuditStory: c.getAuditStory,
+    getShadowAgreement: c.getShadowAgreement,
+    openEventSource: (convId: string) => browserEventSourceWith(getCfg(), convId),
+  };
+}
+
+/** Bộ API mặc định (đọc runtimeConfig toàn cục) — app chính dùng cái này, y như trước. */
+const realApi: ConversationApi = createRealApi(getRuntimeConfig);
+
+/** S27 T27-2: dựng bộ API cho MỘT instance nhúng, mang config riêng của nó.
+ *  Mock mode vẫn dùng chung mockBackend (mock không có khái niệm apiBase/token). */
+export function createConversationApi(getCfg: () => RuntimeConfig): ConversationApi {
+  return USE_MOCK_API ? mockApi : createRealApi(getCfg);
+}
+
 
 // The single backend gateway the app imports — mock or real depending on the env flag.
 export const conversationApi: ConversationApi = USE_MOCK_API ? mockApi : realApi;

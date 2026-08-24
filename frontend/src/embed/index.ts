@@ -16,7 +16,9 @@
 import { StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { createElement } from 'react';
-import { normalizeApiBase, setRuntimeConfig, resetRuntimeConfig } from '../api/runtimeConfig';
+import { makeRuntimeConfig, type RuntimeConfig } from '../api/runtimeConfig';
+import { createConversationApi } from '../api';
+import { ApiProvider, type ApiRuntime } from '../api/ApiContext';
 import { EmbedChat, type EmbedTheme } from './EmbedChat';
 import './embed.css';
 
@@ -66,8 +68,7 @@ function resolveEl(el: string | HTMLElement): HTMLElement {
 // có chủ ý, vì mất cảnh báo xung đột cấu hình nguy hơn nhiều (xem comment guard bên dưới).
 interface Instance {
   root: Root;
-  apiBase: string;
-  token: string | null;
+  config: RuntimeConfig; // config RIÊNG của instance này (S27 T27-2) — không còn dùng chung cả trang
 }
 const instances = new Map<HTMLElement, Instance>();
 
@@ -82,60 +83,48 @@ export function mount(opts: MountOptions): MountHandle {
     throw new Error(`[ShbAssistant] theme="${String(opts.theme)}" không hợp lệ. Chỉ nhận: ${VALID_THEMES.join(' | ')}.`);
   }
 
-  const wantApiBase = normalizeApiBase(opts.apiBase ?? '');
-  const wantToken = opts.token ?? null;
+  // S27 T27-2 — PER-ROOT CONFIG. Mỗi instance mang config của chính nó và dựng bộ API riêng;
+  // không còn biến toàn cục nào để mount sau ghi đè mount trước. Vì vậy guard "khác cấu hình →
+  // NÉM" của phase 2a ĐÃ GỠ: nó tồn tại chỉ để chặn cái giẫm chân đó, giờ cái giẫm không còn.
+  // (Hành vi single-instance và nhiều-instance-cùng-cấu-hình giữ NGUYÊN.)
+  const config = makeRuntimeConfig({ apiBase: opts.apiBase, token: opts.token });
 
-  // GUARD ĐA-INSTANCE (S25). `apiBase`/`token` hiện là cấu hình DÙNG CHUNG cả trang: mount sau ghi
-  // đè mount trước ⇒ widget cũ âm thầm bắn request sang backend/danh tính của widget mới. Widget
-  // vẫn hiện, vẫn gõ được — hỏng mà trông bình thường, đúng loại nguy nhất (D-128).
-  // Nhiều instance CÙNG cấu hình thì vô hại → cho chạy. KHÁC cấu hình → chết TO ngay tại mount.
-  // (Muốn mỗi widget một backend/danh tính = per-root config, phase 3.)
-  //
-  // ⚠️ GUARD PHẢI CHẠY TRƯỚC KHI ĐỘNG VÀO BẤT CỨ THỨ GÌ. Bản đầu gỡ instance-tại-chỗ trước rồi mới
-  // kiểm → lời gọi mount BỊ TỪ CHỐI vẫn kịp phá widget đang chạy ở node đó (đo được: còn 2 instance
-  // thay vì 3). Ném lỗi là đúng; ném lỗi mà vẫn để lại đống đổ nát thì không — mount hỏng phải để
-  // trang y nguyên như trước khi gọi.
-  // Instance NGAY TẠI `host` không tính vào xung đột: đó là thay-thế-tại-chỗ, không phải thêm cái mới.
-  for (const [el, inst] of instances) {
-    if (el === host) continue;
-    if (inst.apiBase !== wantApiBase || inst.token !== wantToken) {
-      throw new Error(
-        `[ShbAssistant] trang này đang có widget chạy với cấu hình khác ` +
-        `(apiBase="${inst.apiBase || '(cùng origin)'}", token=${inst.token ? 'có' : 'không'}). ` +
-        `Phase 2a dùng CHUNG một apiBase/token cho cả trang — nhiều widget phải cùng cấu hình. ` +
-        `Gỡ widget cũ bằng unmount() trước, hoặc dùng cùng apiBase/token.`,
-      );
-    }
-  }
-
-  // Qua guard rồi mới thay thế instance cũ tại chính node này.
+  // Thay thế tại chỗ: gỡ instance cũ ở đúng node này trước khi dựng cái mới.
   const existingHere = instances.get(host);
   if (existingHere) {
     existingHere.root.unmount();
     instances.delete(host);
   }
 
-  setRuntimeConfig({ apiBase: wantApiBase, token: wantToken });
+  const runtime: ApiRuntime = {
+    api: createConversationApi(() => config),
+    config,
+  };
 
   const root = createRoot(host);
-  instances.set(host, { root, apiBase: wantApiBase, token: wantToken });
+  instances.set(host, { root, config });
   root.render(
-    createElement(StrictMode, null, createElement(EmbedChat, {
-      title: opts.title,
-      hasToken: Boolean(opts.token),
-      convId: opts.convId,
-      theme: opts.theme ?? 'auto',
-    })),
+    createElement(
+      StrictMode,
+      null,
+      createElement(ApiProvider, {
+        value: runtime,
+        children: createElement(EmbedChat, {
+          title: opts.title,
+          hasToken: Boolean(opts.token),
+          convId: opts.convId,
+          theme: opts.theme ?? 'auto',
+        }),
+      }),
+    ),
   );
 
   return {
     unmount: () => {
       root.unmount();
       instances.delete(host);
-      // CHỈ dọn cấu hình khi gỡ instance CUỐI CÙNG. Trước đây reset vô điều kiện ⇒ gỡ 1 widget là
-      // xoá apiBase/token của những widget CÒN SỐNG trên trang (chúng lặng lẽ rơi về cùng-origin,
-      // mất token) — cùng họ bug với xung đột cấu hình ở mount.
-      if (instances.size === 0) resetRuntimeConfig();
+      // S27 T27-2: không còn cấu hình toàn cục để dọn — config chết cùng instance. Nhờ vậy cũng
+      // hết luôn cái bug cũ "gỡ 1 widget là xoá token của widget còn sống".
     },
   };
 }
