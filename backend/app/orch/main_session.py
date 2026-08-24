@@ -104,15 +104,15 @@ async def run_sub_turn(task: Task) -> dict[str, Any]:
         UserMessage,
     )
 
-    from app.orch.providers import conv_provider_env, conv_sub_model
+    from app.orch.providers import role_sub_route
 
-    # D-45b (c): sub cùng conv dùng provider CỦA CONV (nhất quán trải nghiệm). null → server-default.
+    # S20 T20-2: role_sub_route THAY 2 dòng resolve cũ (conv_provider_env + conv_sub_model) bằng
+    # 1 hàm trả CẢ CẶP — luật CẶP chống 502-wrap (model đọc sub_model của PROVIDER VỪA RESOLVE cho
+    # role, không phải provider gốc conv). D-45b (c) GIỮ NGUYÊN cho role KHÔNG khai role_models/env
+    # (chain cũ conv→default byte-for-byte, source='conv'/'default' — xem providers.role_sub_route).
     conv = await store.get_conversation(task.conv_id)
     _cprov = conv.get("provider") if conv else None
-    penv = conv_provider_env(_cprov)
-    # sub_model per-provider (yaml, optional): provider không map tên claude (local Ollama) khai
-    # sub_model → sub spawn model TỒN TẠI thay vì haiku alias (fix sub chết câm khi provider=local).
-    smodel = conv_sub_model(_cprov)
+    penv, smodel, route_source = role_sub_route(task.role, _cprov)
     brief = task.input or task.title
     client = ClaudeSDKClient(options=_build_sub_options(task, penv, smodel))
     text_parts: list[str] = []
@@ -148,6 +148,7 @@ async def run_sub_turn(task: Task) -> dict[str, Any]:
                 from app.orch import instrument
 
                 _m = instrument.extract_metrics(msg)
+                _m["route_source"] = route_source  # S20 T20-2 — "vì sao route này" (env-role/yaml-role/conv/default)
                 await store.save_task_metrics(task.id, _m)
                 instrument.log_turn(
                     conv_id=task.conv_id,
@@ -156,6 +157,7 @@ async def run_sub_turn(task: Task) -> dict[str, Any]:
                     model=smodel,
                     base_url=penv.get("ANTHROPIC_BASE_URL") if penv else None,
                     metrics=_m,
+                    route_source=route_source,
                 )
     finally:
         # flush tool_use chưa có result (output null) — append-only, vẫn ghi audit (§10).

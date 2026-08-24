@@ -495,9 +495,19 @@ async def set_conv_status(conv_id: str, status: str) -> None:
 
 def _save_task_metrics_sync(task_id: str, m: dict[str, Any]) -> None:
     """T16-1: UPDATE task với chỉ số THẬT từ ResultMessage (token/duration/model + cost jsonb).
-    Best-effort: id sai/lỗi → nuốt (không vỡ flow sub). Field None → cột NULL sạch (ADDITIVE)."""
+    Best-effort: id sai/lỗi → nuốt (không vỡ flow sub). Field None → cột NULL sạch (ADDITIVE).
+
+    S20 T20-2: `route_source` (debug "vì sao route này" từ `providers.role_sub_route` — xem
+    main_session.run_sub_turn) gộp vào CÙNG cột jsonb `cost` (KHÔNG thêm cột/migration mới —
+    cột này vốn đã là chỗ chứa 'phụ, không schema-critical' cho cost_usd; route_source đi cùng
+    khuôn). None → không ghi key đó (giữ jsonb gọn, không rác {"route_source": null})."""
     conn = psycopg2.connect(DATABASE_URL)
     try:
+        extra: dict[str, Any] = {}
+        if m.get("cost_usd") is not None:
+            extra["cost_usd"] = m["cost_usd"]
+        if m.get("route_source") is not None:
+            extra["route_source"] = m["route_source"]
         with conn.cursor() as cur:
             cur.execute(
                 "UPDATE tasks SET input_tokens=%s, output_tokens=%s, cache_read_tokens=%s, "
@@ -510,7 +520,7 @@ def _save_task_metrics_sync(task_id: str, m: dict[str, Any]) -> None:
                     m.get("cache_create_tokens"),
                     m.get("duration_ms"),
                     m.get("model"),
-                    json.dumps({"cost_usd": m["cost_usd"]}) if m.get("cost_usd") is not None else None,
+                    json.dumps(extra) if extra else None,
                     task_id,
                 ),
             )
