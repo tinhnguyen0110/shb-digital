@@ -1,5 +1,11 @@
 # Sprint hiện hành
 
+**Sprint 26 — ĐANG CHẠY** (kickoff 25/8 ~01:25, cron). Chuông cửa không ống dẫn: doorbell webhook
+5-field-không-PII cho phiếu pending (quyết định vẫn quay về phanh) · Tower ô shadow-agreement
+(mẫu số tự báo lên màn) · tách nốt agent_surface ≤400 · seed notes + ẩn chuỗi nhạy cảm lịch sử.
+Plan: plan_sprint_26.md.
+
+
 **Sprint 25 — ĐÓNG** (25/8 rạng sáng). Trả nợ có lãi: validate parity + 3-nhịp đồ-nghề (D-142/150)
 · conftest tự khai (D-147) · tách customer_wording (D-148) · surface presentation-only + shape-lock
 (D-146/149) · type_check hiện hình + H1#4 audit (D-143/144) · chặn rò lỗi ra khách (D-145) · embed
