@@ -1,6 +1,13 @@
 # Sprint hiện hành
 
-**Sprint 27 — ĐANG CHẠY** (kickoff 25/8 ~02:25, cron). Embed trưởng thành + demo-sẵn-sàng: tách
+**Sprint 27 — ĐÓNG** (25/8 ~04:15). Embed trưởng thành: per-root config (nợ S25 trả) + types.ts
+(nợ S23 trả) + cảnh báo lệch-surface + demo_preflight 13 mục + xử blocker OTP-env (D-157: chụp
+/proc trước kill). **BE 835/16/0 · FE 445.** Commit 29916dd→{{docs}}. **HẾT backlog tự-quyết —
+đội dừng tự-kickoff theo §7, chờ sếp**: loan_type ×2 · seed-notes ×2 · backup LAB · NGÀY DEMO
+(→ demo-hardening). D-156→D-158.
+
+
+**Sprint 27 — ĐÃ ĐÓNG, xem khối dưới** (kickoff 25/8 ~02:25, cron). Embed trưởng thành + demo-sẵn-sàng: tách
 types.ts · per-root config (phase 3a) · cảnh báo ca-lệch-surface · demo_preflight.py (runbook A
 thành 1 lệnh) · tổng duyệt 2 trạng thái. Plan: plan_sprint_27.md.
 

@@ -2103,3 +2103,46 @@
   tệ hơn cái nó sửa (khoá bằng `test_business_content_is_never_touched`, cố ý để `APP08`/
   `RC-2026-100004`/`L007` trong mẫu vì chúng viết HOA + có số, dễ bị regex tham lam bắt nhầm).
   **Cách đổi:** gỡ lời gọi `redact_messages` ở router là quay lại nguyên trạng.
+- **D-156 · `demo_preflight.py` — runbook giấy thành runbook MÁY; và luật "MANUAL không bao giờ làm
+  đỏ exit code"** (T27-4, 25/8) — **quyết gì:** `scripts/demo_preflight.py` chạy 1 lệnh, in 11 mục
+  `PASS/FAIL/MANUAL` kèm dòng "→ làm gì" chép-dán được; **exit code CHỈ tính mục máy-kiểm-được**.
+  **Vì sao MANUAL không đỏ:** OTP rate-limit và mồi-semantic không kiểm được từ ngoài, nên nếu
+  chúng làm đỏ thì preflight thành **đèn đỏ VĨNH VIỄN** — *"đèn luôn đỏ thì người ta học cách phớt
+  lờ nó, kể cả lúc nó đỏ thật"* (lead duyệt câu này). Đổi lại MANUAL in RÕ + đếm riêng ở cuối để
+  người còn phải tự trả lời. **Knob chính sách: IN GIÁ TRỊ, KHÔNG tự phán đúng/sai** — "đúng" phụ
+  thuộc KỊCH BẢN đêm diễn (có màn bật tier-2 hay không), máy không biết; chỉ FAIL khi knob THIẾU
+  (D-121: thiếu `auto_approve_min_vnd` là tắt câm tầng-1 auto).
+  **ĐÍNH CHÍNH một giả định của plan (đo được):** plan §T27-4 nói 3 file khoá LAB "không đụng DB" —
+  **SAI**, `test_hotfix_f2_f3.py` và `test_products_ops_port_t123.py` mang `requires_db`. Hệ quả
+  thật: DB hỏng → 3 test **skip** → còn `14 passed` → bản đầu script báo *"số test đã đổi"*, tức
+  **chỉ người-cầm-máy đi săn một cú lệch LAB KHÔNG TỒN TẠI đúng lúc họ cuống nhất**. Một thông điệp
+  đọc rất hợp lý mà trỏ sai nguyên nhân là thứ nguy nhất trong runbook. Nay phân biệt `skipped>0`
+  (→ "gần như chắc do DB, ĐỪNG săn lệch LAB trước khi loại trừ DB") với `0 skip mà số lệch` (→ số
+  test đổi thật), và đính chính ngay trong docstring để người sau không kế thừa giả định sai.
+  **Cách đổi:** thêm mục kiểm → thêm 1 hàm `check_*` + tên vào danh sách trong `main()`; muốn mục
+  MANUAL thành máy-kiểm thì phải có đường đo THẬT trước, đừng đổi bằng cách siết exit code.
+- **D-157 · Restart để đổi MỘT env phải CHỤP env tiến trình cũ trước khi kill, rồi dựng lại với
+  TRỌN BỘ** (blocker T27, 25/8) — **quyết gì:** trước khi `pkill`, chạy
+  `tr '\0' '\n' < /proc/<pid>/environ > /tmp/env-truoc-khi-kill.txt` (pid lấy từ `ss -ltnp`), dựng
+  lại với ĐỦ biến trong đó — **không chỉ biến mình định đổi**. **Vì sao:** vòng restart đổi-env ở
+  T26-5 nhiều khả năng chỉ trả lại biến nó đổi, làm rơi `FIXED_OTP_ACCOUNTS` → **mọi tài khoản
+  demo `@example.test` chết câm từ 01:27:12** mà `health`/`ready` vẫn XANH 4/4, nên không ai biết
+  cho tới khi frontend thử login. Mất một vòng điều tra vì triệu chứng ("pid đổi") gợi sai hướng:
+  `--reload` thay WORKER và giữ PARENT, nên pid-đổi là BÌNH THƯỜNG — không có "restart bí ẩn" nào
+  cả; server chỉ đơn giản chưa bao giờ có biến đó.
+  **Kèm 2 bài học hạ tầng đo được cùng lúc:**
+  ① `pkill -f uvicorn` **KHÔNG giết hết**: worker reload là `python -c from multiprocessing.spawn
+  import spawn_main …`, cmdline **không chứa chữ "uvicorn"** → nó sống sót, reparent về PPID 1 và
+  **giữ nguyên `:8888`** (đúng án D-74). Soát bằng `ss -ltnp` sau khi kill, đừng tin `pkill`.
+  ② **Hint không được chỉ vào con đường cũng đang chết**: `otp_channel_unavailable` mời *"dùng tài
+  khoản demo @example.test"* đúng lúc mọi tài khoản demo đã tắt — người vừa gõ đúng thứ hint bảo
+  dùng rồi bị từ chối sẽ quay ra tìm lỗi ở phía mình. Đã sửa thành hint bám trạng thái env
+  (`_otp_unavailable_hint`, 2 nhánh, có test cả hai chiều).
+  **Cách đổi:** khi `config.py` biết nạp `.env` thì đưa biến vào đó; **CHƯA nạp thì KHÔNG đưa** —
+  nửa-sự-thật (biến nằm trong `.env` mà không có tác dụng) còn tệ hơn thiếu hẳn (lead chốt).
+
+- **D-158 · Bổ sung D-140: "sang task kế" CHỈ được khai khi ĐÃ THỰC SỰ CHẠM VIỆC** (frontend tự
+  đúc 25/8 sau khi khai ý định rồi idle 55'): hai kiểu im lặng — đang-làm-không-artifact và
+  không-làm — trông y hệt nhau từ ngoài; khai ý định trước rồi mới làm là tự tạo khoảng im lặng
+  không ai kiểm được. **Cách đổi:** bỏ dòng này nếu có cơ chế heartbeat máy thay thế.
+
