@@ -17,6 +17,22 @@ cp .env.example .env
 # APP_URL=https://digital.tinhdev.com   (link CTA trong mail — prod domain)
 ```
 
+## 1b. Tài khoản test/demo — OTP email (tuỳ chọn, S19 T19-2)
+Cửa vào KHÁCH bằng email OTP (song song Google D-56) có 3 account GHIM cho tester/giám khảo đi
+TRỌN flow mà không cần SMTP thật — set `FIXED_OTP_ACCOUNTS` trong `.env` (mẫu ở `.env.example`):
+```
+FIXED_OTP_ACCOUNTS=tester@example.test=111111,khach-demo@example.test=222222,admin-demo@example.test=333333
+```
+- **KHÔNG set gì** = tính năng TẮT hoàn toàn (mọi email nhận OTP ngẫu nhiên qua SMTP thật).
+- Mọi email trong biến này **PHẢI đuôi `@example.test`** (RFC-2606, domain dành riêng test, không
+  thể là người thật) — sai 1 email → server **KHÔNG BOOT** lúc khởi động (boot-refuse, không phải
+  warning — bài học từ 1 sự cố có thật ở repo tham chiếu AIConnect: fixed-OTP không gate domain
+  từng bị gán nhầm Gmail thật của owner, thành backdoor sống mà server vẫn chạy bình thường).
+- `POST /api/auth/otp/request {"email":"tester@example.test"}` → `{"ok":true}` (không gửi mail).
+  `POST /api/auth/otp/verify {"email":"tester@example.test","code":"111111"}` → JWT cookie, tự
+  tạo account `role=customer` nếu chưa có (khớp Google D-56, KHÔNG cần đăng ký trước).
+- Đây là account **DEMO/TEST**, không phải seed nghiệp vụ — KHÔNG có trong `seed_from_lab`/`seed_users`.
+
 ## 2. Clone + build + up (port riêng, nội bộ)
 ```
 git clone <repo> && cd shb-digital

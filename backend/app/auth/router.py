@@ -10,12 +10,14 @@ import re
 import secrets
 from urllib.parse import urlencode
 
+import psycopg2
 from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from app import config
 from app.auth import google as google_oauth
+from app.auth import otp as otp_service
 from app.auth.deps import require_user
 from app.auth.security import make_token
 from app.auth.service import UsernameTaken, authenticate, register
@@ -38,6 +40,15 @@ class RegisterBody(BaseModel):
     username: str
     password: str
     email: str | None = None
+
+
+class OtpRequestBody(BaseModel):
+    email: str
+
+
+class OtpVerifyBody(BaseModel):
+    email: str
+    code: str
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
@@ -174,7 +185,20 @@ def google_callback(request: Request, code: str | None = None, state: str | None
             hint="Thử lại; kéo dài → kiểm client_id/secret/redirect_uri khớp Google Console.",
             retryable=True,
         ) from e
-    user = google_oauth.upsert_google_user(google_sub=info["sub"], email=info["email"])
+    try:
+        user = google_oauth.upsert_google_user(
+            google_sub=info["sub"],
+            email=info["email"],
+            email_verified=bool(info.get("email_verified", False)),
+        )
+    except google_oauth.GoogleEmailConflict as e:
+        raise ApiError(
+            status_code=409,
+            code="email_conflict",
+            message="Email này đã có tài khoản khác (OTP/mật khẩu) và Google chưa xác minh email.",
+            hint="Đăng nhập lại bằng OTP/mật khẩu bạn đã dùng trước đó, hoặc dùng email Google khác.",
+            retryable=False,
+        ) from e
     token = make_token(user_id=str(user["id"]), username=user["username"], role=user["role"])
     resp = RedirectResponse(config.FRONTEND_URL)
     resp.set_cookie(
@@ -212,6 +236,77 @@ def register_endpoint(body: RegisterBody, response: Response) -> dict:
         ) from e
     _set_auth_cookie(response, result["token"])
     return result
+
+
+# ── OTP email (persona KHÁCH D-56/D-105 phong cách — S19 T19-2) ──────────────────────────────
+# Cửa vào THÊM song song Google — /otp/request phát mã, /otp/verify xác minh → upsert customer +
+# JWT cookie y hệt login. Account trong FIXED_OTP_ACCOUNTS (config, boot-refuse @example.test) đi
+# TRỌN pipeline không cần SMTP — tester/demo dùng account ghim.
+
+
+@router.post("/otp/request")
+def otp_request(body: OtpRequestBody) -> dict:
+    """Phát OTP qua email cho KHÁCH — {ok:true} LUÔN cho email ĐÚNG FORMAT (chống enumeration:
+    không phân biệt email có/không có tài khoản — account tự tạo lúc verify OK, giống Google).
+
+    Rate-limit / kênh-gửi lỗi VẪN lộ rõ mã lỗi riêng (không phải bí mật cần giấu như "email có
+    tồn tại account hay không" — 2 khái niệm khác nhau)."""
+    email = (body.email or "").strip().lower()
+    if not _EMAIL_RE.match(email):
+        raise ApiError(400, "bad_email", "Email không hợp lệ.", "Kiểm định dạng name@domain.", retryable=False)
+    try:
+        otp_service.issue(email)
+    except otp_service.OtpRateLimited as e:
+        raise ApiError(
+            429,
+            "otp_rate_limited",
+            "Yêu cầu mã quá nhiều lần trong thời gian ngắn.",
+            "Đợi ít phút rồi thử lại.",
+            retryable=True,
+        ) from e
+    except otp_service.OtpChannelUnavailable as e:
+        raise ApiError(
+            503,
+            "otp_channel_unavailable",
+            "Kênh gửi mã (email) hiện chưa khả dụng.",
+            "Dùng đăng nhập Google, hoặc tài khoản demo (@example.test) nếu bạn là tester.",
+            retryable=True,
+        ) from e
+    except psycopg2.Error as e:
+        raise ApiError(500, "internal_error", "Lỗi hệ thống khi phát mã.", "Thử lại sau.", retryable=True) from e
+    return {"ok": True}
+
+
+@router.post("/otp/verify")
+def otp_verify(body: OtpVerifyBody, response: Response) -> dict:
+    """Xác minh OTP → {token, user} + JWT cookie y hệt login. Verify OK → upsert customer theo
+    email (CÙNG KHUÔN Google — khách MỚI tự tạo, KHÔNG cần đăng ký trước).
+
+    Sai/hết hạn/khoá/replay → CÙNG MỘT lỗi chung `otp_invalid` — không phân biệt lý do ra ngoài
+    (service đã collapse — router KHÔNG được tái lộ bằng cách bọc khác nhau theo nhánh)."""
+    email = (body.email or "").strip().lower()
+    code = (body.code or "").strip()
+    if not _EMAIL_RE.match(email) or not code:
+        raise ApiError(400, "bad_request", "Thiếu email hoặc mã hợp lệ.", "Kiểm lại form.", retryable=False)
+    try:
+        ok = otp_service.verify(email, code)
+    except psycopg2.Error as e:
+        raise ApiError(500, "internal_error", "Lỗi hệ thống khi xác minh mã.", "Thử lại sau.", retryable=True) from e
+    if not ok:
+        raise ApiError(
+            401,
+            "otp_invalid",
+            "Mã không đúng hoặc đã hết hạn.",
+            "Kiểm lại mã hoặc bấm gửi lại mã mới.",
+            retryable=True,
+        )
+    try:
+        user = otp_service.upsert_otp_user(email)
+    except psycopg2.Error as e:
+        raise ApiError(500, "internal_error", "Lỗi hệ thống khi tạo tài khoản.", "Thử lại sau.", retryable=True) from e
+    token = make_token(user_id=str(user["id"]), username=user["username"], role=user["role"])
+    _set_auth_cookie(response, token)
+    return {"token": token, "user": {"username": user["username"], "role": user["role"]}}
 
 
 def _me_payload(claims: dict) -> dict:

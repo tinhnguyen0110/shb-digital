@@ -181,3 +181,35 @@ def verify(email: str, code: str) -> bool:
         raise
     finally:
         conn.close()
+
+
+def upsert_otp_user(email: str) -> dict[str, Any]:
+    """Tìm user theo username=email; chưa có → tạo KHÁCH MỚI role='customer' (S19 T19-2, CÙNG
+    KHUÔN app/auth/google.py.upsert_google_user — chỉ khác khoá định danh: Google dùng google_sub,
+    OTP không có ID ngoài nào khác email nên dùng thẳng username=email, đã unique sẵn).
+
+    - pass_hash NULL (không mật khẩu — login password với account này fail 401 bình thường, y hệt
+      account Google-only).
+    - owner_id NULL = khách mới CHƯA có hồ sơ nghiệp vụ — form intake (D-57) gắn sau.
+    - Idempotent: gọi lại cùng email → trả đúng row cũ. Race 2 verify song song cùng email →
+      ON CONFLICT (username) DO NOTHING rồi SELECT lại (không 500, không duplicate).
+    CHỈ gọi SAU KHI verify() đã trả True — hàm này KHÔNG tự kiểm code, router (T19-2) chịu trách
+    nhiệm thứ tự gọi."""
+    email_norm = email.strip().lower()
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute("SELECT id, username, role FROM users WHERE username=%s", (email_norm,))
+            row = cur.fetchone()
+            if row:
+                return dict(row)
+            cur.execute(
+                "INSERT INTO users (username, pass_hash, role, owner_id, email) "
+                "VALUES (%s, NULL, 'customer', NULL, %s) ON CONFLICT (username) DO NOTHING",
+                (email_norm, email_norm),
+            )
+            conn.commit()
+            cur.execute("SELECT id, username, role FROM users WHERE username=%s", (email_norm,))
+            return dict(cur.fetchone())
+    finally:
+        conn.close()

@@ -48,10 +48,51 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 # Deploy https (digital.tinhdev.com) → đặt COOKIE_SECURE=1: cookie không bao giờ đi qua http trần.
 COOKIE_SECURE = _env_bool("COOKIE_SECURE", default=False)
 
-# ── OTP email (S19 T19-1/T19-2, plan_sprint_19.md) ──
-# FIXED_OTP_ACCOUNTS: điểm nối cho app/auth/otp.py.issue() — email→code ghim, đọc qua module attr
-# (monkeypatch được, cùng style AUTH_GOOGLE_ENABLED). T19-1 CHỈ khai điểm nối rỗng; T19-2 điền thật
-# bằng cách PARSE env FIXED_OTP_ACCOUNTS="email=code,..." + boot-time REFUSE (mọi email phải đuôi
-# @example.test — sai thì server KHÔNG boot, xem plan_sprint_19.md T19-2). Default rỗng = tính năng
-# TẮT (không account ghim nào tồn tại) — KHÔNG set gì ở đây là an toàn.
-FIXED_OTP_ACCOUNTS: dict[str, str] = {}
+# ── OTP email (S19 T19-2, plan_sprint_19.md) ──
+# FIXED_OTP_ACCOUNTS: env "email=code,email=code" → dict email(lower)->code cho account GHIM
+# (tester/demo đi trọn flow OTP không phụ thuộc SMTP). Đọc qua module attr (`config.FIXED_OTP_
+# ACCOUNTS`, monkeypatch được — app/auth/otp.py.issue() chỉ ĐỌC dict này, không tự parse).
+#
+# BOOT-TIME REFUSE (KHÔNG THƯƠNG LƯỢNG — bài học AIConnect, xem plan_sprint_19.md): mọi email
+# trong FIXED_OTP_ACCOUNTS PHẢI đuôi `@example.test` (RFC-2606 — domain dành riêng cho test,
+# KHÔNG thể là người thật). Sai 1 email → _parse_fixed_otp_accounts RAISE ngay — vì hàm này chạy
+# Ở MODULE-LEVEL (dưới đây), bất kỳ import nào của app.config (main.py import gián tiếp qua hầu
+# hết router) đều nổ NGAY LÚC IMPORT → uvicorn KHÔNG boot được. KHÔNG dùng warning (warning là
+# đúng cái hố AIConnect: FIXED_OTP_EMAIL cũ không gate domain, bị set = Gmail thật của owner,
+# server vẫn boot bình thường → thành backdoor thật). Default env RỖNG = TẮT, không account nào.
+_FIXED_OTP_DOMAIN = "@example.test"
+
+
+class FixedOtpConfigError(ValueError):
+    """FIXED_OTP_ACCOUNTS env sai định dạng hoặc chứa email KHÔNG phải @example.test — raise lúc
+    import module này (boot-time) → server KHÔNG lên. Message LUÔN chỉ rõ entry nào sai."""
+
+
+def _parse_fixed_otp_accounts(raw: str) -> dict[str, str]:
+    """ "email=code,email=code" → {email(lower,strip): code}. Rỗng/None → {} (tính năng TẮT).
+    Raise FixedOtpConfigError nếu: thiếu '=', code rỗng, hoặc email không đuôi @example.test."""
+    accounts: dict[str, str] = {}
+    for raw_pair in (raw or "").split(","):
+        pair = raw_pair.strip()
+        if not pair:
+            continue
+        if "=" not in pair:
+            raise FixedOtpConfigError(
+                f"FIXED_OTP_ACCOUNTS entry sai định dạng (thiếu '='): '{pair}' — cần 'email=code'"
+            )
+        email_raw, _, code = pair.partition("=")
+        email = email_raw.strip().lower()
+        code = code.strip()
+        if not email.endswith(_FIXED_OTP_DOMAIN):
+            raise FixedOtpConfigError(
+                f"FIXED_OTP_ACCOUNTS chứa email KHÔNG phải {_FIXED_OTP_DOMAIN}: '{email}' — account "
+                f"ghim CHỈ được dùng domain test RFC-2606 (không thể là người thật). Sửa env này rồi "
+                "khởi động lại — server sẽ KHÔNG boot cho tới khi hết email sai."
+            )
+        if not code:
+            raise FixedOtpConfigError(f"FIXED_OTP_ACCOUNTS: email '{email}' thiếu code (dạng 'email=code')")
+        accounts[email] = code
+    return accounts
+
+
+FIXED_OTP_ACCOUNTS: dict[str, str] = _parse_fixed_otp_accounts(os.environ.get("FIXED_OTP_ACCOUNTS", ""))
