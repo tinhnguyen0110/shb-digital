@@ -1,4 +1,4 @@
-# Sprint 19 — Plan (DRAFT — kickoff sau khi S18 đóng)
+# Sprint 19 — Plan
 
 **Objective:** Auth demo-grade hoàn chỉnh cho cửa KHÁCH: đăng nhập bằng **email OTP** (bên cạnh
 Google đã live từ D-56), kèm **tài khoản test có OTP cố định** để tester/demo vào nhanh — mượn
@@ -6,7 +6,7 @@ pattern đã được trả giá thật ở repo `AIConnect/backend`, và **né 
 
 **Theme:** Cửa vào của khách = OTP; cửa hậu test = MỘT cơ chế duy nhất, máy chặn ở boot.
 
-**Baseline test count:** (điền tại kickoff — ≥ số end_sprint_18)
+**Baseline test count:** 533 (end_sprint_18, kickoff 24/8) — end_sprint phải ≥ 533.
 
 **Scope theo lệnh user 24/8** (mở scope ngoài SPEC — ghi DECISIONS lúc commit): OTP + Google +
 test accounts. Google ĐÃ CÓ (D-56) → không build lại. KHÔNG làm trong S19: OTP qua SMS · step-up
@@ -122,3 +122,26 @@ Cơ chế mới `FIXED_OTP_ACCOUNTS` học bài đó: **boot-time REFUSE** mọi
   FLOW THẬT thay vì skip.
 
 <!-- Kickoff append khi S18 đóng. -->
+
+---
+
+## Kickoff — 2026-08-24
+
+**Drift since plan:** Plan viết cùng ngày (sau assessment AIConnect), drift ~0. Ngữ cảnh mới đáng
+biết cho implementer: (1) S18 đóng "shipped-not-proven" + phát hiện purpose-node — KHÔNG ảnh
+hưởng S19 (auth không đụng Legal flow); (2) reset_bench_fixtures (9fd353a) đã có — nếu T19-4
+tester cần DB sạch giữa các vòng đánh-cửa-từ-chối thì dùng nó, đừng dọn tay; (3) baseline
+516→533 (điền ở đầu plan).
+
+**Plan revisions:** Bổ sung mail-transport (team-lead, đã vào T19-1 trước kickoff): tái dùng
+transport T9-2, fail-closed khách thật khi không SMTP (`otp_channel_unavailable`), account ghim
+miễn nhiễm SMTP, KHÔNG BAO GIỜ log plaintext code. Không đổi task nào khác.
+
+**Final task list (chốt dispatch):**
+- T19-1 → backend-2 — OTP core: bảng + issue/verify, ≥8 case TRỌNG TÂM cửa-từ-chối
+- T19-2 → backend-2 (dep T19-1) — FIXED_OTP_ACCOUNTS boot-refuse + endpoints + 3 account ghim
+- T19-3 → frontend (dep T19-2) — Login.tsx cửa OTP; lỗi MỘT câu chung; browser evidence :5555
+- T19-4 → tester (dep T19-2+3) — đánh cửa từ chối: brute/replay/cross-account/boot-refuse + 1 pass-case
+
+**Thứ tự:** backend-2 T19-1→T19-2 (2 vòng review riêng — auth là bề mặt an toàn). FE spawn/giao
+khi T19-2 chốt contract. Tester vào cuối (nó đang bận CR-01 ×3 — xong việc đó là vừa nhịp).
