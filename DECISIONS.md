@@ -1662,7 +1662,15 @@
   cũ là **tờ khai nói dối**, khoá bằng `test_t23_2_surface_claim_follows_live_config`. **Cách
   đổi:** `UPDATE assumptions SET value=… WHERE key=…` — không deploy. Đọc khối comment bộ-nút ở
   `app/orch/verdict.py` TRƯỚC khi đổi `tier2_auto_enabled` sang `true`.
-
+  — *Ghi thêm 24/8 tối (tester T24-2 §B3, đo thật trên shb):* bật `tier2_auto_enabled` là mở
+  **HAI** lỗ chứ không phải một: (1) owner-crossover đã biết (repro DSB03); (2) **type-skip trên
+  đường `disburse`/loan_id** — `latest_verdict` chỉ gán `disburse_loan_type` trong nhánh
+  applications, nhánh này gác bởi `if not owner_id and application_id` nên loan_id resolve được ⇒
+  type=None ⇒ điều kiện loại vay bị bỏ qua HOÀN TOÀN kể cả khi caller truyền application_id kèm
+  (có dữ liệu vẫn không đọc tới). Đường này SỐNG: 14 lượt `disburse`, 11 mang loan_id, tới 23/8.
+  Wording khách (D-129 câu 1b bản sửa) đã KHÔNG claim loại vay nên không hứa quá. Không sửa trong
+  S24 (đụng `latest_verdict` + ~30 money-test neo đường disburse); ai định bật knob phải đọc dòng
+  này — backlog: hợp nhất 2 đường gated về một nguồn loan_type trước khi cân nhắc bật tier-2.
 - **D-121 · `seed_from_lab` phải KHÔI PHỤC nút chính sách VỎ sở hữu sau khi TRUNCATE
   `assumptions`** (T23-2, 24/8). **Quyết gì:** `load_seed()` gọi `_restore_vo_policy_knobs()` —
   `INSERT … ON CONFLICT DO NOTHING` cho `auto_approve_min_vnd`/`tier2_auto_enabled` sau vòng
