@@ -130,3 +130,30 @@ def test_fixed_account_unaffected_by_log_fallback_flag_either_way(monkeypatch):
         monkeypatch.setattr(config, "OTP_LOG_FALLBACK", flag)
         code = issue(email)
         assert code == fixed_code, f"flag={flag}: account ghim vẫn phải trả ĐÚNG code ghim"
+
+
+# ── T27 blocker 25/8: hint KHÔNG được chỉ vào con đường cũng đang chết ─────────────────────────
+
+
+def test_otp_unavailable_hint_stops_offering_demo_accounts_when_they_are_off(monkeypatch):
+    """Ca THẬT (blocker 25/8): server dựng THIẾU `FIXED_OTP_ACCOUNTS` → tài khoản ghim TẮT hết, mà
+    hint vẫn mời *"hoặc tài khoản demo (@example.test) nếu bạn là tester"*. Người vừa gõ đúng
+    `admin-demo@example.test` — **đúng thứ hint bảo dùng** — rồi bị từ chối, nên họ quay ra tìm lỗi
+    ở phía mình. **Hint chỉ vào đường đang chết còn tệ hơn không có hint**: nó tiêu thời gian người
+    đọc vào một hướng đã biết trước là hỏng."""
+    from app.auth.router import _otp_unavailable_hint
+
+    monkeypatch.setattr(config, "FIXED_OTP_ACCOUNTS", {})
+    hint = _otp_unavailable_hint()
+    assert "example.test" not in hint or "KHÔNG khả dụng" in hint, f"vẫn mời tài khoản demo đã tắt: {hint!r}"
+    assert "Google" in hint, "phải còn chỉ ra đường CÒN SỐNG"
+
+
+def test_otp_unavailable_hint_still_offers_demo_accounts_when_they_are_on(monkeypatch):
+    """Chiều ngược: env CÓ tài khoản ghim → hint phải VẪN mời chúng. Sửa lỗi chữ không được biến
+    thành xoá luôn gợi ý đúng ở trạng thái nó đúng."""
+    from app.auth.router import _otp_unavailable_hint
+
+    monkeypatch.setattr(config, "FIXED_OTP_ACCOUNTS", {"admin-demo@example.test": "333333"})
+    hint = _otp_unavailable_hint()
+    assert "@example.test" in hint and "KHÔNG khả dụng" not in hint

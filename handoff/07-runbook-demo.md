@@ -5,8 +5,16 @@ chạy TỪ TRÊN XUỐNG, tick từng ô. Người cầm runbook không cần h
 
 ## A. Trước giờ diễn (thứ tự bắt buộc)
 
-- [ ] **1. Server BE duy nhất `:8888`** — `uv run uvicorn app.main:app --port 8888 --reload
-  --timeout-graceful-shutdown 5` từ `backend/`. Kiểm: `curl localhost:8888/api/health` →
+- [ ] **1. Server BE duy nhất `:8888` — DỰNG KÈM ENV, đừng dựng trần:**
+  ```bash
+  cd backend && FIXED_OTP_ACCOUNTS='tester@example.test=111111,khach-demo@example.test=222222,admin-demo@example.test=333333' \
+    uv run uvicorn app.main:app --port 8888 --reload --timeout-graceful-shutdown 5
+  ```
+  ⚠️ **Dựng TRẦN (thiếu `FIXED_OTP_ACCOUNTS`) = mọi tài khoản demo `@example.test` chết câm** —
+  `/otp/request` trả `otp_channel_unavailable`, và server vẫn `health/ready` XANH nên nhìn như
+  lành (blocker THẬT 25/8, mất một vòng điều tra). `config.py` đọc `os.environ` LÚC IMPORT và
+  **KHÔNG nạp `.env`** → biến phải nằm ngay trên dòng lệnh này. Nguồn giá trị: `docs/deploy.md:24`.
+  `scripts/demo_preflight.py` nay có mục kiểm việc này — chạy nó thay vì tin mắt. Kiểm: `curl localhost:8888/api/health` →
   `{"ok":true}`. Nghi cũ/treo: `pkill -9 -f uvicorn` + `ss -ltnp` soát chủ port RỒI dựng lại
   (án worker mồ côi serve code cũ — 23/8).
 - [ ] **2. Probe tổng**: `curl localhost:8888/api/ready` → `ready:true`, 4 thành phần `ok`

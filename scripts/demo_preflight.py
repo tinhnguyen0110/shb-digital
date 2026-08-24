@@ -318,6 +318,46 @@ def check_doorbell() -> None:
 # ── 7. Ca rác + nhắc OTP ──────────────────────────────────────────────────────────────────────
 
 
+def check_fixed_otp_env() -> None:
+    """Tài khoản OTP ghim CÓ trong env của TIẾN TRÌNH SERVER hay không.
+
+    Mục này sinh ra từ một blocker THẬT (25/8): server dựng thiếu `FIXED_OTP_ACCOUNTS` → mọi tài
+    khoản demo `@example.test` chết câm, mà preflight lúc đó **báo xanh toàn bộ**. Nó để lọt đúng
+    một lỗi ngày-diễn, nên đây là mục vá lỗ của chính preflight.
+
+    Kiểm bằng cách **hỏi thẳng server** (POST thử OTP) chứ không đọc env shell hiện tại: env của
+    SHELL này không nói gì về env của TIẾN TRÌNH đang chạy — đúng cái bẫy đã gây ra blocker."""
+    body = json.dumps({"email": "admin-demo@example.test"}).encode()
+    req = urllib.request.Request(  # noqa: S310 — host cố định
+        f"{BE_URL}/api/auth/otp/request", data=body, headers={"Content-Type": "application/json"}, method="POST"
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=5) as r:  # noqa: S310 — như trên
+            code = int(r.status)
+    except urllib.error.HTTPError as e:
+        code = int(e.code)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        record(FAIL, "OTP tài khoản ghim", "không gọi được server", "làm mục server phía trên trước")
+        return
+    if code == 200:
+        record(PASS, "OTP tài khoản ghim", "admin-demo@example.test xin mã được (200)")
+    elif code == 429:
+        record(
+            MANUAL,
+            "OTP tài khoản ghim",
+            "429 rate-limit — tài khoản SỐNG nhưng đang bị giới hạn",
+            "đợi hết 15 phút; đừng thử lại liên tục kẻo tự khoá mình trước giờ diễn",
+        )
+    else:
+        record(
+            FAIL,
+            "OTP tài khoản ghim",
+            f"HTTP {code} — nhiều khả năng server dựng THIẾU env",
+            "dựng lại server KÈM env: FIXED_OTP_ACCOUNTS=tester@example.test=111111,"
+            "khach-demo@example.test=222222,admin-demo@example.test=333333 (nguồn docs/deploy.md)",
+        )
+
+
 def check_junk_convs() -> None:
     rows = _pg("SELECT count(*) FROM conversations WHERE title ILIKE '%Ca nhúng%' OR title ILIKE '%T2_-%'")
     if rows is None:
@@ -371,6 +411,7 @@ def main() -> int:
         check_lab_lock,
         check_frontend,
         check_doorbell,
+        check_fixed_otp_env,
         check_junk_convs,
         check_otp_reminder,
         check_semantic_warmup_reminder,

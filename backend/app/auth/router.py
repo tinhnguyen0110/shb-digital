@@ -269,12 +269,30 @@ def otp_request(body: OtpRequestBody) -> dict:
             503,
             "otp_channel_unavailable",
             "Kênh gửi mã (email) hiện chưa khả dụng.",
-            "Dùng đăng nhập Google, hoặc tài khoản demo (@example.test) nếu bạn là tester.",
+            _otp_unavailable_hint(),
             retryable=True,
         ) from e
     except psycopg2.Error as e:
         raise ApiError(500, "internal_error", "Lỗi hệ thống khi phát mã.", "Thử lại sau.", retryable=True) from e
     return {"ok": True}
+
+
+def _otp_unavailable_hint() -> str:
+    """Gợi ý khi kênh OTP chết — **KHÔNG mời người dùng đi vào con đường cũng đang chết**.
+
+    Ca thật (blocker 25/8): server dựng THIẾU `FIXED_OTP_ACCOUNTS` → tài khoản ghim TẮT hết, mà
+    hint vẫn bảo *"hoặc tài khoản demo (@example.test) nếu bạn là tester"*. Người vừa gõ đúng
+    `admin-demo@example.test` — **đúng thứ hint bảo dùng** — rồi bị từ chối, nên họ đi tìm lỗi ở
+    phía mình. Hint chỉ vào chính đường đang chết là hint TỆ HƠN không có hint: nó tiêu thời gian
+    của người đọc vào một hướng đã biết trước là hỏng.
+
+    Đọc `config.FIXED_OTP_ACCOUNTS` qua module attr (không cache) — cùng khuôn `otp.issue()`, để
+    monkeypatch trong test ăn và để bật/tắt env đổi được hint mà không phải sửa chữ."""
+    from app import config
+
+    if config.FIXED_OTP_ACCOUNTS:
+        return "Dùng đăng nhập Google, hoặc tài khoản demo (@example.test) nếu bạn là tester."
+    return "Dùng đăng nhập Google. (Tài khoản demo @example.test hiện KHÔNG khả dụng trên máy chủ này.)"
 
 
 @router.post("/otp/verify")
