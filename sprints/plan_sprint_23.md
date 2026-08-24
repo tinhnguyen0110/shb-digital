@@ -151,6 +151,13 @@ Ba dòng cuối cần test MỚI — đó là phần build thật của khối n
   + test liệt kê. Nếu tỉ lệ không-trích-được cao bất thường → dừng, báo, đừng ship bảng nửa thật.
 - **T23-1 là mặt tiền của cả luận điểm** → nó sẽ bị đọc bởi người ngoài đội. Một dòng sai trên bảng
   đó đắt hơn một bug thường: bug thì mất tính năng, dòng sai trên tờ khai an toàn thì mất niềm tin.
+- **BẪY PHÉP ĐO cho cả sprint (tester phát hiện cuối S22, ghi trước khi ai đo T23-1):** cookie trên
+  `localhost` **KHÔNG phân biệt PORT** — phiên đăng nhập tạo ở `:5559` vẫn hiện ở `:5555`. S22 không
+  bị ảnh hưởng (chỉ đo mock/proxy). Nhưng T23-1 có **2 bề mặt theo PERSONA** (bản admin đầy đủ vs
+  bản gọn cho khách): dựng 2 instance trên 2 port rồi tưởng đã cô lập 2 phiên là **sai** — cả hai
+  dùng chung cookie, dễ ra kết luận "khách thấy được bảng admin" hoặc ngược lại mà thực ra là phép
+  đo tự nhiễm. Cô lập bằng **cửa sổ ẩn danh / profile Chrome khác / xoá cookie giữa 2 lượt**, không
+  bằng đổi port. Ghi vào Verification của task khi dispatch.
 - T23-2 chạm vùng tiền lúc PR#9 vẫn treo. Nếu sếp chốt vớt thêm gì ở `verdict.py` thì làm SAU T23-2,
   không song song.
 
