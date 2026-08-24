@@ -12,8 +12,10 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from app.api.agent_surface import router as agent_surface_router
 from app.api.approvals import router as approvals_router
 from app.api.audit import router as audit_router
+from app.api.audit_story import router as audit_story_router
 from app.api.compare import router as compare_router
 from app.api.conversations import router as conversations_router
 from app.api.cost import router as cost_router
@@ -21,11 +23,20 @@ from app.api.form_intake import router as form_intake_router
 from app.api.interrupt import router as interrupt_router
 from app.api.models import router as models_router
 from app.api.notifications import router as notifications_router
+from app.api.ready import router as ready_router
 from app.api.sse import router as sse_router
 from app.api.stats import router as stats_router
 from app.auth.router import me_router
 from app.auth.router import router as auth_router
 from app.errors import register_error_handler
+
+# T23-6 (khuôn D-100): boot-check cấu hình nguy hiểm — gọi Ở ĐÂY, mức module, TRƯỚC khi app/router
+# dựng. Cấu hình bẩn ở `SHB_RUNTIME_MODE=bank` → raise ngay lúc import → uvicorn KHÔNG lên. Đặt
+# trong lifespan là MUỘN (app đã dựng, cổng đã mở); warning thì vô dụng (xem docstring module).
+# Mode mặc định `dev` → hàm này no-op, dev/CI chạy y như trước.
+from app.runtime_security import enforce as _enforce_runtime_security
+
+_enforce_runtime_security()
 
 log = logging.getLogger("app")
 
@@ -72,6 +83,9 @@ app.include_router(form_intake_router)  # POST /form-submit khách mới nộp h
 app.include_router(notifications_router)  # GET /notifications bell khách (T9-2 D-57)
 app.include_router(stats_router)  # GET /stats + /assessments dashboard Control Tower (T13-1)
 app.include_router(cost_router)  # GET /stats/cost + /stats/cost-trend (T16-2)
+app.include_router(agent_surface_router)  # GET /api/agent-surface tờ khai quyền (T23-1a)
+app.include_router(ready_router)  # GET /api/ready probe tổng hợp (T23-6, D-125)
+app.include_router(audit_story_router)  # GET /api/audit/story/{key} audit kể chuyện (T23-8, D-127)
 
 
 @app.get("/api/health")
