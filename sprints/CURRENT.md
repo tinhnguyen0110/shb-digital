@@ -1,5 +1,11 @@
 # Sprint hiện hành
 
+**Sprint 25 — ĐANG CHẠY** (kickoff 24/8 đêm, full-auto). Trả nợ kỹ thuật có lãi: validate model
+đồng bộ · conftest hết im lặng (D-141) · tách agent_surface.py · embed phase 2a (convId/theme/
+reload-giữ-mạch) · prompt variant bề mặt widget · proposal loan_type (design-first). Plan:
+plan_sprint_25.md.
+
+
 **Sprint 24 — ĐÓNG** (24/8 tối). Lời hứa thật: wording 7 câu render từ config (3 vòng tester bẻ
 trước ship) + 2 mặt tờ khai hết ngược nhau (bẫy thường trực) · shadow_reviews 3 luật (27 dòng
 end-to-end tái lập) · CORS allowlist (lỗ wildcard bắt nhờ review-untrusted) · Embed SDK phase 1
