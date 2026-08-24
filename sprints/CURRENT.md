@@ -1,6 +1,13 @@
 # Sprint hiện hành
 
-**Sprint 26 — ĐANG CHẠY** (kickoff 25/8 ~01:25, cron). Chuông cửa không ống dẫn: doorbell webhook
+**Sprint 26 — ĐÓNG** (25/8 ~02:10). Chuông cửa không ống dẫn: doorbell 5-field-không-PII e2e 5/5
+(D-152) · Tower ô shadow (3 nhánh không gộp) · agent_surface 4 module ≤400 WAIVER GỠ (D-153) ·
+redact hướng-fail-đảo sau 1 vòng FAIL-FIXED trong gate (D-154/155). **BE 833/16/0 · FE 440.**
+Commit f7a2bb1→{{docs}}. Kế: S27 (end_sprint_26 §Backlog) — ưu tiên demo-hardening khi sếp chốt
+ngày diễn.
+
+
+**Sprint 26 — ĐÃ ĐÓNG, xem khối dưới** (kickoff 25/8 ~01:25, cron). Chuông cửa không ống dẫn: doorbell webhook
 5-field-không-PII cho phiếu pending (quyết định vẫn quay về phanh) · Tower ô shadow-agreement
 (mẫu số tự báo lên màn) · tách nốt agent_surface ≤400 · seed notes + ẩn chuỗi nhạy cảm lịch sử.
 Plan: plan_sprint_26.md.

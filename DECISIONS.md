@@ -2049,3 +2049,57 @@
   nếu tin `find` thì đã đẩy tester đi săn con ma). **Kèm:** mọi bài browser dùng `127.0.0.1` thay
   `localhost` (vite bind IPv4-only, `localhost`→`::1` ra chrome-error). **Cách đổi:** chạy dev
   server không `--reload` cho phiên đo thì bỏ được vế đóng-băng-ghi.
+- **D-152 · CHUÔNG CỬA, KHÔNG PHẢI ỐNG DẪN — webhook ra ngoài là thông báo MỘT CHIỀU, 5 field vô
+  hại, không PII** (T26-1, 25/8; ý gốc PR-9 nhóm D, sếp duyệt hướng "ngân hàng không phải đổi
+  gì") — **quyết gì:** phiếu `pending` sinh ra → POST tới `SHB_DOORBELL_URL` (env RỖNG = TẮT hẳn,
+  cùng khuôn `SHB_EMBED_ORIGINS`) với ĐÚNG 5 field: `approval_id · action · status · created_at ·
+  tower_url`. **KHÔNG số tiền, KHÔNG tên khách, KHÔNG loan_id/application_id, KHÔNG nội dung
+  chat** — chuông báo CÓ VIỆC, không kể VIỆC GÌ.
+  **3 luật, mỗi luật một lý do khác nhau:**
+  ① *Không phải ống dẫn:* **KHÔNG có endpoint nhận-quyết-định-từ-ngoài**, không webhook ngược,
+  không token duyệt-qua-link. Người nhận bấm `tower_url`, ĐĂNG NHẬP, duyệt qua đúng
+  `POST /api/approvals/{id}/decide` hiện có — authz + phanh + vết kiểm toán nguyên vẹn. Thêm một
+  đường quyết định thứ hai là phá đúng thứ cả hệ dựng ra để bảo vệ. Khoá máy:
+  `test_no_inbound_decision_endpoint_exists` (ai muốn "duyệt luôn từ Slack cho tiện" sẽ phải xoá
+  test đó một cách CÓ Ý THỨC).
+  ② *Payload vô hại:* đầu bên kia là hệ NGOÀI hạ tầng ngân hàng — thứ gửi ra đó là thứ mình không
+  còn kiểm soát được nữa. Ai cần chi tiết thì mở Tower, nơi có authz.
+  ③ *Ngoài tx, 2 lớp chắn, timeout 2s, ĐÚNG 1 retry rồi thôi* (cùng luật sổ bóng D-135): **không
+  hàng đợi, không outbox** — SPEC §14 cấm, và một cái chuông cần cơ chế giao-hàng-bền thì nó đã
+  thành ống dẫn: hệ ngoài sẽ bắt đầu TIN rằng luôn nhận được chuông, lời hứa ta không giữ nổi.
+  Phiếu vẫn nằm trong Tower; **Tower là nguồn sự thật, chuông chỉ là lời nhắc**.
+  **Cách đổi:** đổi payload → sửa `PAYLOAD_FIELDS` (đụng ngay 2 test khoá); muốn chuông đáng tin
+  hơn thì KHÔNG thêm retry — hãy để Tower là nơi người ta nhìn. Demo/tester:
+  `scripts/doorbell_echo.py` (có `--fail` để đo chiều receiver chết).
+- **D-153 · Tách `agent_surface` lần 2: Khối 1-3 / Khối 4 → cả 4 module ≤400, GỠ waiver** (T26-3,
+  25/8; nối tiếp D-148) — **quyết gì:** `agent_surface.py` 836 → **214** (lắp ráp + re-export) +
+  `surface_introspect.py` **332** (Khối 1-3: AST/SQL/`_tool_row`) + `surface_guarantees.py` **380**
+  (Khối 4: scan + GUARANTEES + `disburse_policy_claim`); cộng `customer_wording.py` 285 từ T25-3.
+  Phụ thuộc MỘT CHIỀU `guarantees → introspect`, không ai import ngược `agent_surface`.
+  **Waiver 1048→836 (S24/S25) GỠ HẲN.** **Bài học MỚI, khác D-148:** danh sách re-export phải suy
+  từ thứ **người ta THẬT SỰ import**, không từ trí nhớ người tách file — bản đầu sót
+  `_has_file_write_call` (một test của TESTER import tên private đó) → suite đỏ dù "refactor
+  thuần". Tên bắt đầu bằng `_` **vẫn là hợp đồng** nếu đã có người dựa vào nó. Cách soát đúng:
+  `grep` toàn repo mọi `from app.mount.agent_surface import ...` TRƯỚC khi tách. **Cách đổi:** gộp
+  lại là 3 lệnh `cat`; nhưng đừng — 4 file ≤400 mới đọc được.
+- **D-154 · `interaction_notes` lặp 2215 dòng/76 câu là dữ liệu LAB — VỎ chỉ ĐỀ XUẤT, không sửa**
+  (T26-4a, 25/8) — **quyết gì:** viết `sprints/proposal_seed_notes_t26_4.md`, KHÔNG đụng dữ liệu.
+  **Vì sao:** đo trên PG (2215/76/35) và trên **chính LAB sqlite** (`shb-132.db`, mở read-only)
+  ra **TRÙNG KHÍT** → độ lặp có sẵn trong nguồn LAB, `seed_from_lab` chỉ chép. N1/D-08 cấm VỎ sửa.
+  **Vì sao đáng sửa (phía LAB):** mỗi câu lặp ~29 lần nên hai khách bất kỳ dễ có ghi chú y hệt →
+  người xem demo kết luận "dữ liệu giả"; và **semantic-search D-124 mất ý nghĩa** (76 vector cho
+  2215 dòng → top-k luôn trả cùng một cụm, tính năng trông như hỏng trong khi nó đúng). **Cách
+  đổi:** LAB làm giàu seed đời sau → VỎ không phải làm gì.
+- **D-155 · Chuỗi nội bộ trong tin nhắn CŨ: ẨN KHI HIỂN THỊ, KHÔNG viết lại data** (T26-4b, 25/8) —
+  **quyết gì:** `app/api/redact.py` + gọi ở đường ĐỌC message (`GET /api/conversations/{id}`).
+  T25-8 đã bịt NGUỒN nhưng tin nhắn sinh TRƯỚC cú vá vẫn nằm trong DB: đo `shb` 25/8 — 1282
+  message, **5 dòng chứa `/home/…`** (đều `sender='system'`), 5 dòng `.env`, 16 dòng có chuỗi dạng
+  TÊN_BIẾN. **Vì sao lọc-khi-đọc chứ không UPDATE:** ① lịch sử hội thoại là **dấu vết**, sửa dấu
+  vết ở hệ ngân hàng là việc phải cân nhắc rất nặng; ② lọc ở đường đọc che được cả dòng **chưa ai
+  lường tới**, còn vá data chỉ bịt đúng 5 dòng biết hôm nay; ③ đảo được — gỡ 1 lời gọi là về
+  nguyên trạng. Quét theo HÌNH DẠNG (tái dùng ý T25-8), thay bằng nhãn `[đã ẩn …]` chứ không xoá
+  trắng (người đọc biết có gì đó bị ẩn). **PHẠM VI HẸP CÓ CHỦ ĐÍCH:** chỉ ẩn thứ chắc chắn là nội
+  bộ máy chủ; **KHÔNG** đụng số tiền/mã hồ sơ/tên khách — ẩn nhầm thì thành cú vá nuốt nội dung,
+  tệ hơn cái nó sửa (khoá bằng `test_business_content_is_never_touched`, cố ý để `APP08`/
+  `RC-2026-100004`/`L007` trong mẫu vì chúng viết HOA + có số, dễ bị regex tham lam bắt nhầm).
+  **Cách đổi:** gỡ lời gọi `redact_messages` ở router là quay lại nguyên trạng.
