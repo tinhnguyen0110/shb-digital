@@ -10,10 +10,11 @@
     base_url: http://localhost:11434
     api_key: ${LOCAL_KEY}          # Ollama KHÔNG kiểm key — registry chỉ đòi biến tồn tại
     # Thứ tự = ưu tiên FE pre-select. Chọn theo RAM MÁY CHẠY, không phải máy dev:
-    #   qwen3.8:27b     — mạnh nhất, cần ≥32GB RAM (server on-prem). Máy 24GB sẽ tràn CPU → chậm ~4x.
-    #   ornith:9b-q8_0  — cân bằng nhất cho máy 16-24GB; quant Q8 gần như không mất chất lượng.
-    #   qwen3:8b        — nhẹ nhất, máy 8GB vẫn chạy.
-    models: [qwen3.8:27b, ornith:9b-q8_0, qwen3:8b]
+    #   qwen3.8-27b-shb — mạnh nhất, ctx ghim 49152 (đo được: 100% GPU tới 57344, tràn từ 59392).
+    #   ornith-9b-shb   — cân bằng nhất cho máy 16-24GB; ctx ghim 262144 (= trần THIẾT KẾ của
+    #                     model, đo được máy 24GB không hề chạm giới hạn — cứ để tối đa).
+    #   qwen3:8b        — nhẹ nhất, máy 8GB vẫn chạy, context mặc định server.
+    models: [qwen3.8-27b-shb, ornith-9b-shb, qwen3:8b]
     sub_model: qwen3:8b            # sub luôn dùng model nhẹ nhất: máy chỉ giữ 1 model/lần,
                                    # MAIN nhả ra thì SUB nạp lại nhanh hơn hẳn
     note: "on-prem/chủ quyền dữ liệu — dữ liệu khách KHÔNG rời hạ tầng. Dựng bằng

@@ -1,0 +1,10 @@
+# Ghim context riêng cho Ornith — đo được 24/08/2026: 100% GPU tới tận 262144 (trần THIẾT KẾ
+# của chính model, máy 24GB chưa hề chạm giới hạn). Không ghim thì model dùng mặc định server
+# (OLLAMA_CONTEXT_LENGTH), hiện đặt 65536 — thấp hơn nhiều so với khả năng thật.
+#
+# Dựng: ollama create ornith-9b-shb -f local-llm/Modelfile.ornith
+
+FROM ornith:9b-q8_0
+
+PARAMETER num_ctx 262144
+PARAMETER temperature 0.6

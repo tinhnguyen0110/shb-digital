@@ -4,6 +4,51 @@ Dựng model chạy **ngay trên hạ tầng ngân hàng** để phục vụ lu�
 hội thoại khách hàng, dư nợ, hồ sơ tín dụng **không rời máy** — không gọi ra API bên ngoài.
 Đây là đường demo phụ bên cạnh các provider cloud (D-45), không phải đường chính.
 
+---
+
+## 🚨 SAU KHI REBOOT MÁY M1 — CHẠY ĐÚNG LỆNH NÀY
+
+**Triệu chứng hỏng câm:** Ollama vẫn chạy, healthcheck vẫn xanh, model vẫn trả lời — nhưng
+context rơi về mặc định 4096, prompt dài bị **cắt lặng không báo lỗi**. Agent nhận tool schema
+rỗng, trả lời rỗng hoặc lan man. **Model trả rỗng / agent nói thiếu thông tin → nghi ctx TRƯỚC,
+đừng nghi model.** Đây không phải giả thuyết — đã gây fail thật 3/3 smoke SDK ngày 24/08/2026
+(input_tokens báo 2050 dù prompt 34KB), mất nửa buổi mới root-cause ra (D-112).
+
+### 1. Lệnh dựng lại (copy nguyên văn)
+
+```bash
+pkill -f "ollama serve" 2>/dev/null; sleep 2
+OLLAMA_HOST=0.0.0.0:11434 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_CONTEXT_LENGTH=65536 OLLAMA_KEEP_ALIVE=30m nohup ollama serve > /tmp/ollama-shb.log 2>&1 &
+```
+
+### 2. Kiểm tra 5 giây — ctx đã ăn chưa
+
+```bash
+# Xem model đã ghim per-model chưa (num_ctx phải xuất hiện trong "parameters")
+curl -s localhost:11434/api/show -d '{"model":"ornith-9b-shb"}' | grep -A2 parameters
+curl -s localhost:11434/api/show -d '{"model":"qwen3.8-27b-shb"}' | grep -A2 parameters
+
+# Bắn prompt lớn thật, đọc prompt_eval_count ngược lại — PHẢI khớp độ dài prompt thật,
+# KHÔNG được là một con số nhỏ cố định (dấu hiệu cắt lặng). Dùng Python cho chắc quote:
+python3 -c '
+import json, subprocess
+prompt = ("x " * 5000) + "nhắc lại: OK"
+payload = json.dumps({"model":"ornith-9b-shb","stream":False,"think":False,
+                       "messages":[{"role":"user","content":prompt}]})
+r = subprocess.run(["curl","-s","localhost:11434/api/chat","-d",payload],capture_output=True,text=True,timeout=120)
+d = json.loads(r.stdout)
+print("prompt_eval_count:", d.get("prompt_eval_count"))
+'
+# ĐÃ VERIFY 24/08/2026: máy đúng cấu hình trả prompt_eval_count=5074 (khớp ~5000 từ gửi vào).
+# Nếu chỉ vài trăm/vài nghìn bất thường thấp → context ĐANG bị cắt, quay lại bước 1.
+```
+
+⚠️ Lệnh trên KHÔNG sống qua reboot tiếp theo — đây là vá tạm bằng tay. LaunchAgent tự khởi động
+đúng cấu hình đang chờ duyệt (xem mục cuối README) — khi có rồi, mục này chỉ còn giá trị dạy
+cách nhận diện triệu chứng, không cần chạy lệnh tay nữa.
+
+---
+
 ## Vì sao KHÔNG cần gateway dịch
 
 SDK của hệ nói giọng Anthropic. Ollama (≥0.12) phục vụ sẵn `/v1/messages` **đúng giọng
@@ -136,7 +181,7 @@ Ba bài, **fail bài 2 là loại**:
 
 | Model | Giọng Anthropic | Tool-call | Tiếng Việt | Tốc độ đo |
 |---|---|---|---|---|
-| `qwen3.8-27b-shb` (IQ4_XS, tải tay) | ✅ | ✅ `get_loan` | ✅ | **7,45 tok/s** @ctx 24k, 100% GPU |
+| `qwen3.8-27b-shb` (IQ4_XS, tải tay) | ✅ | ✅ `get_loan` | ✅ | **7,45 tok/s** @ctx 24k, 100% GPU · trần đo được 57k (49k = mức đang set, có biên an toàn) |
 | `qwen3.8:27b` (registry, 17 GB) | ✅ | ✅ `get_loan` | ✅ | 3,7 tok/s @ctx 16k — tràn 20% CPU |
 | `ornith:9b-q8_0` | ✅ | ✅ `get_loan` | ✅ | (đo lại khi máy sạch) |
 | `qwen3:8b` | ✅ | ✅ `get_loan` | ✅ | — |
@@ -160,10 +205,20 @@ những thứ bài này không đo. Muốn chọn model có căn cứ thì phả
    - Qua `/api/chat` (native): `"think": false` tắt được hoàn toàn.
 2. **Ollama cũ không kéo được model mới** — lỗi `412: requires a newer version`. Bản tối thiểu
    đã verify: 0.32.15.
-3. **Máy 24 GB chỉ giữ 1 model tại một thời điểm.** Gọi model khác → unload/reload, trễ 10–30 giây.
+3. **Context mặc định của Ollama là 4096 — bẫy nguy hiểm nhất trong danh sách này.**
+   Prompt dài hơn bị **cắt âm thầm**: không lỗi, không cảnh báo, model chỉ đơn giản không thấy
+   phần đầu. Triệu chứng là "model tự dưng quên" — cực khó truy. Gọi qua `/v1/chat/completions`
+   hay `/v1/messages` thì client **không có cách nào** đặt `num_ctx` (hai chuẩn API đó không có
+   tham số này), nên phải sửa ở phía server.
+   `setup.sh` đặt `OLLAMA_CONTEXT_LENGTH=262144`. Đo thực trên Ornith 9B: 4k → 256k (gấp 64 lần)
+   chỉ tốn thêm **3,3 GB**, vẫn 100% GPU — rẻ nhờ flash-attention + KV cache nén q8 + GQA.
+   Model nặng tự giới hạn lại bằng `num_ctx` trong Modelfile: **Modelfile đè được global**
+   (đã verify: global 262144 nhưng `qwen3.8-27b-shb` vẫn giữ 24576 như ghim).
+
+4. **Máy 24 GB chỉ giữ 1 model tại một thời điểm.** Gọi model khác → unload/reload, trễ 10–30 giây.
    Đặt `OLLAMA_MAX_LOADED_MODELS=1` và `OLLAMA_NUM_PARALLEL=1` để tránh 2 model cùng nạp gây tràn swap.
    Nhiều người dùng cùng lúc = **xếp hàng**, không phải chạy song song.
-4. **Nguồn điện ảnh hưởng tốc độ nghiêm trọng** (máy demo xách tay): chạy pin hoặc bật
+5. **Nguồn điện ảnh hưởng tốc độ nghiêm trọng** (máy demo xách tay): chạy pin hoặc bật
    Low Power Mode làm decode sập nhiều lần. Trước khi demo/đo: cắm sạc, `pmset -a lowpowermode 0`.
 
 ## Cho máy khác trong mạng nội bộ gọi
@@ -187,3 +242,23 @@ curl http://<ip-máy-chạy-model>:11434/v1/messages \
   chi phí bằng 0) — đọc số đó là sai.
 - Tốc độ token/s chưa đo trong điều kiện chuẩn (số đo thử nghiệm đầu tiên bị nhiễu do máy
   chạy pin) — sẽ bổ sung khi có phép đo sạch.
+
+
+## Context tối đa đo được (máy sạch, không app khác, 24/08/2026)
+
+Mỗi model set context RIÊNG — độc lập nhau, vì máy chỉ giữ 1 model/lần
+(`OLLAMA_MAX_LOADED_MODELS=1`) nên không có chuyện 2 context cộng dồn RAM.
+
+| Model | Trần 100% GPU đo được | Đang set | Cách set |
+|---|---:|---:|---|
+| `ornith-9b-shb` | **262.144** (= trần thiết kế của chính model, chưa chạm giới hạn máy) | **262.144** | ghim trong `Modelfile.ornith` — 100% GPU xác nhận |
+| `qwen3.8-27b-shb` | 57.344 (tràn CPU từ 59.392) | **49.152** | ghim riêng trong `Modelfile.qwen27b` (`PARAMETER num_ctx`) — đè mặc định server |
+
+Set riêng từng model bằng `PARAMETER num_ctx` trong Modelfile của model đó; model nào không
+ghim thì dùng mặc định server. Đổi context: sửa Modelfile → `ollama create <tên> -f <file>`.
+
+**Tên model dùng trong provider (đã ghim context riêng):**
+```
+ollama create ornith-9b-shb    -f local-llm/Modelfile.ornith
+ollama create qwen3.8-27b-shb  -f local-llm/Modelfile.qwen27b
+```
