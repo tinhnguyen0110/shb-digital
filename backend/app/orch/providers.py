@@ -29,6 +29,20 @@ _VAR = re.compile(r"\$\{(\w+)\}")
 
 # repo_root/backend/app/orch/providers.py → repo_root
 _REPO_ROOT = Path(__file__).resolve().parents[3]
+_ROLES_DIR = _REPO_ROOT / "roles"
+
+
+def _known_role_names() -> set[str]:
+    """Tên role THẬT (S20 T20-1) — động theo `roles/<role>/functions.py`, KHÔNG hardcode list ở
+    đây (role mới thêm sau tự được nhận). Loại thư mục bắt đầu `_` (vd `_retrieval` — toolpack
+    nội bộ CHUNG, không phải role dispatch được cho task.role)."""
+    if not _ROLES_DIR.is_dir():
+        return set()
+    return {
+        d.name
+        for d in _ROLES_DIR.iterdir()
+        if d.is_dir() and not d.name.startswith("_") and (d / "functions.py").exists()
+    }
 
 
 def _load_env_file(path: Path) -> dict[str, str]:
@@ -54,6 +68,7 @@ class Providers:
         self.env_file = Path(os.environ.get("ENV_FILE", root / ".env"))
         self._items: dict[str, dict[str, Any]] = {}
         self._missing_keys: dict[str, str] = {}  # provider → tên biến thiếu
+        self._role_models: dict[str, dict[str, str | None]] = {}  # S20 T20-1 — role → {provider,model}
         self.reload()
 
     def reload(self) -> None:
@@ -77,6 +92,42 @@ class Providers:
                     "models": ["haiku", "sonnet", "opus"],
                 }
             }
+        self._load_role_models(raw)
+
+    def _load_role_models(self, raw: dict[str, Any]) -> None:
+        """S20 T20-1: parse section `role_models` (per-ROLE routing, D-104 kế tiếp — mở đường
+        "mỗi role một model"). Validate NGAY lúc reload (= lúc BOOT, `Providers()` gọi reload()
+        trong __init__ → module import raise → server KHÔNG BOOT, khớp học D-100 boot-refuse):
+        provider khai trong role_models KHÔNG có trong registry `self._items` (đã build ở TRÊN
+        trong reload()) → raise KeyError NGAY, chỉ rõ role/tên gì. reload() gọi lại mỗi resolve
+        (bắt yaml sửa runtime, D-40) nên validation này TÁI CHẠY mỗi lần — nhất quán với
+        resolve_env vốn đã raise nếu tên provider không tồn tại (KHÔNG phải rủi ro MỚI, xem
+        plan_sprint_20.md "Không làm" — hot-reload role_models ĐÃ được cho, không cần watch riêng).
+
+        Tên role KHÔNG khớp `_known_role_names()` (gõ nhầm vd `credti`) → warning + BỎ QUA entry
+        (KHÔNG raise — role list động theo `roles/`, không hardcode ở đây; nhưng phải NHÌN THẤY
+        qua log, không câm lặng)."""
+        role_models_raw = raw.get("role_models") or {}
+        known_roles = _known_role_names()
+        out: dict[str, dict[str, str | None]] = {}
+        if isinstance(role_models_raw, dict):
+            for role_name, cfg in role_models_raw.items():
+                if role_name not in known_roles:
+                    log.warning(
+                        "role_models.%s: tên role KHÔNG khớp roles/ nào (%s) — BỎ QUA entry (gõ nhầm?)",
+                        role_name,
+                        sorted(known_roles),
+                    )
+                    continue
+                cfg = cfg if isinstance(cfg, dict) else {}
+                prov = cfg.get("provider") or None
+                if prov and prov not in self._items:
+                    raise KeyError(
+                        f"role_models.{role_name}.provider='{prov}' không có trong {self.file.name} "
+                        f"(hiện có: {', '.join(self._items)}) — sửa providers.yaml."
+                    )
+                out[role_name] = {"provider": prov, "model": cfg.get("model") or None}
+        self._role_models = out
 
     def default_name(self) -> str:
         for name, p in self._items.items():
@@ -203,3 +254,70 @@ def conv_provider_env(conv_provider: str | None) -> dict[str, str]:
     name = conv_provider or providers.effective_default()
     _, env = providers.resolve_env(name)
     return env
+
+
+# S20 T20-1: rank chuỗi ưu tiên (nhỏ hơn = cụ thể hơn/thắng) — dùng để chọn `source` TỔNG cho
+# role_sub_route khi 2 chiều (provider/model) rơi vào tier khác nhau (xem docstring hàm dưới).
+_SOURCE_RANK = {"env-role": 0, "yaml-role": 1, "conv": 2, "default": 3}
+
+
+def role_sub_route(role: str, conv_provider: str | None) -> tuple[dict[str, str], str | None, str]:
+    """S20 T20-1 (D-104 kế "mỗi role một model"): trả CẢ CẶP (provider_env, model, source) —
+    LUÔN resolve PROVIDER TRƯỚC rồi MODEL (luật CẶP chống bệnh 502-wrap T12-5: bước 3 của model
+    đọc `sub_model` của provider VỪA RESOLVE cho role này, KHÔNG phải provider gốc của conv —
+    lệch nửa cặp = model claude gửi tới base_url provider lạ → 502).
+
+    Provider (role R, conv P):
+      1. env `SHB_ROLE_PROVIDER_<R>` (R=role.upper()) — sai tên → raise KeyError NGAY (fail-loud,
+         env đổi runtime được, không validate boot kịp — nhưng KHÔNG rơi lặng về default).
+      2. yaml `role_models.<R>.provider` (đã validate lúc reload() — xem Providers._load_role_models).
+      3. `conv_provider` (P) — D-45b (c), role không khai provider → giữ hành vi per-conv cũ.
+      4. `providers.effective_default()`.
+    Model (cùng role R, SAU KHI provider đã chốt ở trên):
+      1. env `SHB_ROLE_MODEL_<R>`.
+      2. yaml `role_models.<R>.model`.
+      3. `sub_model:` của PROVIDER VỪA CHỐT Ở TRÊN (chain cũ D-45b mở rộng — KHÔNG phải sub_model
+         của conv_provider gốc nếu 2 provider khác nhau, đây CHÍNH LÀ luật CẶP).
+      4. None — caller (`_build_sub_options`) tự áp `SUB_MODEL` (haiku).
+
+    `source` (debug, vào log + task metrics — KHÔNG ảnh hưởng logic routing): 1 trong 4 nhãn
+    "env-role"/"yaml-role"/"conv"/"default" — nhãn của tier CỤ THỂ NHẤT đã thắng ở MỘT TRONG HAI
+    chiều (provider hoặc model) — vd role chỉ khai `provider:` trong yaml (không khai model) →
+    provider tier='yaml-role', model rơi xuống sub_model của provider đó (tier tương đương
+    'conv' — vẫn là chain-cũ-không-đổi) → source tổng = 'yaml-role' (tier NHỎ HƠN thắng, vì đó
+    là sự kiện "role_models CÓ ảnh hưởng route này" đáng log nhất). Role KHÔNG khai gì (cả 2
+    chiều đều rơi hết) → ('conv','conv') → source='conv', PROVIDER_ENV + MODEL Y HỆT
+    `conv_provider_env`/`conv_sub_model` cũ — BYTE-FOR-BYTE, 0 đổi hành vi mặc định (Verification
+    T20-1)."""
+    providers.reload()  # bắt .env + providers.yaml mới nhất (role_models validate lại ở đây)
+    role_key = (role or "").upper()
+    role_cfg = providers._role_models.get(role) or {}
+
+    env_provider = os.environ.get(f"SHB_ROLE_PROVIDER_{role_key}") or None
+    if env_provider:
+        if env_provider not in providers._items:
+            raise KeyError(
+                f"SHB_ROLE_PROVIDER_{role_key}='{env_provider}' không có trong {providers.file.name} "
+                f"(hiện có: {', '.join(providers._items)}) — sửa env rồi thử lại."
+            )
+        provider_name, source_p = env_provider, "env-role"
+    elif role_cfg.get("provider"):
+        provider_name, source_p = role_cfg["provider"], "yaml-role"
+    elif conv_provider:
+        provider_name, source_p = conv_provider, "conv"
+    else:
+        provider_name, source_p = providers.effective_default(), "default"
+
+    _, provider_env = providers.resolve_env(provider_name)
+
+    env_model = os.environ.get(f"SHB_ROLE_MODEL_{role_key}") or None
+    if env_model:
+        model, source_m = env_model, "env-role"
+    elif role_cfg.get("model"):
+        model, source_m = role_cfg["model"], "yaml-role"
+    else:
+        model = (providers._items.get(provider_name) or {}).get("sub_model")
+        source_m = "conv" if model else "default"
+
+    source = source_p if _SOURCE_RANK[source_p] <= _SOURCE_RANK[source_m] else source_m
+    return provider_env, model, source
