@@ -5,6 +5,7 @@ DATABASE_URL vẫn ở app/db/config.py (nguồn DB). File này lo phần auth/J
 
 from __future__ import annotations
 
+import logging
 import os
 
 # JWT: HS256, secret từ env. Default CHỈ cho dev/demo on-premise (1 lệnh compose) — PROD thật
@@ -108,3 +109,56 @@ FIXED_OTP_ACCOUNTS: dict[str, str] = _parse_fixed_otp_accounts(os.environ.get("F
 # — cửa tạm tự chết ngay khi hạ tầng mail xuất hiện, không cần ai nhớ tắt tay. DEV-ONLY — KHÔNG bật
 # ở deploy có SMTP thật (xem docs/deploy.md).
 OTP_LOG_FALLBACK = _env_bool("OTP_LOG_FALLBACK", default=False)
+
+
+# ── Embed CORS (T24-5, sprints/plan_sprint_24.md §T24-5) — origin ĐƯỢC PHÉP nhúng trợ lý vào app
+# ngoài (FE T24-4 widget). "https://a.com,https://b.com" → list. RỖNG (default) = KHÔNG gắn
+# CORSMiddleware (app/main.py đọc list này) — 0 đổi hành vi cho ai chưa dùng embed, same-origin FE
+# hiện tại chạy y hệt cũ.
+#
+# ⚠️ `'*'` BỊ LOẠI Ở ĐÂY, MỌI MODE — không chỉ mode bank. Bản đầu (T24-5, chưa review) để việc này
+# cho `runtime_security` cửa ④ với lý do "browser thực ra chặn tổ hợp '*' + credentials". **Câu đó
+# SAI, đã đo:** Starlette `CORSMiddleware(allow_origins=["*"], allow_credentials=True)` KHÔNG gửi
+# `*` — nó ECHO nguyên văn Origin của người gọi kèm `allow-credentials: true`:
+#     A-C-A-O = https://ke-hoan-toan-la.example.com   ← origin bất kỳ
+#     A-C-A-Cred = true
+# tức browser KHÔNG cứu, và mọi website đọc được API bằng cookie phiên của khách. Cửa ④ chỉ chạy
+# ở `SHB_RUNTIME_MODE=bank`, còn mặc định là `dev` — máy demo chạy dev, và "khai `*` cho nhanh để
+# thử nhúng" là đúng thứ người ta gõ. Nên loại từ tầng parse: `'*'` không bao giờ là một origin
+# nhúng hợp lệ. Khai mỗi `'*'` → list rỗng → KHÔNG gắn middleware → embed HỎNG TO (thấy ngay),
+# thay vì mở toang lặng lẽ. Cửa ④ vẫn giữ (chặn cả `http://` public ở mode bank) — hai tầng.
+_WILDCARD_ORIGIN = "*"
+
+
+def _parse_embed_origins(raw: str) -> list[str]:
+    """ "a,b,c" → [a,b,c] (strip, bỏ rỗng, LOẠI '*'). Parse LUÔN thành công (module-level, chạy mọi
+    lần import `app.config`) — không raise để khỏi chặn nhầm dev/demo vì origin gõ tạm không
+    chuẩn; nhưng `'*'` thì loại thẳng, vì nó không phải "origin gõ sai", nó là cấu hình mở toang."""
+    origins = [o.strip() for o in (raw or "").split(",") if o.strip()]
+    kept = [o for o in origins if o != _WILDCARD_ORIGIN]
+    if len(kept) != len(origins):
+        logging.getLogger("config").warning(
+            "SHB_EMBED_ORIGINS chứa '*' — ĐÃ LOẠI (cookie auth: '*' + credentials khiến server echo "
+            "mọi origin). Liệt kê tường minh từng domain host trang nhúng widget."
+        )
+    return kept
+
+
+EMBED_ORIGINS: list[str] = _parse_embed_origins(os.environ.get("SHB_EMBED_ORIGINS", ""))
+
+
+def cors_middleware_kwargs(origins: list[str]) -> dict[str, object] | None:
+    """`None` = KHÔNG gắn `CORSMiddleware` (origins rỗng → `app/main.py` bỏ qua, 0 đổi hành vi).
+    Ngược lại: kwargs đầy đủ cho `app.add_middleware(CORSMiddleware, **kwargs)`.
+
+    Tách khỏi `app/main.py` CHỈ ĐỂ TEST ĐƯỢC quyết định này (allow_origins/credentials/methods/
+    headers) mà KHÔNG cần dựng lại FastAPI app hay reimport module — cùng lý do `runtime_security`
+    tách `_check_*` khỏi `enforce()` (hàm thuần, test không cần boot server)."""
+    if not origins:
+        return None
+    return {
+        "allow_origins": origins,
+        "allow_credentials": True,
+        "allow_methods": ["GET", "POST", "PATCH", "DELETE"],
+        "allow_headers": ["Authorization", "Content-Type"],
+    }

@@ -24,6 +24,7 @@ from app.api.interrupt import router as interrupt_router
 from app.api.models import router as models_router
 from app.api.notifications import router as notifications_router
 from app.api.ready import router as ready_router
+from app.api.shadow_agreement import router as shadow_agreement_router
 from app.api.sse import router as sse_router
 from app.api.stats import router as stats_router
 from app.auth.router import me_router
@@ -69,6 +70,21 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="BANK Digital Expert Guild", lifespan=lifespan)
 
+# T24-5 (SHB_EMBED_ORIGINS, sprints/plan_sprint_24.md §T24-5): CORS cho đường NHÚNG (FE T24-4
+# widget cắm vào app ngoài). RỖNG (default) = KHÔNG gắn middleware — 0 đổi hành vi cho deploy
+# chưa dùng embed (FE same-origin hiện tại không cần CORS, và không có preflight nào bị chặn thêm
+# so với trước — thiếu middleware này chỉ LÀM SẬP embed, không phá đường cũ). allow_credentials=True
+# (cookie auth D-56) → allow_origins PHẢI là allowlist tường minh, KHÔNG BAO GIỜ "*" — khoá cứng ở
+# `app.runtime_security` cửa ④ (mode bank; dev/demo tự chịu trách nhiệm origin mình khai).
+from app.config import EMBED_ORIGINS, cors_middleware_kwargs  # noqa: E402 — sau runtime_security enforce (cố ý)
+
+_cors_kwargs = cors_middleware_kwargs(EMBED_ORIGINS)
+if _cors_kwargs is not None:
+    from fastapi.middleware.cors import CORSMiddleware
+
+    app.add_middleware(CORSMiddleware, **_cors_kwargs)
+    log.info("CORS embed bật cho %d origin (SHB_EMBED_ORIGINS)", len(EMBED_ORIGINS))
+
 register_error_handler(app)  # ApiError + validation → body 4-field trần (CONTRACT §0)
 app.include_router(auth_router)
 app.include_router(me_router)  # /api/me (D-56 persona — Export FE T8-2)
@@ -86,6 +102,7 @@ app.include_router(cost_router)  # GET /stats/cost + /stats/cost-trend (T16-2)
 app.include_router(agent_surface_router)  # GET /api/agent-surface tờ khai quyền (T23-1a)
 app.include_router(ready_router)  # GET /api/ready probe tổng hợp (T23-6, D-125)
 app.include_router(audit_story_router)  # GET /api/audit/story/{key} audit kể chuyện (T23-8, D-127)
+app.include_router(shadow_agreement_router)  # GET /api/stats/shadow-agreement sổ bóng (T24-3)
 
 
 @app.get("/api/health")

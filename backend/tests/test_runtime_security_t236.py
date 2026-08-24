@@ -167,6 +167,51 @@ def test_provider_registry_broken_does_not_crash_bootcheck(monkeypatch):
     assert "SHB_BANK_PROVIDER_ALLOWLIST" in str(e.value)
 
 
+# ── cửa ④ embed CORS (T24-5) ───────────────────────────────────────────────────────────────────
+
+
+def test_bank_accepts_empty_embed_origins():
+    """RỖNG (default — embed chưa dùng ở deploy này) vẫn đạt, không phải 1 cửa cần khai tường minh
+    như allowlist provider (③) — khác NHAU CÓ CHỦ Ý: provider rỗng = fail-closed (không ai được
+    chạy gì), embed rỗng = tính năng tắt (không middleware nào gắn), không có gì để canh."""
+    assert enforce(_bank_env(SHB_EMBED_ORIGINS="")) == "bank"
+
+
+def test_bank_rejects_star_embed_origin():
+    """'*' bị chặn tuyệt đối — allow_credentials=True (cookie auth) + '*' là lỗ hổng CORS kinh điển."""
+    with pytest.raises(RuntimeSecurityError) as e:
+        enforce(_bank_env(SHB_EMBED_ORIGINS="*"))
+    msg = str(e.value)
+    assert "SHB_EMBED_ORIGINS" in msg and "*" in msg
+
+
+def test_bank_rejects_star_mixed_with_real_origin():
+    """'*' lẫn trong danh sách nhiều origin cũng bị bắt — không chỉ ca '*' đứng một mình."""
+    with pytest.raises(RuntimeSecurityError) as e:
+        enforce(_bank_env(SHB_EMBED_ORIGINS="https://partner.example.com,*"))
+    assert "SHB_EMBED_ORIGINS" in str(e.value)
+
+
+def test_bank_rejects_non_localhost_http_origin():
+    """http:// không phải localhost/127.0.0.1 → chặn (sản xuất phải https, http trần rò cookie)."""
+    with pytest.raises(RuntimeSecurityError) as e:
+        enforce(_bank_env(SHB_EMBED_ORIGINS="http://partner.example.com"))
+    msg = str(e.value)
+    assert "SHB_EMBED_ORIGINS" in msg and "partner.example.com" in msg and "https" in msg
+
+
+def test_bank_accepts_localhost_http_origin():
+    """http://localhost và http://127.0.0.1 vẫn được — dev-tunnel/staging nội bộ hợp lệ, cửa này
+    canh 'production qua mạng trần', không canh scheme tuyệt đối."""
+    assert enforce(_bank_env(SHB_EMBED_ORIGINS="http://localhost:5555")) == "bank"
+    assert enforce(_bank_env(SHB_EMBED_ORIGINS="http://127.0.0.1:5555")) == "bank"
+
+
+def test_bank_accepts_https_embed_origins():
+    """https:// bất kỳ domain nào → đạt (ca THẬT: host app mobile/partner nhúng widget)."""
+    assert enforce(_bank_env(SHB_EMBED_ORIGINS="https://partner-a.example.com,https://partner-b.example.vn")) == "bank"
+
+
 # ── gom lỗi + KHÔNG rò bí mật ───────────────────────────────────────────────────────────────────
 
 
