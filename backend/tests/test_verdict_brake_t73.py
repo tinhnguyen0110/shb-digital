@@ -33,15 +33,19 @@ def _now_iso() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
-def _seed_assessment(owner_id: str, lane: str) -> int:
-    """Seed 1 assessment (chỉ lane — D-59: assessments KHÔNG có cột decision, LAB suy từ lane)."""
+def _seed_assessment(owner_id: str, lane: str, loan_amount_vnd: int = 300_000_000, loan_type: str | None = None) -> int:
+    """Seed 1 assessment (D-59: KHÔNG có cột decision, LAB suy từ lane). D-98: loan_amount_vnd/
+    loan_type nay tham số hoá (mặc định 300tr, khớp hành vi cũ cho test tầng-1) — test tầng-2
+    green PHẢI truyền loan_amount_vnd ĐỦ PHỦ số tiền disburse, nếu không _verdict_covers_amount
+    (verdict.py) sẽ đúng-tình chặn về human (đó CHÍNH LÀ hành vi D-98 sửa)."""
     conn = psycopg2.connect(DATABASE_URL)
     conn.autocommit = True
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "INSERT INTO assessments(owner_id, lane, loan_amount_vnd, created_at) VALUES(%s,%s,%s,%s) RETURNING id",
-                (owner_id, lane, 300_000_000, _now_iso()),
+                "INSERT INTO assessments(owner_id, lane, loan_amount_vnd, loan_type, created_at) "
+                "VALUES(%s,%s,%s,%s,%s) RETURNING id",
+                (owner_id, lane, loan_amount_vnd, loan_type, _now_iso()),
             )
             return cur.fetchone()[0]
     finally:
@@ -149,9 +153,10 @@ def test_boundary_2e9_plus_1_is_tier3():
 
 @requires_test_db  # GHI assessments → chỉ test-db (siết architect)
 def test_tier2_green_verdict_auto_reason_id():
-    """Owner L007 có assessment GREEN/auto_eligible → tầng-2 (700tr) AUTO + reason dẫn #id."""
+    """Owner L007 có assessment GREEN/auto_eligible, verdict PHỦ ĐỦ 700tr (D-98) → tầng-2 AUTO +
+    reason dẫn #id."""
     owner = _owner_of("L007")
-    aid = _seed_assessment(owner, "green")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
     try:
         d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
         assert d == "auto"
@@ -280,11 +285,11 @@ def test_old_disburse_shape_amount_loan_id_still_wins_over_vnd_keys():
 
 @requires_test_db  # GHI assessments → chỉ test-db (siết architect)
 def test_ops_disburse_shape_green_verdict_via_application_id_auto():
-    """Verdict-aware ĐẦY ĐỦ cũng chạy qua application_id: owner APP01 (C004) có assessment GREEN
-    → tầng-2 (700tr, amount_vnd) → auto + reason dẫn #id — y hệt test_tier2_green_verdict_auto_reason_id
-    nhưng qua đường applications (không phải loans)."""
+    """Verdict-aware ĐẦY ĐỦ cũng chạy qua application_id: owner APP01 (C004) có assessment GREEN,
+    verdict PHỦ ĐỦ 700tr (D-98) → tầng-2 (700tr, amount_vnd) → auto + reason dẫn #id — y hệt
+    test_tier2_green_verdict_auto_reason_id nhưng qua đường applications (không phải loans)."""
     owner = _owner_of_app("APP01")
-    aid = _seed_assessment(owner, "green")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
     try:
         d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 700_000_000})
         assert d == "auto"
@@ -312,6 +317,106 @@ def test_ops_disburse_real_app01_repro_matches_dispatch_case():
     d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 400_000_000})
     assert d == "auto", "APP01 400tr không verdict PHẢI auto tầng-1 — trước fix rơi human vì amount=None"
     assert "ngưỡng" in reason
+
+
+# ── 2c. D-98: bịt fail-open tầng-2 — verdict PHẢI phủ số tiền/loại vay đang giải ngân ─────────
+# Nợ architect ghi nhận sau review D-90/D-91: latest_verdict match theo owner MỚI NHẤT, bỏ qua
+# loan_amount_vnd/loan_type — 1 assessment XANH cho 300tr có thể mở AUTO cho 1.8 tỷ (cùng owner).
+# team-lead decide-and-log (đảo được, sếp override được): tầng-2 auto CÒN đòi verdict PHỦ ĐỦ ca.
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_d98_green_verdict_covers_300tr_but_disburse_1_8ty_human():
+    """Ca CHÍNH XÁC architect nêu làm nợ: assessment XANH cho 300tr KHÔNG được mở AUTO cho 1.8 tỷ
+    (cùng owner, khác ca — verdict phải PHỦ ĐỦ số tiền đang giải ngân)."""
+    owner = _owner_of("L006")
+    _seed_assessment(owner, "green", loan_amount_vnd=300_000_000)
+    try:
+        d, _ = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 1_800_000_000})
+        assert d == "human", "verdict 300tr KHÔNG được phủ ca 1.8 tỷ — fail-open đã sửa"
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_green_verdict_covers_2ty_disburse_1_8ty_auto():
+    """Verdict PHỦ ĐỦ (2 tỷ ≥ 1.8 tỷ đang giải ngân) → auto bình thường."""
+    owner = _owner_of("L006")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=2_000_000_000)
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 1_800_000_000})
+        assert d == "auto"
+        assert f"#{aid}" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_green_verdict_null_amount_human_fail_closed():
+    """loan_amount_vnd NULL trên assessment (LAB có thể ghi thiếu) → fail-closed — KHÔNG cho qua
+    chỉ vì lane=green, đúng default an toàn hiện hành."""
+    owner = _owner_of("L006")
+    _seed_assessment(owner, "green", loan_amount_vnd=None)
+    try:
+        d, _ = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 700_000_000})
+        assert d == "human"
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_application_id_loan_type_mismatch_human():
+    """Đường application_id: verdict.loan_type='secured' ≠ applications.loan_type='consumer'
+    (APP01) → CẢ HAI phía đều xác định type mà LỆCH → human (dù verdict phủ đủ số tiền)."""
+    owner = _owner_of_app("APP01")  # C004, loan_type='consumer'
+    _seed_assessment(owner, "green", loan_amount_vnd=1_000_000_000, loan_type="secured")
+    try:
+        d, _ = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 700_000_000})
+        assert d == "human", "type lệch (cả 2 phía biết) PHẢI chặn — không phải chỉ số tiền"
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_loan_path_ignores_type_when_disburse_side_unknown():
+    """Đường loan_id: verdict.loan_type CÓ set (vd 'secured') nhưng disburse_loan_type LUÔN None
+    (`loans` không có cột type) → BỎ QUA so-type (KHÔNG chặn oan, 'chống siết quá tay') — verdict
+    phủ đủ tiền → vẫn auto."""
+    owner = _owner_of("L006")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=1_000_000_000, loan_type="secured")
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 700_000_000})
+        assert d == "auto", "phía loans không biết type → KHÔNG được chặn oan"
+        assert f"#{aid}" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_tier1_auto_unaffected_by_amount_coverage_check():
+    """(f) Tầng-1 (300tr < ngưỡng 500tr) auto KHÔNG cần verdict PHỦ đủ tiền — luật D-98 CHỈ áp
+    tầng-2. Verdict green nhưng loan_amount_vnd RẤT NHỎ (100tr, < 300tr đang giải ngân) → tầng-1
+    VẪN auto (verdict không xấu là đủ điều kiện tầng-1, không cần phủ tiền)."""
+    owner = _owner_of("L006")
+    _seed_assessment(owner, "green", loan_amount_vnd=100_000_000)  # < 300tr disburse, cố ý
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 300_000_000})
+        assert d == "auto"
+        assert "ngưỡng" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db
+def test_d98_tier3_always_human_unaffected():
+    """(f) Tầng-3 (>2e9) LUÔN người bất kể verdict phủ tiền cỡ nào — D-98 KHÔNG đổi tầng-3."""
+    owner = _owner_of("L006")
+    _seed_assessment(owner, "green", loan_amount_vnd=10_000_000_000)  # thừa phủ, vẫn phải human
+    try:
+        d, _ = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 2_000_000_001})
+        assert d == "human"
+    finally:
+        _rm_assessments(owner)
 
 
 # ── 3. DB-error path (conn riêng — verdict lỗi KHÔNG poison gated tx) ─────────

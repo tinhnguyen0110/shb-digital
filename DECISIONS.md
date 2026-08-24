@@ -11,6 +11,100 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-98 · Bịt fail-open tầng-2: verdict PHẢI phủ số tiền + loại vay đang giải ngân — lead
+  decide-and-log (đảo được, sếp override được), staleness CHƯA xét** — nợ architect ghi nhận sau
+  review D-90/D-91 (commit `bfe8a03`): `latest_verdict` match assessment theo owner MỚI NHẤT, bỏ
+  qua `loan_amount_vnd`/`loan_type` mà LAB đã ghi sẵn 2 cột này — một assessment XANH cho ca 300tr
+  có thể mở AUTO cho ca giải ngân 1.8 tỷ CÙNG owner (tầng-2 auto trước đây chỉ cần `lane=green`).
+  Luật MỚI (CHỈ áp tầng-2, tầng-1/3 giữ nguyên — red vẫn chặn tầng-1 như cũ): tầng-2 auto ⟺
+  `lane=green` ∧ `loan_amount_vnd` KHÔNG NULL ∧ amount đang giải ngân ≤ `loan_amount_vnd` của
+  verdict ∧ (loan_type 2 phía CÙNG xác định thì phải khớp — đường `application_id` biết cả 2 phía
+  qua `applications.loan_type`; đường `loan_id` KHÔNG biết phía disburse vì `loans` không có cột
+  loại vay → BỎ QUA điều kiện type, không chặn oan). Không thoả bất kỳ điều nào → `('human', None)`
+  y như default cũ (fail-closed, không đổi hành vi mặặc định khi thiếu dữ kiện). Sửa
+  `backend/app/orch/verdict.py` (KHÔNG migration — cột `loan_amount_vnd`/`loan_type` CÓ SẴN trong
+  `assessments`, KHÔNG đụng `roles/**`): `latest_verdict` SELECT thêm 2 cột + trả kèm
+  `disburse_loan_type` (loại vay của CHÍNH hồ sơ đang giải ngân, lấy từ `applications` khi dùng
+  `application_id`); hàm mới `_verdict_covers_amount(verdict, amount)` gói luật phủ-tiền/type;
+  `disburse_decision` nhánh tầng-2 gọi hàm này CẠNH điều kiện `lane=="green"` cũ. 5 test cũ seed
+  assessment qua `_seed_assessment` (hardcode `loan_amount_vnd=300_000_000`) đụng luật mới — helper
+  tham số hoá thêm `loan_amount_vnd`/`loan_type` (mặc định giữ 300tr cho test tầng-1 không đổi);
+  2 test tầng-2 XANH cũ (`test_tier2_green_verdict_auto_reason_id`,
+  `test_ops_disburse_shape_green_verdict_via_application_id_auto`) cập nhật seed
+  `loan_amount_vnd=700_000_000` khớp đúng amount test đang disburse — CẬP NHẬT có lý do, không
+  phải nới lỏng. Test mới `test_verdict_brake_t73.py` (7 case: ca CHÍNH XÁC architect nêu 300tr/1.8
+  tỷ → human · verdict 2 tỷ phủ đủ 1.8 tỷ → auto · `loan_amount_vnd` NULL → human fail-closed ·
+  type lệch qua `application_id` → human · đường `loan_id` bỏ qua type (không chặn oan) → vẫn auto
+  · tầng-1/tầng-3 KHÔNG bị ảnh hưởng bởi luật mới). **Staleness (tuổi assessment) CHƯA XÉT đợt
+  này** — verdict cũ bao lâu vẫn dùng được nếu phủ đủ tiền/type, ghi rõ trong docstring
+  `latest_verdict` để không lặng lẽ bỏ sót — chờ sếp chốt riêng. — Đổi: nếu cần siết thêm
+  staleness, thêm điều kiện tuổi vào `_verdict_covers_amount` (hoặc hàm riêng) khi có quyết định.
+- **D-97 · Hai sổ KHÔNG NỐI: `loans` vs `applications` — cửa khách chỉ thấy `applications`
+  (PHÁT HIỆN, chưa quyết hướng)** — hệ đang có HAI sổ vay song song: `loans` (khoản vay đã có,
+  đường tool `disburse` cũ) và `applications` (hồ sơ pipeline, đường `ops_disburse` LAB port
+  T12-3). Chúng KHÔNG có khoá nối nào. Hệ quả nhìn thấy được: `ops_my_applications` (cửa KHÁCH)
+  chỉ liệt kê `applications` → khách có khoản vay trong `loans` mà không có hồ sơ tương ứng trong
+  `applications` sẽ thấy "không có hồ sơ nào", dù ngân hàng đang giữ khoản vay của họ. Cùng gốc
+  với D-91 (2 tool gated, 2 bảng owner khác nhau) và D-90 (2 bộ tên tham số cho cùng khái niệm) —
+  ba triệu chứng của MỘT nguyên nhân: hai thế hệ mô hình dữ liệu sống chung chưa hoà giải.
+  **CHƯA SỬA — cần người chốt hướng** (nối bằng khoá ngoại? gộp một sổ? hay giữ hai sổ và khai
+  báo rõ ranh?). Ghi vào sổ để không ai vá lẻ từng triệu chứng nữa. — Đổi: sau khi chốt hướng,
+  đây là việc kiến trúc dữ liệu, không phải bug fix.
+- **D-96 · Xoá `assessments` id=182 (C001 lane=red 19/7) khỏi DB demo — kèm PHÁT HIỆN
+  bug-hạng-hai chưa sửa** — row 182 sinh từ eval THẬT 19/7 ("C001 vay 5 tỷ" → DSCR 0.537 → red),
+  ĐÚNG tại thời điểm đó. Nhưng vì `latest_verdict` match theo **owner mới nhất, KHÔNG đối chiếu
+  số tiền** (known-limitation D-52), một ca 5-tỷ tháng trước **đè lane đỏ vĩnh viễn** lên khách
+  demo chính C001 → `pytest` chạy trần (không set `TEST_DATABASE_URL`) đỏ money-test
+  `test_tiered_under_threshold_auto_approve_executes`, và mọi giải ngân nhỏ của C001 mất làn auto.
+  Xử: dump trọn row ra scratchpad trước khi DELETE (đảo được — re-insert từ dump); verify test
+  về xanh. C013/C026 red ĐỒNG NHẤT toàn lịch sử = pathology seed cố ý, **KHÔNG đụng**.
+  🔴 **BUG-HẠNG-HAI CHƯA SỬA, cần người chốt khẩu vị rủi ro:** verdict là thuộc tính của *(khách,
+  khoản đề nghị)* chứ không phải của *khách*. DSCR 0.537 ở 5 tỷ KHÔNG nói gì về khoản 400tr —
+  cùng khách có thể DSCR 2.5 ở đó. Áp chéo số tiền là **lỗi phạm trù**. Chiều lành: đỏ cũ chặn
+  auto khoản nhỏ (mất tự động hoá). **Chiều NGUY HIỂM: tầng-2 auto chỉ cần `lane=green`, nên một
+  assessment XANH cho khoản 300tr có thể TỰ DUYỆT giải ngân 1.8 tỷ hôm nay — đường tiền,
+  fail-OPEN.** Đã cân 2 phương án team-lead nêu: (a) lọc theo thời gian (vd >30 ngày không tính)
+  — **architect phản đối**: mở đúng chiều fail-open (một verdict đỏ thật ở ngày thứ 31 bị bỏ qua
+  → auto-duyệt cái lẽ ra cần người), ngưỡng nào cũng không giải thích được với kiểm toán, và
+  KHÔNG chữa gốc (đỏ hôm qua cho 5 tỷ vẫn chặn 400tr hôm nay); (b) lọc theo `loan_type` — gần
+  hơn nhưng vẫn là proxy, không bắt được số tiền. **Hướng architect đề xuất:** `assessments` ĐÃ
+  CÓ SẴN cột `loan_amount_vnd` + `loan_type` và LAB đã ghi đủ (verify: C001 có
+  `consumer/300000000`, `consumer/400000000`) — `latest_verdict` chỉ đang **vứt đi không đọc**.
+  Fix không cần đụng LAB, không cần migration, không phá N1. Semantics đề xuất (đơn điệu, biện hộ
+  được): GREEN tại X ⟹ xanh cho mọi khoản ≤ X (khoản nhỏ hơn thì DSCR tốt hơn); RED tại X ⟹ đỏ
+  cho mọi khoản ≥ X, **không** kéo xuống khoản nhỏ hơn. Cảnh báo kèm: tiêu chí độc-lập-số-tiền
+  (CIC nhóm 5) KHÔNG đơn điệu — cần đọc `criteria_json`, mà parse nội dung LAB ở vỏ là phạm N3.
+  **Việc RẺ NHẤT nên làm trước, rủi ro bằng 0:** hiện `disburse_decision` trả `reason=None` cho
+  MỌI nhánh human — người duyệt nhận phiếu mà **không biết vì sao máy đẩy sang mình**. Cho nhánh
+  human một `reason` ("chặn bởi assessment #182, lane=red, ca 5.000.000.000đ ngày 19/7") không
+  mở làn auto một chút nào, mà biến nút cổ chai đang MÙ thành quyết định 5 giây. — Đổi: chờ người
+  chốt; mọi phương án đều đảo được. **THI HÀNH (24/8, cùng ngày):** chiều fail-open tầng-2 đã bịt
+  theo đúng hướng đề xuất — xem **D-98** (lead decide-and-log, sếp override được). Còn treo của
+  entry này: staleness (tuổi assessment) + `reason` cho nhánh human — chưa ai làm.
+- **D-95 · Seed `APP08` (C022, 300tr, consumer) + `APP09` (B001, 3 tỷ, secured, granted) giữ lại
+  trong DB làm fixture E2E** — E2E hai cửa 24/8 cần 2 hồ sơ ở 2 tầng phanh khác nhau (tầng-1 auto
+  vs tầng-3 buộc người) và 2 persona (admin vs khách). Giữ nguyên trong DB thay vì tạo-xoá mỗi
+  lần: hành trình người thật cần dữ liệu ổn định để đo lại được, và đây là mỏ neo cho outcome
+  metric đầu tiên của hệ (xem `sprints/end_eval_23-8.md` §3). — Đổi: xoá 2 row nếu chuyển sang
+  fixture tạo-runtime; nhớ cập nhật số liệu E2E vì mốc thời gian sẽ khác.
+- **D-94 · Dọn 21 phiếu `approvals` pending debris (test 7/2026) — set `rejected` thẳng DB, không
+  qua API** — 21 phiếu chờ duyệt mồ côi từ các đợt test tháng 7 nằm lại trong hàng đợi. Nguy hiểm
+  thật: mỗi lần duyệt một phiếu là **đánh thức MAIN của ca tương ứng** (`approval_decided` →
+  `handle_room_event`) — 21 ca đã chết sẽ bị gọi dậy, tốn token và sinh card ma. Nên UPDATE thẳng
+  `status='rejected'` trong DB thay vì bấm qua API. — Đổi: đảo được (UPDATE ngược về `pending`),
+  nhưng không có lý do gì để đảo. Gốc chưa xử: **không có TTL/dọn tự động cho phiếu pending** —
+  debris sẽ lại tích tụ; chưa quyết có làm cron dọn hay không (SPEC §14 không đòi).
+- **D-93 · Waiver LOC cho 2 file VỎ vượt 400 (`store.py` 589, `main_session.py` 454) — chấp nhận,
+  KHÔNG tách lúc này** — chuẩn PROD (CLAUDE.md §6) đặt trần ~400 LOC; D-89 mới waive
+  `roles/*/functions.py` (ràng buộc byte-identical LAB) nên 2 file vỏ này lâu nay **vượt chuẩn mà
+  không có waiver** — gate 2 về nguyên tắc phải chặn, thực tế đã cho qua nhiều sprint. Đóng khoảng
+  hở đó bằng cách ghi sổ TƯỜNG MINH thay vì im lặng cho qua. Lý do chấp nhận: `store.py` là CRUD
+  thuần theo bảng (dài nhưng phẳng, không có nhánh logic sâu — cắt ra chỉ đổi chỗ đau); `main_session.py`
+  giữ 4 landmine SDK đã trả giá thật (connect/disconnect cùng task · cwd per-conv · bắt session_id
+  mọi kết cục · resume chết → fresh) — tách nhầm chỗ là **treo im lặng**, loại lỗi đắt nhất trong
+  hệ. `gated.py` 420 LOC KHÔNG cần waiver (trong ngưỡng mềm ±10% = 440). — Đổi: tách khi có lý do
+  NGHIỆP VỤ (thêm bảng mới vào `store.py`, thêm loại phiên vào `main_session.py`), không tách chỉ
+  để chiều con số. Xét lại nếu `store.py` > 700 hoặc `main_session.py` > 550.
 - **D-92 · Khoá đồng bộ LAB cho `legal` + `_retrieval` (architect dispatch task ②, nối đuôi D-90/
   D-91)** — chỉ `credit` có khoá byte-identical, `products`/`operations` có khoá AST; `legal/
   functions.py` (473 LOC, MAIN_SKILL gọi là bước "quan trọng nhất") và `_retrieval/functions.py`

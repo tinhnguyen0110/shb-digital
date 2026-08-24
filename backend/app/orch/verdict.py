@@ -39,7 +39,8 @@ def auto_approve_max(conn: Any) -> float:
 
 
 def latest_verdict(loan_id: str | None = None, application_id: str | None = None) -> dict[str, Any] | None:
-    """Assessment MỚI NHẤT theo owner → {id, lane} hoặc None (không loan/app/owner/assessment/DB lỗi).
+    """Assessment MỚI NHẤT theo owner → {id, lane, loan_amount_vnd, loan_type, disburse_loan_type}
+    hoặc None (không loan/app/owner/assessment/DB lỗi).
 
     D-90 (bug MA TRẬN 3 TẦNG chết lặng lẽ với ops_disburse): resolve owner_id qua HAI đường —
     `loan_id` (loans.owner_id, đường `disburse` cũ, giữ NGUYÊN tương thích ngược — positional
@@ -48,14 +49,25 @@ def latest_verdict(loan_id: str | None = None, application_id: str | None = None
     rỗng/không tìm thấy owner → None. Assessment mới nhất theo owner — SEMANTICS KHÔNG ĐỔI, chỉ
     thêm đường resolve owner thứ hai (SPEC: assessments vẫn match theo owner, không theo hồ sơ).
 
+    D-98 (bịt fail-open tầng-2 — team-lead decide-and-log, sếp override được): TRƯỚC ĐÂY verdict
+    KHÔNG đối chiếu số tiền/loại vay của CHÍNH ca đang giải ngân — 1 assessment XANH cho khoản
+    300tr có thể mở AUTO cho khoản 1.8 tỷ (cùng owner, verdict cũ nào cũng "xanh" như nhau, bất kể
+    ca đó thẩm định số tiền gì). Trả THÊM `loan_amount_vnd`/`loan_type` (assessments — LAB đã ghi
+    sẵn 2 cột này, KHÔNG migration) để `disburse_decision` đối chiếu PHỦ ĐỦ số tiền đang giải ngân.
+    `disburse_loan_type` = loại vay của CHÍNH hồ sơ đang giải ngân (applications.loan_type — CHỈ
+    biết khi dùng `application_id`; đường `loan_id` → `loans` KHÔNG có cột loại vay → None/không
+    xác định, `disburse_decision` BỎ QUA so-type ở nhánh đó, KHÔNG chặn oan — "phía nào không xác
+    định được thì bỏ qua điều kiện type".
+
     D-59 (T7-3): assessments GHI 'lane' KHÔNG ghi 'decision' (LAB legal.py:337 chỉ INSERT lane —
     T7-2 byte-identical, KHÔNG được thêm cột decision = phá N1). decision suy từ lane + tầng số
-    tiền disburse (xem disburse_decision). SELECT chỉ id, lane.
+    tiền disburse (xem disburse_decision).
 
     CONN RIÊNG ngắn (advisor T7-3): đọc verdict trên conn TÁCH khỏi gated tx — đọc lỗi trên conn
     gated thì tx bị abort → INSERT phiếu-người sau đó nổ InFailedSqlTransaction, phá đúng nhánh
     'DB lỗi → về người'. assessments = data commit độc lập, không thuộc write-set disburse. Match
-    theo owner mới-nhất (known-limitation demo-grade: KHÔNG đối chiếu số tiền ca — D-52 note)."""
+    theo owner mới-nhất (known-limitation CÒN LẠI, D-98 CHƯA xét: KHÔNG có điều kiện TUỔI assessment
+    — verdict cũ bao lâu vẫn dùng được nếu phủ đủ tiền/type; staleness chờ sếp chốt riêng)."""
     if not loan_id and not application_id:
         return None
     conn = None
@@ -63,22 +75,30 @@ def latest_verdict(loan_id: str | None = None, application_id: str | None = None
         conn = psycopg2.connect(DATABASE_URL)
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             owner_id = None
+            disburse_loan_type = None
             if loan_id:
                 cur.execute("SELECT owner_id FROM loans WHERE loan_id=%s", (loan_id,))
                 lrow = cur.fetchone()
                 owner_id = lrow["owner_id"] if lrow else None
             if not owner_id and application_id:
-                cur.execute("SELECT owner_id FROM applications WHERE id=%s", (application_id,))
+                cur.execute("SELECT owner_id, loan_type FROM applications WHERE id=%s", (application_id,))
                 arow = cur.fetchone()
-                owner_id = arow["owner_id"] if arow else None
+                if arow:
+                    owner_id = arow["owner_id"]
+                    disburse_loan_type = arow["loan_type"]
             if not owner_id:
                 return None
             cur.execute(
-                "SELECT id, lane FROM assessments WHERE owner_id=%s ORDER BY created_at DESC, id DESC LIMIT 1",
+                "SELECT id, lane, loan_amount_vnd, loan_type FROM assessments WHERE owner_id=%s "
+                "ORDER BY created_at DESC, id DESC LIMIT 1",
                 (owner_id,),
             )
             arow = cur.fetchone()
-            return dict(arow) if arow else None
+            if not arow:
+                return None
+            result = dict(arow)
+            result["disburse_loan_type"] = disburse_loan_type
+            return result
     except psycopg2.Error as e:
         log.warning("đọc verdict assessment lỗi loan=%s app=%s (coi như không verdict): %s", loan_id, application_id, e)
         return None
@@ -87,13 +107,37 @@ def latest_verdict(loan_id: str | None = None, application_id: str | None = None
             conn.close()
 
 
+def _verdict_covers_amount(verdict: dict[str, Any] | None, amount: float) -> bool:
+    """D-98: verdict CÓ đủ tư cách mở AUTO cho CA đang giải ngân này không (số tiền + type) —
+    KHÔNG liên quan lane (caller đã kiểm lane=green riêng). None/thiếu loan_amount_vnd/amount vượt
+    → False (fail-closed, giữ default 'human'). loan_type: chỉ chặn khi CẢ HAI phía cùng xác định
+    mà lệch nhau — phía nào None (đường loan_id không có cột type) → bỏ qua, không chặn oan."""
+    if not verdict:
+        return False
+    v_amount = verdict.get("loan_amount_vnd")
+    if v_amount is None:
+        return False
+    try:
+        v_amount = float(v_amount)
+    except (TypeError, ValueError):
+        return False
+    if amount > v_amount:
+        return False
+    v_type = verdict.get("loan_type")
+    d_type = verdict.get("disburse_loan_type")
+    if v_type and d_type and v_type != d_type:
+        return False
+    return True
+
+
 def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]:
     """MA TRẬN 3 TẦNG (D-52/D-56) — trả ('auto', reason) hoặc ('human', None).
 
     - Tầng 1 (amount < AUTO_APPROVE_THRESHOLD): auto NHƯ CŨ, TRỪ KHI verdict xấu (lane=red HOẶC
       decision=reject_recommended) → thắt về người (có bằng chứng xấu).
     - Tầng 2 (THRESHOLD ≤ amount ≤ auto_max): auto CHỈ KHI verdict lane=green VÀ
-      decision=auto_approve_eligible; else người (pain D-52 — hồ sơ XANH agent tự duyệt).
+      decision=auto_approve_eligible **VÀ verdict PHỦ ĐỦ ca đang giải ngân** (D-98 — xem dưới);
+      else người (pain D-52 — hồ sơ XANH agent tự duyệt).
     - Tầng 3 (amount > auto_max): LUÔN người.
     assessments RỖNG/không-verdict → Y HỆT T5-2' cũ. amount thiếu/không parse → ('human', None).
 
@@ -101,7 +145,16 @@ def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]
     stub vỏ: amount/loan_id · `ops_disburse` LAB port: amount_vnd/application_id). Thiếu nhánh này
     trước đây khiến amount luôn None → parse lỗi → ('human', None) LẶNG LẼ cho MỌI ca ops_disburse,
     bất kể tầng — bug đã sống 1 tháng vì fail-closed nên "an toàn" (không mất tiền) nhưng giết
-    100% tự động hoá của làn LAB. log.warning khi parse thất bại — trước đây câm hoàn toàn."""
+    100% tự động hoá của làn LAB. log.warning khi parse thất bại — trước đây câm hoàn toàn.
+
+    D-98 (bịt fail-open tầng-2 — team-lead decide-and-log): tầng-2 auto TRƯỚC ĐÂY chỉ cần
+    lane=green, KHÔNG đối chiếu verdict có PHỦ ĐƯỢC ca đang giải ngân không — assessment XANH cho
+    300tr có thể mở AUTO cho 1.8 tỷ (cùng owner). Luật MỚI, CHỈ áp trong tầng-2 (tầng-1/3 KHÔNG
+    đổi): verdict đủ tư cách auto ⟺ lane=green ∧ `loan_amount_vnd` KHÔNG NULL ∧ amount đang giải
+    ngân ≤ `loan_amount_vnd` của verdict ∧ (loan_type 2 phía cùng xác định thì phải khớp — phía
+    nào KHÔNG xác định được (đường loan_id, `loans` không có cột type) thì BỎ QUA điều kiện type,
+    KHÔNG chặn oan). Không thoả bất kỳ điều nào → ('human', None) như cũ (fail-closed, không đổi
+    default). Staleness (tuổi assessment) CHƯA xét đợt này — xem note trong `latest_verdict`."""
     amount_raw = args.get("amount")
     if amount_raw is None:
         amount_raw = args.get("amount_vnd")
@@ -122,8 +175,8 @@ def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]
     # D-59: decision suy từ lane (LAB mapping xác định, không lưu cột decision — xem latest_verdict).
     # bad ⟺ lane=red: decision=reject_recommended ⟺ lane=red trong LAB (amount-independent).
     # green (trong nhánh tầng-2) ⟺ lane=green: decision=auto_approve_eligible ⟺ lane=green ∧
-    # amount≤auto_max — mà tầng-2 ĐÃ gate amount≤auto_max → recompute decision theo số tiền DISBURSE
-    # (không phải số tiền classify lưu — nhất quán known-limitation 'match owner, amount-mismatch').
+    # amount≤auto_max — mà tầng-2 ĐÃ gate amount≤auto_max. D-98: KHÔNG còn đủ — tầng-2 auto CÒN
+    # đòi verdict PHỦ ĐỦ ca đang giải ngân (số tiền + type khi cả 2 phía xác định), xem _verdict_covers_amount.
     bad = lane == "red"
 
     if amount < AUTO_APPROVE_THRESHOLD:
@@ -132,8 +185,14 @@ def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]
         return ("auto", f"Tự động duyệt theo rule: số tiền dưới ngưỡng {AUTO_APPROVE_THRESHOLD:,} VND")
 
     if amount <= auto_approve_max(conn):
-        if lane == "green":  # tầng-2 ĐÃ gate amount≤auto_max → lane=green ⟺ auto_approve_eligible
-            return ("auto", f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible)")
+        if lane == "green" and _verdict_covers_amount(verdict, amount):
+            # tầng-2 ĐÃ gate amount≤auto_max → lane=green ⟺ auto_approve_eligible; D-98 thêm điều
+            # kiện verdict PHỦ ĐỦ ca (số tiền + type nếu cả 2 phía xác định) mới đủ tư cách auto.
+            return (
+                "auto",
+                f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible, "
+                "phủ đủ số tiền/loại vay đang giải ngân)",
+            )
         return ("human", None)
 
     return ("human", None)  # tầng 3 — trên ngưỡng trên, luôn người
