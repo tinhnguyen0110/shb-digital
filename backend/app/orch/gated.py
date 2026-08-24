@@ -373,9 +373,26 @@ def gated(action: str, inner_read_handler: Callable) -> Callable:
         # replay biên nhận cũng fresh=False nhưng claim thì fresh=True mà KHÔNG phải máy tự quyết.
         if result.emit is not None and result.emit.get("auto"):
             _record_shadow_auto(conv_id, action, args, result.payload)
+        # HOOK d (T26-1): CHUÔNG CỬA — phiếu vừa sinh ở trạng thái pending thì reo cho hệ ngoài.
+        # CÙNG chỗ post-commit với 3 hook kia, TUYỆT ĐỐI không trong `_gated_txn`: chuông là QUAN
+        # SÁT (D-135). Điều kiện lấy từ `emit["approval_id"]` (chỉ nhánh _branch_human đặt) — KHÔNG
+        # dùng action/fresh_disburse: nhánh auto không có phiếu chờ, replay không sinh phiếu mới.
+        if result.emit is not None and result.emit.get("approval_id"):
+            _ring_doorbell(str(result.emit["approval_id"]), action)
         return _text(result.payload)
 
     return handler
+
+
+def _ring_doorbell(approval_id: str, action: str) -> None:
+    """Chuông cửa T26-1 — LỚP CHẮN THỨ HAI. `doorbell.ring` đã tự nuốt mọi lỗi; lớp này để một
+    thay đổi tương lai trong đó cũng không bao giờ chặn được phiếu duyệt."""
+    from app.orch import doorbell
+
+    try:
+        doorbell.ring(approval_id, action)
+    except Exception:  # noqa: BLE001 — phiếu > chuông, luôn luôn
+        log.warning("doorbell: hook reo lỗi — phiếu %s vẫn nguyên vẹn", approval_id, exc_info=True)
 
 
 def _record_shadow_auto(conv_id: str, action: str, args: dict[str, Any], payload: dict[str, Any]) -> None:
