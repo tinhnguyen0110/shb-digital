@@ -23,7 +23,11 @@ from typing import Any
 from app.mount.mount_role import ROLES_DIR, mount_role
 from app.orch import registry, store
 from app.orch.audit_emit import _audit_main_tool_call, _audit_tool_call, _emit_thinking  # S8: tách audit/SSE
-from app.orch.main_prompts import _build_event_prompt, _runtime_context_block  # S8: tách prompt-building
+from app.orch.main_prompts import (  # S8: tách prompt-building
+    _build_event_prompt,
+    _case_findings_block,  # T18-1/T18-2 (S18)
+    _runtime_context_block,
+)
 from app.orch.main_skill import MAIN_SKILL  # S8: tách MAIN_SKILL ra module (main_session <400 LOC)
 from app.orch.store import Task
 
@@ -54,14 +58,22 @@ def _build_sub_options(task: Task, provider_env: dict[str, str] | None = None, m
 
     provider_env (D-45): env {ANTHROPIC_BASE_URL/AUTH_TOKEN/API_KEY} chọn gateway SDK per-session.
     subscription (claude-cli) → rỗng → SDK dùng CLI auth. KHÔNG đụng process env (session song song).
-    """
+
+    T18-2 (S18): + `_case_findings_block` (T18-1) — "sổ chung" giữa các phòng ban, đường ĐẨY thay
+    MAIN phải nhớ chép tay (D-52 "chép nguyên văn" chỉ là lời-dặn, đo được ~27% hiệu quả). Ghép
+    ĐỐI XỨNG với `_build_main_options` (MAIN_SKILL + _runtime_context_block, dòng dưới) — CÙNG
+    khuôn D-86. `exclude_task_id=task.id`: task NÀY chưa có `result` (đang chạy) nên tự động bị
+    lọc bởi điều kiện "chưa có result", truyền tường minh cho chắc/rõ ý (phòng khi logic lọc đổi).
+    Conv CHƯA có phòng nào xong (ca đầu tiên) → khối trả "" → `skill` GIỮ NGUYÊN byte-for-byte,
+    0 đổi hành vi mặc định — KHÔNG thêm cờ bật/tắt, khối tự lo việc đó."""
     from claude_agent_sdk import ClaudeAgentOptions
 
     skill, server, allowed = mount_role(task.role)
     from app.orch.common_tools import COMMON_ALLOWED, COMMON_SERVER
     from app.orch.instrument import log_prompt_size
 
-    log_prompt_size(actor="sub", role=task.role, conv_id=task.conv_id, skill=skill)  # D-85
+    skill = skill + _case_findings_block(task.conv_id, exclude_task_id=task.id)
+    log_prompt_size(actor="sub", role=task.role, conv_id=task.conv_id, skill=skill)  # D-85 — đo SAU khi ghép
 
     return ClaudeAgentOptions(
         system_prompt=skill,
