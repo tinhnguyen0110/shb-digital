@@ -15,6 +15,8 @@ from typing import Any
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
+from app.orch.purpose_resolver import purpose_resolve_tool  # T21-1 (D-104) — file riêng, xem docstring đó
+
 # ── calc: eval biểu thức số học AN TOÀN (AST, không eval code) ───────────────
 _OPS = {
     ast.Add: operator.add,
@@ -244,11 +246,12 @@ def _build_retrieval_tools() -> list:
 COMMON_SERVER = create_sdk_mcp_server(
     name="common",
     version="1.0.0",
-    tools=[calc_tool, present_tool, present_form_tool, *_build_retrieval_tools()],
+    tools=[calc_tool, present_tool, present_form_tool, purpose_resolve_tool, *_build_retrieval_tools()],
 )
 COMMON_ALLOWED = [
     "mcp__common__calc",
     "mcp__common__present",
     "mcp__common__present_form",
+    "mcp__common__purpose_resolve",
     *(f"mcp__common__{n}" for n in _COMMON_RETRIEVAL),
 ]
