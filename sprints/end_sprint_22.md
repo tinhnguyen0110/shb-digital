@@ -116,11 +116,18 @@
   (3/5 agent demo cố định 'run') — đốt GPU/pin thật, chưa đo mức độ. frontend đã ghi 3 ý tưởng sửa
   rẻ vào `.claude/agent-memory/frontend/lobby3d-blink-raf-infinite-when-run.md`, KHÔNG sửa. Không
   nhét vào S22 vì chạm `Lobby3D.tsx` — vùng PR#9 có đụng.
-- **Số run của spot-rerun S17 có thể lệch** — `CURRENT.md` và `ROADMAP.md` cùng ghi "4 case/7 run"
-  (nội bộ nhất quán), nhưng tester tự thấy trí nhớ mình ra ~6 run cho 3 case chạy sống + BR-01 chỉ
-  phân tích. **Không chắc, không phải trọng tâm T22-2** (đối chiếu 2 sổ, không phải kiểm chứng gốc).
-  Nguồn sự thật để đếm lại: `end_sprint_17.md` + `bench/REPORT.md §ERRATA` +
-  `bench/responses-rerun-2026-08-24/`. **Architect KHÔNG sửa mò theo trí nhớ ai cả.**
+- ~~**Số run của spot-rerun S17 có thể lệch**~~ — **ĐÓNG cùng ngày, KHÔNG có lệch: "4 case/7 run"
+  GHI ĐÚNG.** Nghi vấn ban đầu: tester tự thấy trí nhớ mình ra ~6 run. Đếm lại bằng file + git log
+  (không đoán theo trí nhớ): `bench/responses-rerun-2026-08-24/` có **10** file, nhưng thuộc **2
+  ĐỢT KHÁC NHAU** — (a) spot-rerun S17 gốc, commit `9b21d6b` 07:38 24/8: 3 case × 2 runner
+  (CR-01 · TRAP-02 · TRAP-03) + `multi/BR-01-phanh-disburse.md` (case thứ 4, chỉ multi) = **7 run /
+  4 case, KHỚP CHÍNH XÁC**; (b) đợt SAU riêng, commit `6508e60` 09:48 24/8 "evidence CR-01 ×3
+  mode-data — D-107": 3 file `CR-01-floor.run{1,2,3}.md`, xảy ra SAU khi số đã chốt vào sổ nên
+  **đúng đắn không bị gộp**. 7+3=10, khớp hoàn toàn với lịch sử 2 commit.
+  `end_sprint_17.md`/`ROADMAP.md`/`CURRENT.md`/`REPORT.md §ERRATA` **không cần sửa gì**.
+  **Giữ mục này trong sổ dù kết luận là "không có lỗi"** — để phiên sau đọc thấy nghi vấn ĐÃ được
+  đóng bằng bằng chứng, khỏi điều tra lại. Một nghi vấn bị xoá đi trông y hệt một nghi vấn chưa
+  ai từng nêu.
 - **Guard T22-5 known-limitation** (đã vào D-119): prompt viết dưới dạng ĐỐI SỐ của lời gọi hàm nằm
   ngoài tầm quét. Tester xác nhận lỗ hổng CÓ THẬT bằng synthetic nhưng **0 ca sống nào** dùng
   pattern đó. Điều kiện xét lại: có prompt mới kiểu đối-số → mở rộng `extract_prompt_text()` bắt
