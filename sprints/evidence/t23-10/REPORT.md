@@ -100,6 +100,20 @@ FE sửa `margin: -6px 0 14px` → `margin: 2px 0 14px` ở CẢ HAI file (kèm 
   → **exit 0, sạch**.
 - Đo lặp 2 lần (trước reload + sau reload) cho view audit story: cùng ra −2.0px, 12px gap.
 
+**Bù nốt ô còn thiếu (18:49):** vòng 2 ở trên tao đo post-fix ở **dark** cho cả 2 view; FE khai thêm
+2 ô **light** cũng −2.0. Khai của implementer không tính là bằng chứng (author ≠ checker) nên tao đo
+lại 2 ô light bằng tay. Ma trận post-fix ĐẦY ĐỦ, **tất cả do tester đo**:
+
+| view | theme | overlap sau fix | computed margin |
+|---|---|---|---|
+| `.asy` Audit câu chuyện | dark | **−2.0** | `2px 0px 14px` |
+| `.asf` Bảng khai quyền | dark | **−2.0** | `2px 0px 14px` |
+| `.asy` Audit câu chuyện | light | **−2.0** | `2px 0px 14px` |
+| `.asf` Bảng khai quyền | light | **−2.0** | `2px 0px 14px` |
+
+4/4 khớp con số FE khai. Bảng khai quyền light: 39 phần tử guarantee vẫn render, không tràn ngang
+(`09-FIXED-light-mode-bang-khai-quyen.jpg`).
+
 **Verdict vòng 2: PASS. Không còn lỗi mở. T23-9 + T23-1a-fe sẵn sàng commit.**
 
 ## Ghi chú cho architect
