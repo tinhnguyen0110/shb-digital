@@ -1,6 +1,13 @@
 # Sprint hiện hành
 
-**Sprint 24 — ĐANG CHẠY** (kickoff 24/8 tối, lead-kiêm-architect). Lời hứa thật (wording 7 câu +
+**Sprint 24 — ĐÓNG** (24/8 tối). Lời hứa thật: wording 7 câu render từ config (3 vòng tester bẻ
+trước ship) + 2 mặt tờ khai hết ngược nhau (bẫy thường trực) · shadow_reviews 3 luật (27 dòng
+end-to-end tái lập) · CORS allowlist (lỗ wildcard bắt nhờ review-untrusted) · Embed SDK phase 1
+chạy thật. **BE 750/16/0 ×3 · FE 407 · D-131→D-141.** Commit 6ae7bba→{{docs}}, push private.
+Sự cố spawn-nhầm-backend-3 đã đóng có bài học. Backlog S25 trong end_sprint_24.md.
+
+
+**Sprint 24 — ĐÃ ĐÓNG — xem khối dưới** (kickoff 24/8 tối, lead-kiêm-architect). Lời hứa thật (wording 7 câu +
 template số, D-129) · shadow_reviews (sổ đối chiếu bóng, TÁCH tx duyệt) · Embed SDK phase 1.
 Tier-1 giữ thiết kế (D-130). Plan: plan_sprint_24.md.
 

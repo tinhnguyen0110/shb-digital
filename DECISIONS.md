@@ -1810,6 +1810,19 @@
   hình thật; token không resolve → fail-closed về placeholder. **Vì sao:** lời hứa nêu số mà số
   hardcode thì thành D-120 tập hai ở tầng chữ. **Cách đổi:** sếp sửa/lật bất kỳ câu nào — đổi
   string trong `CUSTOMER_CLAIM_WORDING`, không đổi cơ chế.
+  — *Ghi thêm 24/8 tối (backend T24-1, trước ship — sửa theo giả thuyết tester T24-2 §B3 nêu
+  cùng lúc D-120 addendum):* câu `tier2_on` bản nháp đầu ("...chỉ tự động khi **hồ sơ** đã được
+  thẩm định đạt và kết quả thẩm định **phủ đúng khoản vay**...") hứa QUÁ những gì hệ thật kiểm —
+  `latest_verdict` khớp verdict theo **OWNER**, không theo hồ sơ/loại vay (D-120 owner-crossover +
+  type-skip). Câu "phủ đúng khoản vay" ngụ ý hệ có đối chiếu loại vay — SAI, đường `disburse`
+  hiện type-skip hoàn toàn (D-120 addendum). Sửa chủ ngữ thành **khách hàng**, bỏ hẳn chữ "khoản
+  vay": *"...chỉ tự động khi khách hàng đã có kết quả thẩm định đạt với hạn mức bao trùm số tiền
+  giải ngân..."* — khớp ĐÚNG cơ chế owner-matching, chỉ claim SỐ TIỀN (đúng), không claim loại vay
+  (hệ chưa kiểm). Sửa tại `CUSTOMER_CLAIM_WORDING["...disburse..."]["tier2_on"]`
+  (`app/mount/agent_surface.py`) + assertion tương ứng ở
+  `test_t24_1_customer_wording_three_states_render_live_numbers`. **Cách đổi:** khi đường
+  `disburse`/loan_id hợp nhất nguồn loan_type (backlog D-120 addendum) thì câu này có thể claim
+  lại loại vay — sếp duyệt lại lúc đó.
 - **D-130 · Tier-1 auto KHÔNG đòi bản thẩm định của agent — GIỮ theo thiết kế** (sếp "ok process"
   24/8 trên khuyến nghị lead; câu hỏi backend-2 nêu) — **quyết gì:** khoản dưới `auto_approve_min`
   tự duyệt dựa cờ gate ngân hàng (`credit_ok`/`legal_ok` — bản chất từ LOS/core; lab = seed), chỉ
@@ -1818,3 +1831,124 @@
   scoring là thực tế ngành; wording câu 1 đã nói đúng mức ("duyệt ngay theo phân cấp", không hứa
   "đã thẩm định"). **Cách đổi:** thêm knob vào `assumptions` + 1 nhánh trong `disburse_decision`
   (~20 dòng + test) — mở lại khi ngân hàng thật yêu cầu.
+- **D-131 · KHÔNG ĐỌC ĐƯỢC cấu hình ≠ cấu hình ĐANG SIẾT — cửa khách về placeholder, KHÔNG phát câu
+  `bounds_invalid`** (backend T24-1, 24/8; decide-and-log §7) — **quyết gì:** `_tier2_variant(None)`
+  trả biến thể thứ TƯ `unknown`, và `unknown` CỐ Ý không có câu duyệt nào → rơi về placeholder qua
+  đường sẵn có. **Vì sao:** hai câu fallback nghe giống nhau nhưng hứa hai thứ khác hẳn. Câu
+  fallback bản ADMIN (`disburse_policy_claim`, "mọi lệnh tiền phải qua phiếu duyệt") đúng VÔ ĐIỀU
+  KIỆN nhờ `GATED_WHITELIST` chặn ở tầng dưới bất kể 3 nút. Câu `bounds_invalid` bản KHÁCH hứa
+  mạnh hơn — "**có nhân viên ngân hàng xem xét và phê duyệt**", tức có NGƯỜI thật sự nhìn — và
+  điều đó SAI ngay khi tầng-1 auto đang sống. DB chớp một nhịp mà cửa khách phát câu đó ra là hứa
+  một điều ngân hàng không làm. Hướng fail của TẦNG CHỮ vì thế ngược tầng cổng tiền: cổng tiền
+  fail về CHẶT NHẤT, câu chữ fail về IM LẶNG. **Cách đổi:** thêm khoá `"unknown"` vào dict wording
+  nếu sếp muốn có câu riêng cho ca này (1 dòng) — khoá máy:
+  `test_t24_1_unreadable_config_is_not_treated_as_bounds_invalid`.
+- **D-132 · Ngưỡng ≤ 0 coi là KHÔNG RESOLVE ĐƯỢC, không render thành "0 VND"** (backend T24-1, 24/8)
+  — **quyết gì:** `_claim_tokens` loại token có số ≤ 0 → câu mang token đó về placeholder.
+  **Vì sao:** ca THẬT đã xảy ra chứ không phải phòng xa — `auto_approve_min_vnd` biến mất khỏi
+  `assumptions` thì `auto_approve_min` fail-closed về 0, mà `bounds_ok` VẪN True (0 ≤ 0 ≤ max) nên
+  KHÔNG biến thể nào bắt được; câu khách đọc sẽ là "khoản trong hạn mức **0 VND** được duyệt ngay"
+  — vô nghĩa với người đọc, trông như lỗi hiển thị, và rơi đúng vào ca tầng-1 tự động đã chết sạch
+  (D-121: `seed_from_lab` từng xoá đúng nút này mỗi lần reseed). Placeholder thì có người nhìn ra
+  ngay. **Cách đổi:** bỏ điều kiện `amount <= 0` trong `_claim_tokens` nếu ngân hàng thật muốn
+  ngưỡng 0 là cấu hình hợp lệ có ý nghĩa — khoá máy:
+  `test_t24_1_zero_threshold_is_unresolved_not_zero_vnd`.
+  — *Ghi thêm (T24-1, trước ship):* câu 1b VÀ câu #5 đều sửa trước-ship theo giả thuyết
+  đăng-ký-trước của tester — **lời hứa chỉ được nói đúng điều cơ chế KIỂM**. 1b: chủ ngữ về KHÁCH
+  HÀNG (khớp owner-matching của `latest_verdict`), bỏ claim loại vay (type chỉ kiểm khi CẢ HAI phía
+  xác định — `verdict.py:241`). #5: bỏ "mọi đề xuất duyệt đều dựa trên…" (sai với tier-1 auto theo
+  cờ gate — D-130, có phiếu auto-rule thật trong sổ) và đổi "tạo"→"bịa" (INSERT `assessments` là
+  quyền THẬT được cấp cho agent — D-55b; thứ được bảo đảm là không bịa/sửa, không phải không tạo).
+  Neo máy: `test_t24_1_customer_wording_three_states_render_live_numbers` (1b) +
+  `test_t24_1_claim5_says_recorded_not_every_approval` (#5).
+- **D-133 · `shadow_reviews` khoá bằng HAI cột (`application_id` + `loan_id`) + `subject_kind`,
+  KHÔNG một cột `application_id` như plan phác** (backend T24-3, 24/8) — **quyết gì:** hai cột
+  nullable, thêm `subject_kind` ghi rõ tra được bằng khoá nào. **Vì sao:** đo thật trên `approvals`
+  (73 phiếu): **61 chỉ có `loan_id`** (`disburse`), 12 có `application_id` (`ops_disburse`), 0
+  phiếu thiếu cả hai — và KHÔNG có đường join giữa hai không gian id (`loans` không có cột
+  application, `applications` không có cột loan). Làm đúng chữ trong plan thì 84% dòng sổ NULL và
+  không tra lại được với gì, tức sổ cho ra một con số phủ 16% thực tế mà trông như phủ hết.
+  **Cách đổi:** khi đường `disburse`/`loan_id` hợp nhất được nguồn hồ sơ (backlog D-120 addendum)
+  thì gộp về một khoá + backfill. Neo máy: `test_subject_keeps_both_id_spaces`.
+- **D-134 · `/api/stats/shadow-agreement` KHÔNG BAO GIỜ trả một `%` trần — luôn kèm mẫu số + mọi
+  rổ loại-trừ; `agreement_rate = null` khi chưa có dòng nào so được** (backend T24-3, 24/8) —
+  **quyết gì:** `comparable_rows` + `excluded{auto_no_human, machine_silent}` là phần BẮT BUỘC của
+  response; rate tính trên đúng tập `machine_lane ∈ {green,red}` ∧ có người quyết. **Vì sao:**
+  phiếu về tay người là vì máy ĐẨY LÊN, không phải vì máy "đề xuất từ chối" — dòng máy không có ý
+  kiến là VẮNG MẶT phép so, không phải bất đồng; cộng chúng vào mẫu số thì con số ngân hàng dùng
+  để QUYẾT NỚI QUYỀN TỰ ĐỘNG đo một thứ không có thật. Cùng kỷ luật mẫu-số-tự-báo của
+  `surface_scan` (T23-1a). Và `null` ≠ `0.0`: "chưa đo được" với "đo được, bằng 0%" dẫn tới hai
+  quyết định ngược nhau. **Cách đổi:** thêm rổ loại-trừ mới thì thêm khoá trong `excluded`, không
+  bao giờ gộp vào mẫu số. Neo máy: `test_excluded_buckets_never_enter_denominator`,
+  `test_agreement_rate_is_none_when_nothing_comparable`.
+- **D-135 · Hook sổ bóng nhánh auto đặt POST-COMMIT trong `gated.handler`, KHÔNG trong `_gated_txn`/
+  `_branch_*`** (backend T24-3, 24/8) — **quyết gì:** ghi tại khối post-commit của `handler`, cạnh
+  2 hook best-effort có sẵn (`_emit_approval`, `_notify_disbursed`); điều kiện lấy từ
+  `result.emit["auto"]`. **Vì sao:** plan vừa cấm "đụng `gated.py`" vừa đòi "ghi tại điểm auto", mà
+  điểm auto post-commit duy nhất nằm trong file đó → hiểu lệnh cấm là cấm đụng TRANSACTION (D-117:
+  sổ quan sát mà rollback được lệnh tiền thì nó thành điểm hỏng mới trên đường tiền), không phải
+  cấm chạm file. Gate bằng `emit["auto"]` chứ không `action`/`fresh_disburse`: replay không được
+  đếm đúp, claim đã ghi lúc NGƯỜI duyệt, nhánh human chưa ai quyết gì. **Cách đổi:** gỡ 2 dòng +
+  helper `_record_shadow_auto`. Neo máy: `test_only_auto_branch_triggers_shadow_write`.
+- **D-136 · Chiều "người LẬT phiếu máy tự quyết" hiện KHÔNG ĐO ĐƯỢC — ghi nhận cái hụt, không ship
+  cột giả** (backend T24-3, 24/8) — **quyết gì:** dòng `source='auto'` có `human_decision` NULL
+  vĩnh viễn, và NULL đó được đếm thành rổ riêng `excluded.auto_no_human`, KHÔNG lẫn vào mẫu số.
+  **Vì sao:** `store_approvals.decide` chỉ nhận `status='pending'`, nên không tồn tại đường lật một
+  phiếu `used`/auto-rule. Ship một cột luôn-NULL mà không nói gì thì nó đọc như dữ liệu; đếm riêng
+  thì nó đọc như cái hụt. **NULL PHẢI ĐƯỢC CHÚ THÍCH TẠI CHỖ** (team-lead chốt): `COMMENT ON COLUMN
+  shadow_reviews.human_decision` trong migration + trường `note` của API đều nói thẳng "NULL = CHƯA
+  TỪNG CÓ CƠ CHẾ NGƯỜI LẬT, KHÔNG PHẢI người-đồng-ý" — để ai mở bảng bằng psql 3 sprint sau không
+  đọc NULL thành đồng-thuận-im-lặng. **Cách đổi:** muốn đo chiều này thì phải mở đường lật phiếu đã
+  dùng (một-chiều về nghiệp vụ → cần sếp, ngoài scope S24) — lúc đó rổ `auto_no_human` tự teo lại.
+- **D-137 · T24-5 bổ sung test còn thiếu; test CORS reload module thật, không dựng app giả**
+  (backend, 24/8) — **quyết gì:** `tests/test_cors_embed_t245.py` reload `app.config` + `app.main`
+  với env tạm rồi khôi phục (có assert khôi phục sạch). **Vì sao:** `EMBED_ORIGINS` đọc env lúc
+  import và `main.py` quyết gắn/không gắn middleware lúc import — dựng FastAPI mini rồi tự
+  `add_middleware` là test BẢN SAO của mình, không phải dây thật (test tự-xác-nhận, §6a cấm).
+  **Cách đổi:** nếu sau này CORS chuyển sang cấu hình runtime thì bỏ reload, test thẳng.
+- **D-138 · `SHB_EMBED_ORIGINS` LOẠI `'*'` ngay tầng parse, MỌI mode — không chỉ mode bank**
+  (backend review T24-5, 24/8; **lỗ thật, đo được**) — **quyết gì:** `config._parse_embed_origins`
+  bỏ `'*'` khỏi list + log warning; cửa ④ `runtime_security` giữ nguyên để BÁO SAI lúc boot ở mode
+  bank (và nó vẫn là nơi duy nhất chặn `http://` public). **Vì sao:** bản T24-5 đầu (chưa ai
+  review) để việc cấm `'*'` cho mình cửa ④, với lý do ghi trong comment là "browser thực ra chặn
+  tổ hợp `'*'` + credentials". **Câu đó SAI.** Đo trực tiếp trên Starlette:
+  `CORSMiddleware(allow_origins=["*"], allow_credentials=True)` KHÔNG gửi `*` — nó ECHO nguyên văn
+  Origin người gọi kèm `access-control-allow-credentials: true`
+  (`A-C-A-O = https://ke-hoan-toan-la.example.com`). Browser KHÔNG cứu; mọi website gọi được API
+  bằng cookie phiên của khách. Mà cửa ④ chỉ chạy khi `SHB_RUNTIME_MODE=bank`, còn **mặc định là
+  `dev`** — máy demo chạy dev, và "khai `*` cho nhanh để thử nhúng" đúng là thứ người ta gõ. Khai
+  mỗi `'*'` → list rỗng → không gắn middleware → embed hỏng TO và thấy ngay, thay vì mở toang lặng
+  lẽ: một tính năng chết ồn ào hơn một lỗ hổng im lặng. **Cách đổi:** nếu có ngày cần CORS mở thật
+  thì phải tắt `allow_credentials` trước — hai thứ đó không bao giờ đi cùng nhau. Neo máy:
+  `test_wildcard_mixed_does_not_open_door_to_everyone`, `test_parse_drops_wildcard_in_every_mode`.
+- **D-139 · Luật "lời hứa chỉ nói điều cơ chế KIỂM" áp cho CẢ HAI mặt tờ khai — sửa nốt mặt ADMIN**
+  (T24-6, từ [FAIL] tester T24-2; 24/8) — **quyết gì:** `disburse_policy_claim()` (nhánh
+  `tier2_auto_enabled=true`) đổi chủ ngữ "hồ sơ đã thẩm định XANH và phủ đủ khoản đang giải ngân"
+  → "**KHÁCH HÀNG** đã có kết quả thẩm định XANH với hạn mức phủ đủ **số tiền** đang giải ngân".
+  **Vì sao:** đúng lỗi H1 đã sửa ở cửa khách (D-129 addendum) nhưng còn sót ở cửa ADMIN —
+  `latest_verdict` khớp theo `owner_id`, lấy assessment MỚI NHẤT CỦA KHÁCH, KHÔNG neo
+  `application_id` (D-120), nên "hồ sơ đã thẩm định" khẳng định đúng cái cơ chế KHÔNG kiểm. Ở đây
+  **nặng hơn cửa khách một bậc**: tờ khai này dành cho KIỂM TOÁN, người đọc dùng nó làm phát biểu
+  chính xác về hệ, và docstring của chính hàm nói mục đích nó sinh ra là chống "TỜ KHAI NÓI DỐI".
+  Bài học rút ra để khỏi lặp: sửa một lời hứa thì phải soát MỌI mặt phát ra lời hứa đó, không chỉ
+  mặt đang bị soi. **Cách đổi:** khi đường `disburse`/`loan_id` neo được `application_id` (backlog
+  D-120 addendum) thì cả hai mặt có thể claim lại "hồ sơ" — sếp duyệt lại lúc đó. Neo máy:
+  `test_t24_6_admin_claim_says_customer_not_application`,
+  `test_t24_6_admin_and_customer_do_not_contradict` (test thứ hai khoá luôn việc hai cửa không
+  được nói ngược nhau ở cùng một trạng thái config — chính phép đo tester dựng lên để bắt lỗi này).
+
+- **D-140 · Teammate quá ~30 phút không có artifact nhìn-thấy-được → PHẢI nhả [STATUS] 2 dòng**
+  (frontend tự đề sau vụ im lặng 1.5h; lead chuẩn hoá 24/8 tối) — **quyết gì:** giai đoạn điều
+  tra/đọc-code không để lại vết trên đĩa là lúc người ngoài đoán sai nhiều nhất (2 án cùng ngày:
+  lead spawn nhầm backend-3 vì đọc im-lặng-thành-chết; tester suýt kết luận backend-2 wedge) —
+  chưa chắc chắn thì càng phải báo, "chưa có gì đẹp để báo" không phải lý do hoãn. **Vì sao:**
+  im lặng buộc người điều phối đoán từ một lát cắt (đĩa trống), và kết luận hợp lý nhất từ lát
+  cắt đó luôn là "chưa làm gì". **Cách đổi:** bỏ dòng này + xoá khỏi spawn-prompt template.
+- **D-141 · Cửa sổ đo "cấm ghi" = cấm luôn `pytest` (mọi biến thể), không chỉ cấm alembic/UPDATE**
+  (backend-2 đề xuất sau thí nghiệm 4-bước 24/8: conftest tự `alembic upgrade head` khi có
+  TEST_DATABASE_URL — một bài test THUẦN ĐỌC MARKDOWN đã migrate cả DB, subprocess
+  capture_output nuốt sạch log) — **quyết gì:** trong cửa sổ đo, mọi lệnh pytest là một lệnh ghi
+  tiềm tàng (data + DDL); backlog S25: bỏ chế độ im lặng của conftest (log 1 dòng khi migrate) —
+  "cái im lặng mới là thứ làm khai sai, không phải cái tự động". **Cách đổi:** sửa conftest xong
+  có thể nới lại cho test không-DB, kèm bằng chứng.
+
