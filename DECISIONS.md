@@ -11,6 +11,160 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-119 · T22-5 guard drift SKILL↔SCHEMAS — quét CHỈ literal `return`/`Assign`/`AugAssign`, KHÔNG
+  allowlist** — `main_prompts.py` là code Python thật (không chỉ 1 chuỗi như `main_skill.py`); quét
+  nguyên văn bản sẽ vồ nhầm token hợp lệ đứng trước `(` (`json.dumps(`, `len(`, `.get(`, SQL
+  `count(*)` trong `cur.execute(...)`, log message trong `log.warning(...)`) → allowlist phải phình
+  liên tục = đúng thứ N2 cảnh báo (khoá dễ vô hiệu). Xử: `extract_prompt_text()` (`backend/tests/
+  _drift_guard_helpers.py`) chỉ bóc string/f-string literal là operand TRỰC TIẾP của `return`/
+  `Assign`/`AugAssign` — loại docstring (Expr-statement) và SQL/log (argument của Call) BẰNG VỊ TRÍ
+  CÚ PHÁP, không cần allowlist tên hàm (`log.warning`/`cur.execute`...) dễ lỗi thời khi code đổi
+  cách gọi. Verify thật: 0 false positive trên toàn bộ `main_skill.py`+`main_prompts.py`+
+  `roles/*/SKILL.present.md` hiện tại (`test_no_false_positive_across_all_owned_prompt_text` PASS)
+  VÀ vẫn bắt đúng ca T22-3 tái tạo (`test_guard_red_before_t22_3_fix_green_after` PASS, đỏ trên bản
+  trước-sửa/xanh trên bản thật). Cutoff near-miss GIỮ 0.85 mặc định dispatch — `income_override` vs
+  `income_override_vnd` đo ratio thật 0.882 (`difflib.SequenceMatcher`, không cần hạ). File tách
+  làm 2 (`test_prompt_schema_drift.py` 234 LOC + `_drift_guard_helpers.py` 198 LOC) để giữ ≤400
+  LOC/file (chuẩn PROD §C). — Đổi: cái giá của "chỉ direct operand" là literal lồng sâu trong biểu
+  thức phức (`content[:N] + "…[cắt bớt]"`) không được bắt — nếu sau này cần bắt sâu hơn, mở rộng
+  `_literal_text()`/`extract_prompt_text()` trong `_drift_guard_helpers.py`, đo lại 0-false-positive
+  trước khi merge (không nới allowlist).
+  **KNOWN-LIMITATION (tester xác nhận ĐỘC LẬP bằng synthetic, 24/8 — ghi vì nó CÓ THẬT, không phải
+  vì nó đang cắn):** prompt viết dưới dạng **ĐỐI SỐ của một lời gọi hàm** (`_emit(f"...")` thay vì
+  `return f"..."`) nằm NGOÀI tầm quét — tester dựng ca giả có tool bịa rành rành trong đối số →
+  guard trả 0 vi phạm. Nhưng grep MỌI tên tool thật trong 2 file được quét chỉ ra **0 ca sống nào**
+  dùng pattern đó cho prompt (hit duy nhất là một COMMENT, vốn đã ngoài AST string-literal). Nên:
+  lỗ hổng cấu trúc THẬT, rủi ro hiện tại BẰNG KHÔNG, **không chặn merge**. Điều kiện xét lại: ai đó
+  viết prompt mới theo kiểu đối-số → mở rộng `extract_prompt_text()` bắt thêm `ast.Call.args`, đo
+  lại 0-false-positive. Ghi ở đây thay vì để trong đầu, đúng vì lý do sinh ra chính guard này: một
+  cảnh báo không có chỗ ở cố định thì một tháng sau không ai đọc lại.
+- **D-118 · Luật VỚT TỪ NHÁNH NGOÀI — cherry-pick theo Ý TƯỞNG, không merge theo FILE; và cấm
+  sửa hàng rào để lối đi hợp lệ (architect + team-lead, 24/8, nhân PR#9)** — PR#9 (nhánh ngoài đội,
+  tách 19/7 trước 54 commit, 1 commit gộp 267 file, thử ghép khô ra 104 xung đột chạm đúng
+  `gated.py`/`verdict.py`/`main_session.py`/`store.py`/`auth/router.py`) buộc phải có luật đứng
+  trước mọi lần vớt sau này: (1) **KHÔNG `git cherry-pick` một hunk nào vào file vùng tiền** — mọi
+  món vớt là VIẾT LẠI trên nền mình, nhánh kia mở tab bên cạnh làm tài liệu; điều kiện commit ở
+  vùng tiền là 33 money-test cũ pass + test mới cho hành vi mới. (2) Mỗi món vớt = 1 task có id +
+  1 entry sổ ghi rõ **vớt ý gì, KHÔNG vớt gì, vì sao** — để sau này không ai tưởng đã nhận cả cụm.
+  (3) **Vớt được cả KỶ LUẬT chứ không chỉ code** — vd nguyên tắc ingress không import `orch`/`store`
+  của họ (xem D-116) đáng nhận ngay cả khi không nhận một dòng code nào. (4) Luật nặng nhất:
+  **cấm nhận kèm những sửa đổi làm YẾU hàng rào** — nhánh đó sửa `docs/patterns/*` từ "spec cấm
+  build" thành "chưa build" và mở D-76 lật SPEC §14 thành "cổng theo bằng chứng", tức sửa hàng rào
+  để lối đi của mình hợp lệ. Câu chốt để đời sau đọc: **vớt code còn revert được; vớt nhầm một câu
+  chữ như thế thì cái mất là TIÊU CHUẨN.** Muốn lật §14 thì lật tường minh, có người chốt, có entry
+  riêng — không lật kèm trong một PR tính năng. — Đổi: user chốt lật §14 → mở entry riêng cho đúng
+  primitive đó, luật (1)(2)(4) vẫn giữ.
+- **D-117 · Sổ quan sát KHÔNG BAO GIỜ đứng cùng transaction với hành động nó quan sát (architect,
+  24/8)** — PR#9 có `shadow_reviews` (ledger máy-đề-xuất vs người-quyết, giá trị thật: chứng minh
+  bằng số) nhưng INSERT **cùng tx** với quyết định duyệt → ledger lỗi thì rollback luôn một lệnh
+  duyệt hợp lệ. Khuôn đúng đã có sẵn trong nhà, khỏi phát minh: audit của hệ là **append-only,
+  fire-and-forget, "audit lỗi không fail request chính"** (SPEC §5, đang chạy ở `orch/audit_emit.py`).
+  Phát biểu thành luật chung: người ghi chép làm rơi bút thì cuộc họp vẫn tiếp tục. Áp cho MỌI sổ
+  quan sát tương lai (ledger, metric, telemetry, shadow-review). **Ngoại lệ DUY NHẤT đã biết và cố
+  ý đi ngược:** biên nhận (`receipt`) của tool gated PHẢI cùng tx với claim — vì nó không phải sổ
+  quan sát, nó là **bằng chứng chống thực-thi-đôi**, tách ra là mở cửa sổ nhân đôi tiền (SPEC §4.4).
+  Phân biệt: sổ *mô tả* việc đã xảy ra → tách; dữ liệu *quyết định* việc có được xảy ra lần nữa
+  không → cùng tx. — Đổi: nếu sau này cần ledger đảm bảo không mất dòng nào, dùng append-only +
+  retry/queue riêng, KHÔNG kéo nó vào tx nghiệp vụ.
+- **D-116 · Tầng INGRESS không import `orch`/`store` — tệ nhất chỉ đẻ dữ liệu rác, không chạm đường
+  duyệt/giải ngân (vớt KỶ LUẬT từ PR#9, team-lead duyệt 24/8)** — module `case_intake` của nhánh
+  ngoài **cố ý** không import `orch`/`store`: một cổng vào bị lạm dụng/lỗi thì hậu quả tệ nhất là
+  conv rác, không bao giờ chạm được đường phê duyệt hay giải ngân. Đây là ranh giới đúng và mình
+  nhận NGAY dưới dạng luật, độc lập với việc có nhận code của họ hay không (chưa nhận — sếp chưa
+  chốt định vị). Áp cho MỌI cổng vào tương lai: webhook, embed SDK, LOS/SAHA, import hàng loạt.
+  Kèm 3 tính chất của cùng module đó đáng học vì đã giải đúng bài: auth per-source, idempotency
+  theo `event_id`, chống payload cũ đè mới. — Đổi: cổng nào bắt buộc phải ghi thẳng vào đường
+  nghiệp vụ → phải qua tool gated (§4.4), không phải qua import trực tiếp.
+- **D-115 · `assumptions` là BỀ MẶT DÙNG CHUNG vỏ↔LAB — thêm key tự do, đổi/xoá key phải grep
+  `roles/**` trước (architect phát hiện + team-lead nâng thành luật đội, 24/8)** — 4 khoá đồng bộ
+  LAB (credit byte-identical · legal byte-identical · products/operations AST-identical ·
+  `_retrieval` AST) khoá **CODE**, KHÔNG khoá **DỮ LIỆU**. Mà `roles/legal/functions.py::
+  legal_classify_profile` đọc CÙNG key `assumptions.auto_approve_max_vnd` với
+  `orch/verdict.py::auto_approve_max` (phát hiện gốc: D-105). Nghĩa là đổi tên/xoá một key trong
+  `assumptions` là **đổi hợp đồng với LAB mà không test nào kêu** — đúng loại lỗ chỉ lộ sau hàng
+  tháng, cùng họ với D-90 (bug sống 1 tháng vì fail-closed nên trông an toàn). Luật: thêm key MỚI
+  → tự do; **đổi/xoá/đổi ý nghĩa key đang có → `grep -rn '<key>' roles/` TRƯỚC, và nếu LAB có đọc
+  thì đó là việc LAB-first, không phải việc sửa một dòng SQL**. Ghi ngay đợt này (không chờ A1
+  của PR#9) vì luật đúng bất kể A1 có được duyệt hay không. — Đổi: nếu sau này tách bảng
+  `assumptions` thành 2 (vỏ riêng / LAB riêng) thì luật này thu về phần dùng chung còn lại.
+- **D-114 · GỘP VAI là quyết định PHẠM VI DEMO (không phải khuyết tật); 3 vai là HÌNH DẠNG ĐÍCH cho
+  bản chạy thật (sếp làm rõ + team-lead chốt khung 24/8 — CHƯA BUILD, entry khoá HÌNH DẠNG để đời
+  sau không lắp ngược)** —
+  *Hiện trạng và VÌ SAO nó đúng ở đây:* hệ có 2 vai `customer`/`admin`, cùng `require_admin` canh cả
+  `POST /api/approvals/{id}/decide` lẫn các trang cấu hình. Đây là **lựa chọn phạm vi CÓ CHỦ ĐÍCH**,
+  không phải nợ kỹ thuật: trong hệ demo này **`admin` = bàn QUAN SÁT VẬN HÀNH** (nhìn đội agent làm
+  việc, cấu hình, chi phí) — ĐÓ mới là nhân vật chính của cửa ngân hàng, không phải bàn tín dụng; còn
+  **"RM" ở đây chỉ là một bước BẤM NÚT KHÉP VÒNG** (duyệt → hệ gửi mail báo khách → chứng minh hành
+  trình đi trọn), không phải cán bộ tín dụng chuyên trách. Gộp 2 thứ đó vào một vai là đúng với thứ
+  hệ đang muốn kể. **Trang cấu hình cho `admin` là HỢP LỆ trong phạm vi demo** — tiện và có chủ đích.
+  *Hình dạng đích khi lên vận hành thật — 3 vai:* **cán bộ tín dụng/RM** quyết từng hồ sơ, không
+  thấy trang cấu hình, không đụng ngưỡng/prompt/model · **khối chính sách/QTRR** đặt luật chung
+  (ngưỡng, tiêu chí, prompt), không duyệt hồ sơ cụ thể nào · **quản trị hệ thống** hạ tầng/model/chi
+  phí, không đụng hai thứ trên. Khi đó **quyền cấu hình PHẢI tách khỏi quyền duyệt phiếu**.
+  *Luật kèm theo (áp cho bản chạy thật):* đổi LUẬT (prompt/ngưỡng/tiêu chí) không phải "ai có quyền
+  thì bấm" mà đi qua ĐÚNG cơ chế phiếu duyệt sẵn có (`pending→approved→used`, payload_hash trên nội
+  dung, biên nhận, audit — SPEC §4.4). Lý do: sao chép cách ngân hàng BAN HÀNH VĂN BẢN NỘI BỘ (soạn
+  → thẩm định → cấp ký → hiệu lực từ ngày nào → bản lưu), để trả lời được câu *"hồ sơ này máy tự
+  duyệt hôm X, lúc đó quy tắc đang là bản nào, ai ký?"*. **Hai mức TÁCH NHAU: hình dạng gated là
+  đích cho production, KHÔNG bắt buộc cho demo.**
+  *Hệ quả thi hành — B5 của PR#9 (prompt catalog DB-backed): NHẬN CÓ ĐIỀU KIỆN nếu sếp muốn, không
+  từ chối trần.* Lý do QUẢN TRỊ (phân tách nhiệm vụ, thanh tra) **rút lại** — đó là chuyện
+  production. Nhưng **2 lý do KỸ THUẬT giữ nguyên vì chúng cắn NGAY TRONG DEMO**:
+  **① phá continuity của MAIN** — MAIN là session BỀN resume từ transcript trên disk (SPEC §8) và
+  `system_prompt` dựng lại MỖI lượt; prompt DB + cache 60s ⇒ hai lượt liên tiếp của CÙNG một ca chạy
+  trên hai bản quy trình khác nhau trong khi transcript liên tục → agent tự mâu thuẫn ngay trước mặt
+  giám khảo. Cache 60s không phải rủi ro lý thuyết, nó **bảo đảm** điều đó mỗi lần ai sửa prompt giữa
+  giờ. → **Điều kiện: chặn activate khi conv đang có task chạy; hoặc bản mới chỉ áp cho ca MỚI, ca
+  đang dở giữ nguyên bản đã dùng.**
+  **② thoát khỏi khoá drift** — guard `test_prompt_schema_drift.py` (S22-T22-5, xem D-119) đối chiếu
+  tên tool/tham số trong prompt với `REGISTRY`/`SCHEMAS` bằng cách ĐỌC FILE; prompt sống trong DB thì
+  static-analysis mù, không code review, không `git blame`, không CI — đúng lớp lỗi `income_override`
+  vừa bịt sẽ tái sinh ở dạng không ai bắt được. → **Điều kiện: file trong git là NGUỒN SỰ THẬT, DB chỉ
+  là lớp phủ tạm; guard vẫn chạy trên file, và/hoặc mở rộng guard đọc cả bản DB đang active.**
+  *Hệ quả thứ hai — **B2 CaseWorkbench LOẠI HẲN khỏi danh sách vớt** (sếp chốt gián tiếp):* nó là bàn
+  làm việc cho RM CHUYÊN TRÁCH — persona mà hệ này cố ý không có. Thứ hệ cần chỉ là hàng chờ + nút
+  duyệt + lý do, và mình ĐÃ CÓ đủ sau T21-0 (`reason` có số + tuổi assessment mọi nhánh human). Ghi
+  vào đây để sau không ai vớt lại. (Module `case_intake` là chuyện khác — xem D-116, vớt KỶ LUẬT.)
+  — Đổi/điều kiện xét lại: **khi hệ rời phạm vi demo/thử nghiệm sang vận hành thật với tiền thật** →
+  tách 3 vai + tách quyền cấu hình khỏi quyền duyệt + B5 (nếu có) chuyển sang hình dạng gated. Nếu
+  sếp quyết không bao giờ có khối chính sách riêng → entry thu về "prompt chỉ đổi qua git" và đóng.
+- **D-113 · Thước ≤400 LOC chỉ áp cho PRODUCTION CODE — sửa THƯỚC, không nới tay (S22-T22-6,
+  architect 24/8)** — Phát hiện lúc tiếp quản: 3 file BE vượt 400 đều có waiver đàng hoàng
+  (`store.py` 599 · `main_session.py` 468 — D-93; `gated.py` 426 — eval 23/8), trong khi
+  `frontend/src/api/mock.ts` 585 · `frontend/src/hooks/useWorkspaceController.ts` 444 · 2 file test
+  BE (537/532) thì **không ai nhắc tới**. Bất đối xứng này KHÔNG phải do ai lười — do **lệnh đo
+  trong `architect.md §C` không phân biệt code sản phẩm với test/fixture/mock**, nên nó vừa bắt
+  nhầm (test dài là hệ quả của phủ nhiều ca, cắt nhỏ không ai dễ sửa hơn) vừa bỏ sót (FE chưa
+  từng được chạy qua thước này). Quyết: sửa THƯỚC — loại `backend/tests/` · `*.test.tsx?` ·
+  `frontend/src/api/mock*.ts` · `.archive/` · **và `roles/`** (LAB sở hữu, khoá byte/AST-identical,
+  vỏ không có quyền cắt — `credit` 485/`legal` 473 nằm mãi trong output chỉ tạo danh sách
+  không-hành-động-được, và thước mà ai cũng học cách bỏ qua thì hết là thước; drift `roles/` đã có
+  4 khoá đồng bộ riêng canh). Kèm **luật KHÔNG-LỬNG**: file nào còn trong output sau khi lọc phải
+  có ĐÚNG MỘT trong hai — dòng waiver có điều kiện xét lại, hoặc task refactor có ID; cấm trạng
+  thái thứ ba "biết là to nhưng chưa ai nói gì". Áp thước mới một lượt: còn đúng 4 file, 3 đã có
+  waiver, `useWorkspaceController.ts` (444, vượt 1% ngưỡng mềm 440) nhận waiver mới trong
+  `end_sprint_22.md`. **Lệnh mới chép NGUYÊN VĂN vào đây vì `.claude/` NẰM TRONG `.gitignore`**
+  (cố ý — "luật đội + agent playbook không push repo public"), nên bản sửa `architect.md §C` KHÔNG
+  có lịch sử git; sổ này là bản lưu duy nhất có version của nó. Bộ lọc chung:
+  `F='(^|/)(roles/|backend/tests/|.*\.test\.tsx?$|frontend/src/api/mock(Data)?\.ts$|\.archive/)'`
+  · **(a) soát DIFF sprint đang làm:** `{ git diff --name-only --diff-filter=ACMR HEAD; git ls-files
+  -o --exclude-standard; } | grep -E '\.(py|ts|tsx)$' | grep -vE "$F" | xargs -r wc -l | awk
+  '$1>400 && $2!="total"'`
+  · **(b) AUDIT toàn repo (dùng lúc đóng sprint + khi áp luật KHÔNG-LỬNG):** `git ls-files | grep -E
+  '\.(py|ts|tsx)$' | grep -vE "$F" | xargs -r wc -l | awk '$1>400 && $2!="total"'`
+  **⚠️ CẤM dùng (a) cho mục đích (b) — tester bắt lỗi này ngay trong sprint đẻ ra nó, mức chặn-gate:**
+  bản đầu tiên của D-113 chỉ có vế (a) nhưng được dùng để "áp thước một lượt toàn hệ".
+  `git diff --name-only HEAD` chỉ liệt kê file ĐỔI CHƯA COMMIT, `git ls-files -o` chỉ liệt kê file
+  CHƯA TRACK → **không bao giờ liệt kê file đã-commit-và-không-đổi**; chạy trên working tree sạch ra
+  **output RỖNG**, trông y hệt "toàn hệ sạch". False-negative IM LẶNG — không ai biết thước hỏng cho
+  tới khi có người đối chiếu tay. Con số 4 file/LOC trong entry này luôn ĐÚNG (architect lúc đo có
+  thêm `git ls-files` vào lệnh chạy tay nhưng ghi vào sổ bản không có) — sai là ở LỆNH TÁI TẠO, và
+  đó mới là thứ đời sau dùng. Bài học đắt hơn cả nội dung sửa: **thước đo mà trả về RỖNG khi hỏng
+  thì nguy hơn thước không có** — thước hỏng phải NỔ, không được im.
+  `mock.ts` được loại đúng bản chất SAU T22-4 (`USE_MOCK_API` chỉ còn mặc định
+  bật ở `MODE==='test'` — nó thôi chạy trong dev/prod). — Đổi: muốn siết lại thì bỏ mục loại trừ
+  tương ứng trong `architect.md §C` và mở task refactor cho mọi file lộ ra; muốn nới ngưỡng số thì
+  đó là quyết định KHÁC, đừng nới bằng cách lọc thêm.
 - **D-112 · Provider `m1` — Ollama on-prem qua tailnet (user cấp 24/8), entry INERT mặc định**
   — user đưa endpoint `http://100.101.124.18:11434` (4 model, có fine-tune `qwen3.8-27b-shb`)
   + lệnh "test thử". Architect test raw: giọng Anthropic PASS, **tool-use PASS** (điều kiện
