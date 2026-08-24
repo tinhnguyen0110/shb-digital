@@ -23,24 +23,33 @@ describe('Auth gate (App) — boot-check /me', () => {
     expect(screen.queryByRole('button', { name: /Ca mới/i })).not.toBeInTheDocument();
   });
 
-  it('login qua modal (mock chấp nhận mọi cred) → vào Workspace, hiện user badge', async () => {
+  // S19 T19-3 chốt cuối: Login = ĐÚNG 2 CỬA (OTP + Google) — KHÔNG còn form user/pass trong UI,
+  // kể cả cửa nội bộ nhân viên. Đi qua UI thật duy nhất còn lại (OTP), mock otpRequest/otpVerify
+  // trực tiếp để điều khiển role trả về (account ghim thật ở BE làm việc này, mock chỉ giả lập).
+  async function loginViaOtp(modal: ReturnType<typeof within>, email: string, role: 'user' | 'admin' | 'customer') {
+    vi.spyOn(conversationApi, 'otpRequest').mockResolvedValue({ ok: true });
+    vi.spyOn(conversationApi, 'otpVerify').mockResolvedValue({ token: 't', user: { username: email, role, owner_id: null } });
+    fireEvent.change(modal.getByLabelText('Email nhận mã'), { target: { value: email } });
+    fireEvent.click(modal.getByRole('button', { name: /Gửi mã/i }));
+    await waitFor(() => expect(modal.getByLabelText('Mã 6 số')).toBeInTheDocument());
+    fireEvent.change(modal.getByLabelText('Mã 6 số'), { target: { value: '111111' } });
+    fireEvent.click(modal.getByRole('button', { name: /Xác nhận & vào/i }));
+  }
+
+  it('login qua modal OTP → vào Workspace, hiện user badge', async () => {
     render(<App />);
     const modal = await openAuthModal();
-    fireEvent.change(modal.getByLabelText('Tên đăng nhập'), { target: { value: 'user' } });
-    fireEvent.change(modal.getByLabelText('Mật khẩu'), { target: { value: 'user' } });
-    fireEvent.click(modal.getByRole('button', { name: /Đăng nhập/i }));
+    await loginViaOtp(modal, 'rm@example.test', 'user');
 
     await waitFor(() => expect(screen.getByRole('button', { name: /Ca mới/i })).toBeInTheDocument());
-    expect(screen.getByText(/user · RM/)).toBeInTheDocument();
+    expect(screen.getByText(/rm@example.test · RM/)).toBeInTheDocument();
   });
 
   it('đăng xuất → quay lại Landing', async () => {
     render(<App />);
     const modal = await openAuthModal();
-    fireEvent.change(modal.getByLabelText('Tên đăng nhập'), { target: { value: 'admin' } });
-    fireEvent.change(modal.getByLabelText('Mật khẩu'), { target: { value: 'admin' } });
-    fireEvent.click(modal.getByRole('button', { name: /Đăng nhập/i }));
-    await waitFor(() => expect(screen.getByText(/admin · Quản lý/)).toBeInTheDocument());
+    await loginViaOtp(modal, 'admin-demo@example.test', 'admin');
+    await waitFor(() => expect(screen.getByText(/admin-demo@example.test · Quản lý/)).toBeInTheDocument());
 
     // Đăng xuất giờ gọi logout() API (xoá cookie) TRƯỚC rồi set anon → async → waitFor Landing.
     const logoutSpy = vi.spyOn(conversationApi, 'logout').mockResolvedValue(undefined);
@@ -52,10 +61,8 @@ describe('Auth gate (App) — boot-check /me', () => {
   it('đăng xuất khi logout API LỖI → vẫn về Landing (best-effort, không kẹt Workspace)', async () => {
     render(<App />);
     const modal = await openAuthModal();
-    fireEvent.change(modal.getByLabelText('Tên đăng nhập'), { target: { value: 'admin' } });
-    fireEvent.change(modal.getByLabelText('Mật khẩu'), { target: { value: 'admin' } });
-    fireEvent.click(modal.getByRole('button', { name: /Đăng nhập/i }));
-    await waitFor(() => expect(screen.getByText(/admin · Quản lý/)).toBeInTheDocument());
+    await loginViaOtp(modal, 'admin-demo@example.test', 'admin');
+    await waitFor(() => expect(screen.getByText(/admin-demo@example.test · Quản lý/)).toBeInTheDocument());
 
     vi.spyOn(conversationApi, 'logout').mockRejectedValue(new Error('network'));
     fireEvent.click(screen.getByRole('button', { name: /Đăng xuất/i }));

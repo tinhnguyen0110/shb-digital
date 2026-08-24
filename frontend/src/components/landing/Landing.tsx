@@ -209,14 +209,16 @@ export function Landing({ onSuccess }: { onSuccess: (user: AuthUser) => void }) 
         <span className="lp-footer__note">Workspace khách · Control Tower quản lý</span>
       </footer>
 
-      {/* AUTH MODAL — Login THẬT (user/pass + tab Đăng ký khách mới + nút Google khi server bật). */}
+      {/* AUTH MODAL — Login THẬT (S19 T19-3 chốt cuối: ĐÚNG 2 CỬA — OTP email cho cả khách LẪN
+         nhân viên ngân hàng (account ghim admin-demo@example.test gắn role=admin ở BE) + Google.
+         KHÔNG còn form user/pass, KHÔNG còn form đăng ký password khách trong UI). */}
       {authOpen && (
         <div className="lp-modal" data-testid="landing-authmodal">
           <div className="lp-modal__overlay" onClick={() => setAuthOpen(false)} />
           <div className="lp-modal__card">
             <button type="button" className="lp-modal__close" aria-label="Đóng" onClick={() => setAuthOpen(false)}>✕</button>
-            {/* Login tự lo mọi đường vào: user/pass · tab Đăng ký khách mới (T9-3) · nút Google (ẩn khi
-               server tắt — gỡ signup-hint google cứng ở đây để khối Google ẩn TRỌN khi providers.google=false). */}
+            {/* Login tự lo mọi đường vào: OTP email (duy nhất, mặc định) · nút Google (ẩn khi server
+               tắt — gỡ signup-hint google cứng ở đây để khối Google ẩn TRỌN khi providers.google=false). */}
             <Login onSuccess={onSuccess} googleEnabled={googleEnabled} />
           </div>
         </div>

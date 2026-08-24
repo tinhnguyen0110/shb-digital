@@ -93,6 +93,24 @@ export const apiClient = {
     return request<{ password: boolean; google: boolean }>('/api/auth/providers');
   },
 
+  // S19 T19-3 — cửa OTP email cho khách (D-56 persona, song song Google). Request LUÔN {ok:true}
+  // với email đúng format (chống enumeration — server-side, FE không suy diễn gì thêm).
+  otpRequest(email: string): Promise<{ ok: true }> {
+    return request<{ ok: true }>('/api/auth/otp/request', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    });
+  },
+
+  // verify OK → {token, user} + cookie set sẵn (y login). Mọi lý do fail (hết hạn/sai/dùng rồi/
+  // vượt attempt-cap) collapse về CÙNG error 401 otp_invalid ở BE (T19-1) — FE không phân biệt lại.
+  otpVerify(email: string, code: string): Promise<LoginResult> {
+    return request<LoginResult>('/api/auth/otp/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
+    });
+  },
+
   // List conversations visible to the current user (server-scoped by role).
   listConversations(): Promise<Conversation[]> {
     return request<Conversation[]>('/api/conversations');

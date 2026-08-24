@@ -14,6 +14,8 @@ export const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API !== 'false';
 export interface ConversationApi {
   login(username: string, password: string): Promise<LoginResult>;
   register(username: string, password: string, email?: string): Promise<LoginResult>;
+  otpRequest(email: string): Promise<{ ok: true }>; // S19 T19-3 — cửa OTP khách
+  otpVerify(email: string, code: string): Promise<LoginResult>;
   logout(): Promise<void>;
   me(): Promise<{ user: AuthUser }>;
   getAuthProviders(): Promise<{ password: boolean; google: boolean }>;
@@ -52,6 +54,19 @@ const mockApi: ConversationApi = {
   async register(username: string) {
     // mock đăng ký: khách MỚI → role customer + owner_id giả (như /register thật auto-login).
     return { token: 'mock-token', user: { username, role: 'customer' as const, owner_id: null } };
+  },
+  // mock OTP (S19 T19-3): request luôn {ok:true} (đúng contract, không phân biệt email tồn tại
+  // hay không — chống enumeration ngay cả ở mock, tránh dev quen sai thói FE). verify: code cố
+  // định '111111' (khớp account ghim `tester@example.test`) → thành công; sai → 401 otp_invalid,
+  // MỘT message chung (y hệt server thật collapse mọi lý do — mock không tiết lộ khác BE thật).
+  async otpRequest() {
+    return { ok: true as const };
+  },
+  async otpVerify(email: string, code: string) {
+    if (code !== '111111') {
+      throw new ApiRequestError(401, { code: 'otp_invalid', message: 'Mã không đúng hoặc đã hết hạn.', hint: 'Kiểm tra lại mã hoặc yêu cầu gửi mã mới.', retryable: true }, 'otp_invalid');
+    }
+    return { token: 'mock-otp-token', user: { username: email, role: 'customer' as const, owner_id: null } };
   },
   async logout() {
     // mock: no-op (mock không có cookie thật). App set anon sau đó.
@@ -152,6 +167,8 @@ function browserEventSource(convId: string): MinimalEventSource {
 const realApi: ConversationApi = {
   login: apiClient.login,
   register: apiClient.register,
+  otpRequest: apiClient.otpRequest,
+  otpVerify: apiClient.otpVerify,
   logout: apiClient.logout,
   me: apiClient.me,
   getAuthProviders: apiClient.getAuthProviders,
