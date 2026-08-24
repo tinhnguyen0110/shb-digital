@@ -15,6 +15,30 @@ interface Props {
   onHeadPositions?: (pos: HeadPositions) => void; // LOBBY-1: chiếu toạ độ đầu agent (camera tĩnh → mount+resize)
 }
 
+// GPU-leak fix (architect 24/8 — mọc từ điều tra quirk modal-login sau logout): tách khỏi effect
+// để test-được thuần (Scene/Mesh/Geometry/Material dựng được trong jsdom, chỉ WebGLRenderer thì
+// không — hàm này KHÔNG đụng renderer). Duyệt hết scene, dispose geometry + mọi texture gắn trên
+// material (map/emissiveMap/... — quét Object.values tìm field .isTexture, không hardcode tên
+// field vì scene dùng nhiều loại texture khác nhau: map thường, sprite map, canvas-texture) rồi
+// dispose material. KHÔNG dispose renderer (việc của caller, cần forceContextLoss trước).
+export function disposeSceneResources(scene: THREE.Scene): void {
+  scene.traverse((obj) => {
+    const mesh = obj as THREE.Mesh | THREE.Sprite;
+    const geometry = (mesh as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+    geometry?.dispose();
+    const matField = (mesh as { material?: THREE.Material | THREE.Material[] }).material;
+    if (!matField) return;
+    const materials = Array.isArray(matField) ? matField : [matField];
+    materials.forEach((mat) => {
+      Object.values(mat).forEach((v) => {
+        if (v && typeof v === 'object' && (v as THREE.Texture).isTexture) (v as THREE.Texture).dispose();
+      });
+      mat.dispose();
+    });
+  });
+  scene.clear();
+}
+
 const C = {
   navy: 0x1f2a78, orange: 0xf26a21, orangeLt: 0xff8a3d,
   wall: 0xfbfcfe, wall2: 0xf2f5f9, floor: 0xf3f6fb, floorLine: 0xdce1ea,
@@ -283,7 +307,15 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
       if (blinkRaf !== null) cancelAnimationFrame(blinkRaf);
       ro.disconnect(); applyRef.current = null;
       el.removeEventListener('click', onClick); el.removeEventListener('mousemove', onMove);
-      renderer.dispose(); if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
+      // GPU-leak fix (architect 24/8): dispose CHỈ renderer.dispose() bỏ sót toàn bộ geometry/
+      // material/texture (15+ mesh + 7 canvas-texture mỗi mount) — leak tích luỹ qua các lần
+      // logout/login (Landing) hoặc đổi tab (Workspace), gây main-thread ngày càng nặng/treo.
+      // forceContextLoss() trả WebGL context cho browser NGAY thay vì chờ GC — giảm cửa sổ nhiều
+      // context sống song song lúc StrictMode/HMR remount dồn dập.
+      disposeSceneResources(scene);
+      renderer.forceContextLoss();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
     };
     } catch { return undefined; } // WebGL/canvas không khả dụng → không dựng scene
   }, []);
