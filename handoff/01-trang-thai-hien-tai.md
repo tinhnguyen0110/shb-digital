@@ -6,7 +6,7 @@
 BE   : 634 passed, 14 skipped, 1 FAILED*   (từ backend/: TEST_DATABASE_URL=postgresql://shb:shb@localhost:5432/shb_test uv run pytest -q)
 FE   : 348 passed                          (từ frontend/: npm run test -- --run)
 Lint : ruff check . → All checks passed
-LAB  : 20/20 khoá đồng bộ (credit + legal byte-identical · products/operations/_retrieval AST-identical)
+LAB  : 17/17 khoá đồng bộ, 0 skip (5 role, 4 nhóm khoá: credit+legal byte-identical · products/operations/_retrieval AST-identical). Lệnh tái tạo: `uv run pytest tests/test_hotfix_f2_f3.py tests/test_products_ops_port_t123.py tests/test_lab_sync_lock_legal_retrieval.py -q` (số 20 cũ là của cây test S22 — đã stale, sửa 25/8)
 Git  : HEAD cfcf10c · S22 đã push private · origin push KHOÁ từ 19/7
 Sổ   : DECISIONS D-1 → D-119
 ```

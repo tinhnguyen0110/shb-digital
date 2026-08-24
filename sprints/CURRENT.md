@@ -1,6 +1,13 @@
 # Sprint hiện hành
 
-**Sprint 25 — ĐANG CHẠY** (kickoff 24/8 đêm, full-auto). Trả nợ kỹ thuật có lãi: validate model
+**Sprint 25 — ĐÓNG** (25/8 rạng sáng). Trả nợ có lãi: validate parity + 3-nhịp đồ-nghề (D-142/150)
+· conftest tự khai (D-147) · tách customer_wording (D-148) · surface presentation-only + shape-lock
+(D-146/149) · type_check hiện hình + H1#4 audit (D-143/144) · chặn rò lỗi ra khách (D-145) · embed
+2a + waiver S24 ký gỡ · D-141b thành văn (D-151). **BE 792/16/0 · FE 429 · LAB 17/17 · embed 0/5
+canvas.** Commit 236bc65→{{docs}}. Kế: S26 adapter chuông-cửa (end_sprint_25 §Backlog).
+
+
+**Sprint 25 — ĐÃ ĐÓNG, xem khối dưới** (kickoff 24/8 đêm, full-auto). Trả nợ kỹ thuật có lãi: validate model
 đồng bộ · conftest hết im lặng (D-141) · tách agent_surface.py · embed phase 2a (convId/theme/
 reload-giữ-mạch) · prompt variant bề mặt widget · proposal loan_type (design-first). Plan:
 plan_sprint_25.md.

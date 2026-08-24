@@ -29,7 +29,7 @@ hai ngày 23–24/8/2026, đủ chi tiết để một người/agent tiếp qu�
 ## Trạng thái chốt lúc viết handoff (cập nhật ~15:45 ngày 24/8)
 
 - HEAD `cfcf10c`, S22 đã push `private` (remote `origin` khoá push từ 19/7).
-- BE **634 pass / 1 fail phụ-thuộc-thứ-tự** (xem `01`), FE **348 pass**, ruff sạch, LAB 20/20.
+- BE **634 pass / 1 fail phụ-thuộc-thứ-tự** (xem `01`), FE **348 pass**, ruff sạch, LAB 17/17 (xem `01` — số 20 cũ stale).
 - Sổ quyết định **D-1 → D-119**.
 - Sprint đóng: S1→S22 + đợt eval 23-8.
 - **S23 ĐANG CHẠY** — màn hình cho thấy CÁI LỒNG. Chi tiết `03-pr9-danh-gia.md` + `02-nhat-ky-phien.md`.

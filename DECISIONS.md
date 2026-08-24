@@ -1952,3 +1952,100 @@
   "cái im lặng mới là thứ làm khai sai, không phải cái tự động". **Cách đổi:** sửa conftest xong
   có thể nới lại cho test không-DB, kèm bằng chứng.
 
+- **D-142 · Đồ nghề ÉP LƯỢT-LỖI sau khi vá POST: `local/qwen3:8b` — hợp lệ với validate, chết chắc
+  lúc chạy** (T25-1, 24/8) — **quyết gì:** cú vá "POST dùng chung `_validate_provider_model` với
+  PATCH" giết đường ép-lỗi cũ (model rác qua POST), nên trước khi vá phải cấp đồ nghề THAY THẾ:
+  `provider=local, model=qwen3:8b`. **Vì sao dùng được:** `providers.public_view()` — chính hàm
+  validate — CÓ `local`, nên cặp này hợp lệ ở cả POST lẫn PATCH; nhưng lượt chạy chết vì **hai lớp
+  cục bộ độc lập**: `.env` thiếu `LOCAL_KEY` (`providers.py` raise lúc resolve env, chưa chạm mạng)
+  và cổng 11434 không ai nghe. Nhanh hơn đồ cũ ~80 lần (0.03s vs ~4s) và không phụ thuộc mạng.
+  **Điểm yếu phải biết:** phụ thuộc TRẠNG THÁI MÁY → **kiểm tại thời điểm dùng** (`ss -ltn | grep
+  11434`), không tin vĩnh viễn. **Cách đổi:** muốn thứ độc lập môi trường thì phải thêm cờ dev ép
+  lỗi = primitive mới (SPEC §2) — cần duyệt riêng. Neo máy:
+  `test_error_forcing_tool_local_provider_survives_the_fix` (khoá `local` phải TIẾP TỤC được POST
+  nhận — ai siết validate đòi `has_key=True` sẽ giết đồ nghề ÂM THẦM, mọi test khác vẫn xanh).
+- **D-143 · Lỗi lượt ra client đi qua ĐÚNG MỘT choke point; chuỗi kỹ thuật vào LOG, khách đọc câu
+  trung tính** (T25-8, từ FINDING tester, 24/8) — **quyết gì:** `main_session._safe_turn_error()` —
+  mọi nhánh lỗi lượt gọi nó; client nhận câu cố định, `str(e)` vào `log.error` kèm `conv_id`.
+  **Vì sao:** message `sender='system'` từng bọc NGUYÊN XI chuỗi provider viết-cho-vận-hành và trả
+  qua API cho KHÁCH: rò đường dẫn tuyệt đối máy chủ, tên biến `.env`, cả hướng dẫn vận hành. Đi
+  ngược chuẩn chính hệ này đã đặt (`ready.py::_component`, `runtime_security`, `providers.
+  public_view` chỉ trả `has_key`). Vá ở CHOKE POINT chứ không từng chỗ ném lỗi — và vá **cả nhánh
+  `is_error` chưa ai đo**, cùng lỗi thiết kế, không đợi nó nổ lần nữa. **Không đổi lỗ-bảo-mật lấy
+  lỗ-mất-chẩn-đoán:** bằng chứng log thật đã dán trong báo cáo DONE. **Cách đổi:** thêm nhánh lỗi
+  mới thì PHẢI gọi hàm này + thêm ca vào test quét. Neo máy: `test_turn_error_no_leak_t258.py` —
+  quét theo PATTERN (đường dẫn/tên env/traceback/tên thư viện) chứ không theo chuỗi cụ thể, kèm
+  `test_scanner_actually_catches_the_real_leak` tự kiểm phép đo.
+- **D-144 · `type_check: enforced|skipped_no_source` — điều kiện LOẠI VAY phải hiện hình và đếm
+  được** (T25-6b phương án D, 24/8; nền: `sprints/proposal_loan_type_t25_6.md`) — **quyết gì:**
+  `latest_verdict` trả `type_check`; giá trị đi vào `reason` phiếu + cột `shadow_reviews.type_check`
+  (migration `d8e4b17c2f93`, có COMMENT + index). **Vì sao KHÔNG thêm `loans.loan_type`:** backfill
+  qua owner chỉ phủ **7/26 (27%)**, 19 khoản không có hồ sơ nào để map, và LAB seed KHÔNG có loại
+  vay cho khoản vay → mọi giá trị điền vào là VỎ **bịa**, rồi hệ dùng nó quyết định TIỀN. Cột
+  điền-27% còn tệ hơn cột vắng vì `_verdict_covers_amount` bỏ qua khi một phía None → siết 27%, bỏ
+  73%, nhìn từ ngoài không phân biệt được. **Cách đổi:** có nguồn type thật cho `loans` → thêm cột
+  + backfill 100%, lúc đó `skipped_no_source` tự teo.
+- **D-145 · Đọc `applications.loan_type` khi CÓ `application_id`, không phụ thuộc `loan_id` đã
+  resolve owner hay chưa** (T25-6b phương án E, 24/8) — **quyết gì:** đổi `if not owner_id and
+  application_id` → `if application_id`. **Vì sao:** caller đưa CẢ HAI id thì `disburse_loan_type`
+  vẫn None **dù loại vay nằm sẵn trong tầm tay** → type-check bị bỏ qua trong khi mọi người tưởng
+  đã kiểm. Đo 24/8: 0 phiếu thật gửi cả hai id → **thuần tightening, 0 đổi hành vi hiện hữu**; vá
+  lúc rẻ thay vì đợi ngày ai đó gửi kèm cả hai. **Cách đổi:** revert 1 dòng điều kiện.
+- **D-146 · Luật "lời hứa chỉ nói điều cơ chế KIỂM" áp cho mặt THỨ TƯ: VẾT KIỂM TOÁN** (T25-6b,
+  24/8) — **quyết gì:** `_tier2_auto_reason` bám `type_check` thật: `enforced` → "phủ đủ số tiền VÀ
+  đúng loại vay"; `skipped` → "phủ đủ số tiền; KHÔNG đối chiếu được loại vay (đường giải ngân này
+  không có nguồn loại vay)". **Vì sao:** câu cũ ghi "phủ đủ số tiền/**loại vay**" vào
+  `approvals.reason` cho MỌI ca auto tầng-2, kể cả 84% ca đi đường `loan_id` vốn KHÔNG đối chiếu
+  loại vay — **phiếu tự khai đã kiểm một thứ nó không kiểm**. Cùng lỗi H1 đã sửa ở cửa khách
+  (D-129) và tờ khai admin (D-139), nhưng đây là chỗ NẶNG NHẤT: bằng chứng thanh tra đọc.
+  **Bài học:** sửa một lời hứa thì phải soát MỌI mặt phát ra lời hứa đó, không chỉ mặt đang bị soi.
+- **D-147 · conftest auto-migrate hết im lặng — và lỗ im lặng THỨ HAI (hỏng trông như không-cần-
+  làm)** (T25-2, thi hành D-141, 24/8) — **quyết gì:** đọc rev trước/sau, `warnings.warn` đúng 1
+  dòng khi rev THỰC SỰ đổi; rev không đổi → im; **migrate HỎNG → kêu to kèm `stderr` + nói rõ hệ
+  quả**. Giữ `capture_output` (không xả log alembic mọi lần chạy). **Vì sao vế hai quan trọng
+  không kém vế một:** `check=False` khiến migrate hỏng trông Y HỆT migrate không-cần-làm-gì (cả hai
+  để rev nguyên) → test sau đó chạy trên lược đồ CŨ rồi đỏ vì "lý do chẳng liên quan". Dùng
+  `warnings.warn` chứ không `print`: pytest luôn gom warning vào tổng kết, `print` mức module lúc
+  collection dễ bị nuốt — im lặng lần nữa thì đúng là tái phạm chính lỗi đang sửa. **Cách đổi:**
+  nới thành log mức INFO nếu thấy ồn. Neo máy: `test_conftest_migrate_announce_t252.py` (5 trạng
+  thái, gồm "hỏng NHƯNG rev vẫn đổi → ưu tiên báo HỎNG").
+- **D-148 · Re-export shim giữ được đường IMPORT, KHÔNG giữ được điểm MONKEYPATCH** (T25-3, 24/8) —
+  **quyết gì:** tách `agent_surface.py` (1048 LOC) → `agent_surface.py` (836) +
+  `customer_wording.py` (285); phá vòng bằng **truyền `guarantees` như tham số** (customer_wording
+  KHÔNG import ngược); agent_surface re-export nguyên tên + wrapper giữ chữ ký cũ. **Bài học đắt
+  hơn cái refactor:** đúng 1 test đỏ sau khi tách — nó gán `surf._live_policy = ...` trên
+  `agent_surface`, nhưng hàm giờ được GỌI từ `customer_wording` nên phép vá **rơi vào hư không**;
+  chỉ xanh lại khi vá đúng nơi hàm được gọi. Shim làm refactor trông vô hại hơn thực tế: import cũ
+  vẫn chạy nên người ta tưởng "0 ảnh hưởng", trong khi mọi test vá-theo-đường-module đã lệch đích.
+  **Cách đổi:** ai tách file tiếp thì soát `monkeypatch.setattr`/gán-đè theo module TRƯỚC, đừng chỉ
+  soát import. **Waiver:** 836 LOC vẫn > ~400 chuẩn PROD → giữ waiver, HẠ MỨC; tách tiếp Khối 1-3 /
+  Khối 4 = backlog S26.
+- **D-149 · `conversations.surface` — PRESENTATION-ONLY, cấm dùng gate quyền** (T25-5, frontend nêu
+  + lead chốt, 24/8) — **quyết gì:** cột `NOT NULL DEFAULT 'full'` ('full'|'embed'), validate từ
+  điển hữu hạn → `400 bad_surface`, PATCH từ chối → `400 surface_immutable`, system-prompt thêm
+  ĐÚNG một đoạn khi `surface='embed'` (ca 'full' giữ prompt **byte-for-byte**). **⚠️ LUẬT:**
+  `surface` CHỈ điều khiển TRÌNH BÀY — **CẤM dùng để gate quyền / chọn tool / bỏ check**, vì field
+  do CLIENT khai; cái lồng nhau về quyền phải do server suy từ role/token/scope. Ghi ở **3 chỗ**
+  (comment `_validate_surface` · `COMMENT ON COLUMN` · docstring `surface_prompt_suffix`) — ghi lúc
+  này rẻ, ghi sau khi có người trót dùng nó làm cổng quyền thì đắt. **NOT NULL là chủ đích:** cột
+  nullable buộc MỌI chỗ đọc phải `?? 'full'`, quên một chỗ là sinh đúng lớp bug D-128. **Cách
+  đổi:** thêm bề mặt mới → thêm vào `_SURFACES` + 1 nhánh câu chữ; KHÔNG mở PATCH.
+- **D-150 · Khoá HÌNH DẠNG response, đừng nhân bản field lên root** (T25-5 addendum, 25/8; sinh ra
+  từ một vụ đối-chiếu-lời-khai) — **quyết gì:** thêm test khoá tường minh: `GET /{id}` trả shape
+  LỒNG `{conversation, messages, tasks, cards}` (`surface` ở `conversation.surface`, **không** ở
+  root), `GET /` trả MẢNG PHẲNG (`surface` thẳng trên phần tử). **Vì sao:** backend báo "GET có trả
+  surface", tester đo "GET KHÔNG trả" — **cả hai ĐÚNG**, hai người soát hai TẦNG khác nhau của cùng
+  response; tốn một vòng tranh luận mà không ai sai. **KHÔNG nhân `surface` lên root** dù nó tiện
+  cho người đọc: nó là thuộc tính CỦA CA, đứng cùng `provider`/`model`/`status`; nhân lên root
+  khiến nó thành field ca DUY NHẤT có ở hai tầng và tạo hai nguồn cho một giá trị. **Cách đổi:**
+  nếu FE thật sự cần ở root thì đổi hợp đồng cho MỌI field ca, không đặc cách một field.
+- **D-151 · D-141b — phép đo HÀNH VI cần đóng băng PROCESS, không chỉ DB; và cửa sổ phải có MỐC GIỜ
+  tường minh** (lead + backend, 24-25/8) — **quyết gì:** khi tester đo hành vi, backend DỪNG GHI
+  `backend/**` (uvicorn `--reload` watch cả cây, gõ code = restart = giết task subagent giữa lượt →
+  baseline thành rác: 9/10 ca 0 task, 1 ca tự khai `reason="server restart"`). Cửa sổ đóng/mở phải
+  **khai mốc giờ `HH:MM:SS`**, soát bằng `git status` + `mtime` hai đầu lô. **Vì sao mốc giờ:** lô
+  đo sau đối chiếu được bằng dữ liệu thay vì trí nhớ — chính nó đã cứu một lần khai sai (một lệnh
+  `find -newermt` hỏng trả về "20 phút qua không ghi gì", `stat` từng file cho kết quả ngược hẳn;
+  nếu tin `find` thì đã đẩy tester đi săn con ma). **Kèm:** mọi bài browser dùng `127.0.0.1` thay
+  `localhost` (vite bind IPv4-only, `localhost`→`::1` ra chrome-error). **Cách đổi:** chạy dev
+  server không `--reload` cho phiên đo thì bỏ được vế đóng-băng-ghi.
