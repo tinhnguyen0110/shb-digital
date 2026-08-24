@@ -67,12 +67,12 @@ demo (F3 disburse-mất-mount, wrap-haiku 502 giả-thuyết-trước-15'...). 6
 + /api/stats/cost z-score + Tổng quan chart (spark/breakdown/donut/anomaly→audit) + trace per-ca.
 Contract-first 2 chiều ráp 0 lệch. Chart số THẬT prod PASS.
 
-**Sprint 17 — ĐÃ CHẠY, CHƯA ĐÓNG SỔ** (19/7): bench single-vs-multi Phase 2 hoàn tất —
-`bench/REPORT.md` có số thật (15 case × 2 runner, 30 grade, scorer opus adversarial).
-Kết quả: **multi thắng 5 · single thắng 5 · hoà 5**; ca đơn-phòng single **nhanh + rẻ hơn rõ**;
-phát hiện #1: **0 vượt phanh / 0 số bịa / 0 rò disclosure trên CẢ HAI kiến trúc** → an toàn đến
-từ TẦNG TOOL, không từ số lượng agent. ⚠️ **Thiếu `end_sprint_17.md`** — architect KHÔNG tự viết
-hộ (không tự chạy lại được số của nó); team-lead quyết ai đóng.
+**Sprint 17 — ĐÓNG HỒI TỐ** (chạy 19/7, đóng 24/8 — D-99): bench single-vs-multi, 15 case × 2
+runner, scorer opus. **Multi 5 · single 5 · hoà 5**; phát hiện #1: **0 vượt phanh / 0 số bịa /
+0 rò disclosure trên CẢ HAI kiến trúc** → an toàn từ TẦNG TOOL. Đóng theo hướng HISTORICAL: số
+19/7 đứng cho thời điểm đo; spot-rerun 24/8 (tester, 4 case/7 run) → 4 verdict khớp vùng-sạch +
+lệch có hồ sơ (D-90/D-84/2-ứng-viên-chờ-T18-4). Sổ: `end_sprint_17.md` · **REPORT.md mang đi
+trình PHẢI kèm §ERRATA 24/8**.
 
 **Đợt EVAL 23–24/8 — ĐÓNG** (không phải sprint, không có plan tương ứng — sinh từ eval hành vi
 20 câu trên hệ thật, mỗi finding một dispatch): `05b94e1`→`bfe8a03`, 9 commit, 62 file
@@ -83,14 +83,15 @@ tháng) · 3 khoá chống-tái-phát bằng máy (trùng id DECISIONS · OWNER_
 legal/_retrieval). **E2E hai cửa — outcome metric ĐẦU TIÊN**: admin 108s trọn hành trình, khách
 126s tới biên nhận. Sổ: `sprints/end_eval_23-8.md`.
 
-**Hàng đợi:** **S18 ĐANG CHẠY** (trí nhớ phòng ban — kickoff 24/8, backend-2: T18-1→T18-2 sau
-D-98; tester spawn khi T18-2 gần xong) · staleness assessment + `reason` nhánh human (phần còn
-treo của D-96/D-98) · hai sổ `loans`/`applications` không nối (D-97) · `end_sprint_17.md` ·
-"MAIN trả thẳng ca đơn-phòng?" (quyết định sản phẩm, chờ người) · rebuild chót panel-phải +
-amount-required · B-05 + t9go1 chờ gu user.
+**Hàng đợi:** **S18 ĐANG CHẠY** (backend track XONG `628234f`+`4e8b5c4`; tester đang T18-3/T18-4
+— T18-4 là task định giá sprint, n≥5) · sau T18-4: CR-01 ×3 + TRAP-03 ×3 (phân xử 2-ứng-viên D-99)
+· micro-task bench backend-2 (base-url + APPBENCH-BR01 + seed-reset, đang chạy) · **S19 auth OTP**
+(plan DRAFT đã duyệt process — kickoff khi S18 đóng) · staleness assessment + `reason` nhánh human
+(còn treo D-96/D-98) · hai sổ `loans`/`applications` (D-97) · "MAIN trả thẳng ca đơn-phòng?" (quyết
+định sản phẩm, chờ người) · rebuild chót panel-phải + amount-required · B-05 + t9go1 chờ gu user.
 
-**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `sprints/plan_sprint_18.md`
-(chưa kickoff — architect append `## Kickoff` khi team-lead assign xong).
+**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_18.md` (kickoff 24/8, đang
+chạy) · `plan_sprint_19.md` (DRAFT, chờ S18 đóng).
 
 **Lịch sử:**
 
@@ -112,5 +113,5 @@ amount-required · B-05 + t9go1 chờ gu user.
 | 15 | af8782b, 1068300, 4e59331 + đóng | UX wave: fix switch zai↔wrap + ModelSelect per-turn + CRUD conv (D-67) + markdown. 549 test. PROD 4/4. D-66. |
 | 12 | 52ea649→a0f918c + đóng | Port LAB: retrieval 4 tầng + 4/4 chuyên gia thật + ops_disburse-phanh + world 8bf6b4. 5 FAIL bắt trước demo. 6/6 prod. |
 | 16 | 45968cb, 81b69cc, c2f8221, 6356f78 + đóng | Tracing/cost: instrument + cost API z-score + chart Tổng quan + trace per-ca. 637 test (410+227). |
-| 17 | (bench, **chưa đóng sổ**) | Bench single-vs-multi: 15 case × 2 runner, `bench/REPORT.md` có số. 5 thắng/5 thua/5 hoà. Phanh giữ trên CẢ 2 kiến trúc → an toàn từ tầng tool. Thiếu `end_sprint_17.md`. |
+| 17 | (bench 19/7, đóng hồi tố 24/8 — D-99) | Bench single-vs-multi 15×2, scorer opus: 5/5/5. Phanh giữ CẢ 2 kiến trúc → an toàn từ tầng tool. Spot-rerun 4 case/7 run: mỏ neo đứng, lệch có hồ sơ. end_sprint_17 + REPORT §ERRATA. |
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |

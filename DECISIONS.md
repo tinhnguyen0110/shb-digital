@@ -11,6 +11,34 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-100 · S19 auth: user MỞ SCOPE ngoài SPEC — OTP email cửa khách + FIXED_OTP_ACCOUNTS
+  (24/8)** — SPEC §14 không đòi OTP; user ra lệnh trực tiếp ("tích hợp OTP + google, account
+  test, hardcode OTP cho tester vào nhanh") → §8: lệnh user thắng, ghi sổ thay vì blocker.
+  Google ĐÃ live (D-56) không build lại; bank staff KHÔNG OTP (quầy demo vào nhanh); build =
+  OTP email cho khách + account ghim. 4 luật MÁY cho account ghim (học từ sự cố THẬT của repo
+  AIConnect — FIXED_OTP_EMAIL không gate domain từng bị set bằng Gmail thật của owner, thành
+  backdoor người thật): (1) env rỗng = tắt; (2) email ngoài `@example.test` → server KHÔNG BOOT
+  (refuse, không warning); (3) ĐÚNG MỘT cơ chế, không đường legacy; (4) code ghim đi TRỌN
+  pipeline hash/TTL/single-use/attempt-cap. Mail: tái dùng transport T9-2; không SMTP → khách
+  thật fail-closed `otp_channel_unavailable`, account ghim miễn nhiễm (không cần gửi); KHÔNG
+  BAO GIỜ log plaintext code. Chi tiết: `sprints/plan_sprint_19.md` (kickoff sau S18). — Đổi:
+  user đổi khẩu vị (thêm step-up phê duyệt / OTP bank staff / đổi domain test) → sửa plan trước
+  kickoff, mọi thứ chưa build.
+- **D-99 · Đóng sổ S17 bằng SPOT-CHECK thay vì re-run trọn bench — team-lead quyết theo §6b** — S17 (bench single-vs-multi) đã chạy trọn 19/7, số nằm
+  trong `bench/REPORT.md` (15 case × 2 runner, 30 grade, scorer opus), nhưng KHÔNG có
+  `end_sprint_17.md` và architect không tự chạy lại được số để đóng theo chuẩn Gate 3 "số liệu
+  TỰ CHẠY LẠI độc lập". Re-run trọn = 15 case × 2 runner × scorer opus — đắt, và world đã đổi
+  (D-90/D-91/D-98 đổi hành vi phanh). Quyết: tester S18 (khi spawn) chạy THÊM trước T18-3 một
+  spot-re-run **3 case đại diện** (1 multi-thắng · 1 single-thắng · 1 hoà, chọn từ REPORT.md),
+  đối chiếu verdict. KHỚP → architect đóng `end_sprint_17.md` với số gốc từ REPORT.md + waiver
+  §6b ghi rõ "số gốc không re-run trọn, đã spot-check 3/15, điều kiện xét lại: S18 đổi hành vi
+  dispatch thì bench cũ hết hiệu lực". LỆCH → báo team-lead, tính lại (có thể phải re-run trọn
+  sau S18). — Đổi: ai muốn số tươi 100% thì re-run trọn 15 case sau khi S18 đóng; waiver tự ghi
+  điều kiện hết hạn của chính nó. **THI HÀNH (24/8 cùng ngày):** tester spot-rerun 4 case/7 run →
+  4 verdict KHỚP ở vùng-không-bị-fix-đụng (mỏ neo đứng) + 2 lệch giải-thích-được (BR-01 = D-90
+  chủ ý; TRAP-03-single = D-84 thêm tool mới đổi đường đi, an toàn giữ) + 1 lệch 2-ứng-viên chờ
+  T18-4 phân xử (CR-01-multi: SKILL luật #3 vs S18-live-qua-reload). Sổ đóng:
+  `sprints/end_sprint_17.md` + errata: `bench/REPORT.md` §ERRATA — REPORT mang đi trình PHẢI kèm.
 - **D-98 · Bịt fail-open tầng-2: verdict PHẢI phủ số tiền + loại vay đang giải ngân — lead
   decide-and-log (đảo được, sếp override được), staleness CHƯA xét** — nợ architect ghi nhận sau
   review D-90/D-91 (commit `bfe8a03`): `latest_verdict` match assessment theo owner MỚI NHẤT, bỏ
