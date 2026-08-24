@@ -160,10 +160,20 @@ những thứ bài này không đo. Muốn chọn model có căn cứ thì phả
    - Qua `/api/chat` (native): `"think": false` tắt được hoàn toàn.
 2. **Ollama cũ không kéo được model mới** — lỗi `412: requires a newer version`. Bản tối thiểu
    đã verify: 0.32.15.
-3. **Máy 24 GB chỉ giữ 1 model tại một thời điểm.** Gọi model khác → unload/reload, trễ 10–30 giây.
+3. **Context mặc định của Ollama là 4096 — bẫy nguy hiểm nhất trong danh sách này.**
+   Prompt dài hơn bị **cắt âm thầm**: không lỗi, không cảnh báo, model chỉ đơn giản không thấy
+   phần đầu. Triệu chứng là "model tự dưng quên" — cực khó truy. Gọi qua `/v1/chat/completions`
+   hay `/v1/messages` thì client **không có cách nào** đặt `num_ctx` (hai chuẩn API đó không có
+   tham số này), nên phải sửa ở phía server.
+   `setup.sh` đặt `OLLAMA_CONTEXT_LENGTH=262144`. Đo thực trên Ornith 9B: 4k → 256k (gấp 64 lần)
+   chỉ tốn thêm **3,3 GB**, vẫn 100% GPU — rẻ nhờ flash-attention + KV cache nén q8 + GQA.
+   Model nặng tự giới hạn lại bằng `num_ctx` trong Modelfile: **Modelfile đè được global**
+   (đã verify: global 262144 nhưng `qwen3.8-27b-shb` vẫn giữ 24576 như ghim).
+
+4. **Máy 24 GB chỉ giữ 1 model tại một thời điểm.** Gọi model khác → unload/reload, trễ 10–30 giây.
    Đặt `OLLAMA_MAX_LOADED_MODELS=1` và `OLLAMA_NUM_PARALLEL=1` để tránh 2 model cùng nạp gây tràn swap.
    Nhiều người dùng cùng lúc = **xếp hàng**, không phải chạy song song.
-4. **Nguồn điện ảnh hưởng tốc độ nghiêm trọng** (máy demo xách tay): chạy pin hoặc bật
+5. **Nguồn điện ảnh hưởng tốc độ nghiêm trọng** (máy demo xách tay): chạy pin hoặc bật
    Low Power Mode làm decode sập nhiều lần. Trước khi demo/đo: cắm sạc, `pmset -a lowpowermode 0`.
 
 ## Cho máy khác trong mạng nội bộ gọi
