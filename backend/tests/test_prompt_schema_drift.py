@@ -227,8 +227,14 @@ def test_defensive_empty_and_missing_inputs_do_not_crash():
 def test_role_dirs_missing_skips_cleanly(monkeypatch, tmp_path):
     """`roles/` trỏ tới thư mục KHÔNG có role nào → `collect_known_tools_and_params()` trả 2 set
     rỗng, KHÔNG raise (mô phỏng bằng monkeypatch ROLES_DIR sang thư mục rỗng — không đụng roles/
-    thật). Monkeypatch NGAY module helper (không phải re-export ở đây) — chỗ hàm THẬT đọc biến."""
-    monkeypatch.setattr(guard, "ROLES_DIR", tmp_path)
+    thật). T23-1a: `_known_role_dirs`/`collect_known_tools_and_params` giờ DELEGATE MỎNG sang
+    `app.mount.role_introspect` (shared với agent-surface) — phải monkeypatch NGAY module đó
+    (`role_introspect.ROLES_DIR`, nơi hàm thật đọc biến mỗi lần gọi), KHÔNG phải `guard.ROLES_DIR`
+    (biến đó chỉ còn là hằng số REPO_ROOT-tương-đối riêng của test file, không ai đọc lại khi chạy
+    logic — patch nhầm chỗ này sẽ lặng lẽ không test được gì, xem docstring role_introspect.py)."""
+    from app.mount import role_introspect
+
+    monkeypatch.setattr(role_introspect, "ROLES_DIR", tmp_path)
     assert guard._known_role_dirs() == []
     tools, params = guard.collect_known_tools_and_params()
     assert tools == set() and params == set()

@@ -136,14 +136,17 @@ def build_common_retrieval_tools(names: list[str]) -> list:
     """T12-1 (§7): build SDK tool cho retrieval mount vào COMMON server (wiki_*/notes_search).
 
     Ở ĐÂY (mount_role) vì module-level đã insert REPO_ROOT vào sys.path → `import roles.*` an toàn
-    dù caller (common_tools) ở cwd=backend/. read_scope OFF (common không choke customer-profile —
-    T12-1 scope; notes_search owner-scope = T12-2). Seam adapter dùng chung run_labpack_fn (§6)."""
+    dù caller (common_tools) ở cwd=backend/. `apply_read_scope=True` (T23-1a fix — trước đây OFF,
+    notes_search dựa vào `_is_customer_conv()` TỰ CHẾ song song, fail-OPEN khi DB lỗi, tester phá
+    được: DB chớp nháy → khách thấy TOÀN BỘ interaction_notes của mọi khách khác. Team-lead T23-1a
+    review 24/8: "bớt một cơ chế tốt hơn sửa đúng một cơ chế" — `_is_customer_conv` ĐÃ XOÁ, D-68
+    internal-only chuyển vào `read_scope.py::_INTERNAL_ONLY_TOOLS` (CÙNG choke point MỌI role tool
+    đi qua, fail-closed sẵn có — không còn 2 cơ chế canh song song). wiki_* (page/depth/q/limit —
+    KHÔNG param định danh, xác nhận bằng test) đi qua read_scope KHÔNG bị ảnh hưởng (arg không
+    khớp key nào read_scope kiểm → pass, giữ nguyên hành vi mở mọi ca). Seam adapter dùng chung
+    run_labpack_fn (§6, không dup logic 2 lần)."""
     from claude_agent_sdk import tool
     from roles._retrieval import functions as R  # REPO_ROOT đã trên path (module-level insert trên)
-
-    # D-68: notes_search (sổ tay RM = NỘI BỘ) → ca KHÁCH REFUSE HOÀN TOÀN (không owner-scope, refuse
-    # thẳng — khớp luật disclosure). wiki_* (kiến thức quy trình, không PII) → mở mọi ca.
-    _NOTES_INTERNAL = {"notes_search"}
 
     tools = []
     for name in names:
@@ -151,50 +154,12 @@ def build_common_retrieval_tools(names: list[str]) -> list:
         known = set(inspect.signature(fn).parameters) - {"conn"}
         sig_hint = _sig_hint(R.SCHEMAS_RETRIEVAL, name)
         spec = R.SCHEMAS_RETRIEVAL[name]
-        internal = name in _NOTES_INTERNAL
 
-        async def _handler(args: dict[str, Any], _fn=fn, _name=name, _known=known, _hint=sig_hint, _internal=internal):
-            if _internal and _is_customer_conv():
-                return _text(
-                    {
-                        "code": "internal_only",
-                        "message": "Sổ tay tương tác là dữ liệu nội bộ ngân hàng.",
-                        "hint": "Công cụ này chỉ dùng trong phiên nghiệp vụ nội bộ, không phục vụ tra cứu của khách.",
-                        "retryable": False,
-                    }
-                )
-            return _text(run_labpack_fn(_fn, _name, args, _known, _hint, apply_read_scope=False))
+        async def _handler(args: dict[str, Any], _fn=fn, _name=name, _known=known, _hint=sig_hint):
+            return _text(run_labpack_fn(_fn, _name, args, _known, _hint, apply_read_scope=True))
 
         tools.append(tool(name=name, description=spec["mô tả"], input_schema=schema_to_input(spec["params"]))(_handler))
     return tools
-
-
-def _is_customer_conv() -> bool:
-    """D-68: ca hiện tại (CTX_CONV) do KHÁCH (users.role='customer') tạo? — dùng cho notes_search
-    refuse. Best-effort: không resolve/DB lỗi → False (mở, KHÔNG fail-closed vì đây là guard nội-bộ-
-    vs-khách, không phải leak hồ sơ khách khác — read_scope role-path lo phần đó). conv_id từ CTX."""
-    import psycopg2
-
-    from app.db.config import DATABASE_URL
-    from app.orch import registry
-
-    conv_id = registry.CTX_CONV.get()
-    if not conv_id:
-        return False
-    try:
-        conn = psycopg2.connect(DATABASE_URL)
-        try:
-            with conn.cursor() as cur:
-                cur.execute(
-                    "SELECT u.role FROM conversations c JOIN users u ON c.user_id=u.username WHERE c.id::text=%s",
-                    (conv_id,),
-                )
-                row = cur.fetchone()
-                return bool(row and row[0] == "customer")
-        finally:
-            conn.close()
-    except psycopg2.Error:
-        return False
 
 
 def mount_role(role: str) -> tuple[str, McpSdkServerConfig, list[str]]:

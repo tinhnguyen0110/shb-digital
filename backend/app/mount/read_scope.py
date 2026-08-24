@@ -34,6 +34,22 @@ _NOT_YOUR_DATA = {
     "retryable": False,
 }
 
+# D-68 (đã dời từ app/mount/mount_role.py::_is_customer_conv, XOÁ hàm đó — team-lead T23-1a review
+# 24/8 "bớt một cơ chế tốt hơn sửa đúng một cơ chế": _is_customer_conv là guard TỰ CHẾ song song
+# với choke point này, fail-OPEN khi psycopg2.Error (khác hướng read_scope_refusal fail-closed) —
+# tester phá được: DB chớp nháy trong lúc _is_customer_conv tự connect → khách thấy TOÀN BỘ
+# interaction_notes (sổ tay RM ghi về MỌI khách, owner_id là param OPTIONAL). Sổ tay RM là NỘI BỘ
+# — khách KHÔNG được xem, KỂ CẢ CỦA CHÍNH MÌNH (khác owner-scope thường: owner_id KHỚP owner vẫn
+# phải REFUSE — nếu chỉ kiểm owner_id thì khách xem được ghi chú VỀ CHÍNH HỌ, vi phạm D-68). Payload
+# GIỮ NGUYÊN nguyên văn từ `_is_customer_conv` cũ (test cũ neo message, không đổi).
+_INTERNAL_ONLY_TOOLS = {"notes_search"}
+_INTERNAL_ONLY_REFUSAL = {
+    "code": "internal_only",
+    "message": "Sổ tay tương tác là dữ liệu nội bộ ngân hàng.",
+    "hint": "Công cụ này chỉ dùng trong phiên nghiệp vụ nội bộ, không phục vụ tra cứu của khách.",
+    "retryable": False,
+}
+
 # tool CHỈ dành ca bank (khách gọi = liệt kê người khác) → refuse thẳng cho ca khách.
 _SEARCH_TOOLS = {"cust_search"}
 # tool có arg `id` là ĐỊNH DANH OWNER (cust_get) — phân biệt với id khác (không có hiện tại).
@@ -98,6 +114,12 @@ def read_scope_refusal(pg_conn: Any, conv_id: str, tool: str, args: dict[str, An
         is_customer, owner = _creator_customer_owner(pg_conn, conv_id)
         if not is_customer:
             return None  # ca bank / không resolve → tool chạy như cũ (N1)
+
+        # D-68 internal-only: REFUSE THẲNG cho MỌI ca khách, KHÔNG phụ thuộc owner (kể cả owner
+        # khớp) — kiểm TRƯỚC mọi nhánh owner-scope khác, vì đây không phải "đúng scope của ai",
+        # mà là "khách không được xem loại dữ liệu này".
+        if tool in _INTERNAL_ONLY_TOOLS:
+            return dict(_INTERNAL_ONLY_REFUSAL)
 
         # khách CHƯA có hồ sơ (owner NULL) mà gọi tool định danh → refuse (MAIN inject bảo present_form)
         # OWNER_INJECT_TOOLS luôn coi là định danh (gọi trống vẫn ngầm hỏi "hồ sơ CỦA TÔI") dù

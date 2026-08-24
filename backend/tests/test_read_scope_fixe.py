@@ -7,13 +7,24 @@ Ma trận ca KHÁCH (owner C901): credit_assess owner-khác REFUSE · own OK · 
 cust_get id-khác REFUSE · loan_id người-khác REFUSE · classify chính-mình OK · calc OK ·
 multi-arg (owner mình + collateral khác) REFUSE (kiểm CẢ arg) · owner-NULL REFUSE.
 Ca BANK: mọi tool PASS (0 đổi). DB-lỗi → REFUSE fail-closed.
-"""
+
+── T23-1a T/G #2 (24/8): notes_search D-68 internal-only — CHUYỂN VÀO ĐÂY ─────────────────────
+Tester phá được `_is_customer_conv()` (guard TỰ CHẾ cũ, `app/mount/mount_role.py`, ĐÃ XOÁ): fail-
+OPEN khi `psycopg2.Error` trong lúc TỰ connect resolve creator — khách gặp đúng cửa sổ DB lỗi đó
+thấy TOÀN BỘ `interaction_notes` (owner_id là param OPTIONAL — không truyền = search hết). Nền của
+finding: `.archive/tester-scratch/test_scratch_t23_adversarial_t231a.py` (viết lại ở đây cho khớp
+cơ chế MỚI — không còn `_is_customer_conv`/`_build_retrieval_tools()` closure riêng, notes_search
+giờ đi qua CHÍNH `read_scope_refusal` như mọi tool khác, D-68 là 1 nhánh TRONG hàm đó —
+`_INTERNAL_ONLY_TOOLS`). `test_db_error_notes_search_refused` là test QUAN TRỌNG NHẤT nhóm này:
+tái hiện ĐÚNG kịch bản tester khai thác, dưới cơ chế MỚI."""
 
 from __future__ import annotations
 
+import json
 import uuid
 
 import psycopg2
+import pytest
 
 from app.db.config import DATABASE_URL
 from app.mount.read_scope import read_scope_refusal
@@ -233,3 +244,99 @@ def test_db_error_refused():
 
     r = read_scope_refusal(_BoomConn(), "any", "credit_assess", {"owner_id": "C001"})
     assert r is not None and r["code"] == "not_your_data"
+
+
+# ── T23-1a T/G #2 (24/8): notes_search D-68 internal-only, sau khi xoá _is_customer_conv ────────
+
+
+@requires_db
+def test_customer_notes_search_refused_even_own_owner():
+    """D-68: khách bị refuse `notes_search` HOÀN TOÀN — KHÁC owner-scope thường (owner_id KHỚP
+    owner vẫn refuse, vì khách không được xem ghi chú VỀ CHÍNH HỌ, không phải chỉ "không xem được
+    của người khác"). Cả truyền owner_id=chính mình LẪN không truyền gì đều refuse."""
+    u = "e_notes_own_" + uuid.uuid4().hex[:6]
+    _mk_customer(u, "C901")
+    conv = _real_conv(u)
+    try:
+        assert _chk(conv, "notes_search", {"query": "dòng tiền", "owner_id": "C901"}) == "internal_only"
+        assert _chk(conv, "notes_search", {"query": "dòng tiền"}) == "internal_only"
+    finally:
+        _cleanup(u, conv, "C901")
+
+
+@requires_db
+def test_bank_notes_search_allowed():
+    """Ca creator = BANK (RM) → `notes_search` PASS (0 đổi — D-68 chỉ chặn KHÁCH, RM vẫn cần tool
+    này cho công việc — regression check sau khi route qua read_scope_refusal)."""
+    conv = _real_conv("admin")
+    try:
+        assert _chk(conv, "notes_search", {"query": "dòng tiền"}) == "PASS"
+    finally:
+        conn = psycopg2.connect(DATABASE_URL)
+        conn.autocommit = True
+        conn.cursor().execute("DELETE FROM conversations WHERE id::text=%s", (conv,))
+        conn.close()
+
+
+@requires_db
+def test_customer_wiki_tools_not_blocked_by_read_scope():
+    """`wiki_lookup`/`wiki_search`/`wiki_related_docs` KHÔNG có arg định danh (`page`/`q`/`role`/
+    `limit`/`depth` — không khớp `owner_id`/`id`/`loan_id`/`collateral_id`/`application_id`) → PASS
+    cho ca khách sau khi flip `apply_read_scope=True` cho common retrieval. Architect T23-1a review
+    24/8: "xác nhận bằng test, đừng suy luận" — test THẬT, không phải đọc code rồi tin."""
+    u = "e_wiki_" + uuid.uuid4().hex[:6]
+    _mk_customer(u, "C901")
+    conv = _real_conv(u)
+    try:
+        assert _chk(conv, "wiki_lookup", {"page": "tran-cho-vay"}) == "PASS"
+        assert _chk(conv, "wiki_search", {"q": "vay"}) == "PASS"
+        assert _chk(conv, "wiki_related_docs", {"page": "tran-cho-vay"}) == "PASS"
+    finally:
+        _cleanup(u, conv, "C901")
+
+
+def test_db_error_notes_search_refused():
+    """**QUAN TRỌNG NHẤT nhóm này** — tái hiện ĐÚNG kịch bản tester khai thác dưới cơ chế MỚI: DB
+    lỗi khi guard lookup creator → `notes_search` PHẢI refuse fail-closed, KHÔNG được lọt qua và
+    trả note thật. `_is_customer_conv()` cũ fail-OPEN ở CHÍNH kịch bản này (tự connect riêng,
+    `except psycopg2.Error: return False` = "không phải khách" = CHO QUA). Mã cụ thể ở đây là
+    `not_your_data` (lỗi xảy ra lúc RESOLVE CREATOR, TRƯỚC khi biết có phải internal-only hay
+    không — điểm mấu chốt được test là REFUSE xảy ra, không phải mã chính xác nào)."""
+
+    class _BoomConn:
+        def cursor(self):
+            raise psycopg2.OperationalError("db chết")
+
+    r = read_scope_refusal(_BoomConn(), "any", "notes_search", {"query": "dòng tiền"})
+    assert r is not None, (
+        "FAIL-OPEN: notes_search KHÔNG bị refuse khi DB lỗi lúc resolve creator — đúng lỗ tester "
+        "phá được ở _is_customer_conv cũ. Khách gặp cửa sổ DB lỗi này sẽ thấy TOÀN BỘ "
+        "interaction_notes (owner_id optional) của MỌI khách khác."
+    )
+
+
+@requires_db
+@pytest.mark.asyncio
+async def test_notes_search_end_to_end_wiring_customer_refused():
+    """TÍCH HỢP (không phải unit `read_scope_refusal` trực tiếp như các test trên) — đi qua ĐÚNG
+    đường SDK gọi thật: `build_common_retrieval_tools` → `_handler` → `run_labpack_fn(...,
+    apply_read_scope=True)` → `read_scope_refusal`. Chứng minh WIRING đúng (không chỉ hàm
+    `read_scope_refusal` tự nó đúng) — 1 lỗi gõ `apply_read_scope=False` sót lại sẽ KHÔNG bị bắt
+    bởi các test unit ở trên (chúng gọi `read_scope_refusal` trực tiếp, không đi qua mount), nhưng
+    SẼ bị bắt ở đây."""
+    from app.orch import registry
+    from app.orch.common_tools import _build_retrieval_tools
+
+    u = "e_notes_e2e_" + uuid.uuid4().hex[:6]
+    _mk_customer(u, "C901")
+    conv = _real_conv(u)
+    token = registry.CTX_CONV.set(conv)
+    try:
+        tools = _build_retrieval_tools()
+        notes_tool = next(t for t in tools if t.name == "notes_search")
+        out = await notes_tool.handler({"query": "dòng tiền"})
+        payload = json.loads(out["content"][0]["text"])
+        assert payload.get("code") == "internal_only", payload
+    finally:
+        registry.CTX_CONV.reset(token)
+        _cleanup(u, conv, "C901")

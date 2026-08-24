@@ -2,17 +2,24 @@
 ≤400 LOC (chuẩn PROD §C). Xem docstring module `test_prompt_schema_drift.py` cho TOÀN BỘ lý do
 thiết kế (nguồn sự thật, vì sao chỉ quét string literal, tool-shape/near-miss, cutoff). File này
 CHỈ chứa implementation — không lặp lại giải thích ở đây, tránh 2 nguồn sự thật cho cùng 1 lý do.
-"""
+
+T23-1a (agent-surface) cần ĐÚNG primitive "đọc REGISTRY/SCHEMAS/tool VỎ" này — phần KHÔNG phụ
+thuộc pytest đã chuyển xuống `app/mount/role_introspect.py` (production, T23-1a import thẳng);
+file này giữ lại CHỈ phần test-coupled (`skip_if_no_roles` dùng `pytest.skip`) + delegate MỎNG
+sang module kia (KHÔNG re-export tĩnh — hàm ở đây gọi `role_introspect.xxx()` mỗi lần, để
+monkeypatch `role_introspect.ROLES_DIR` trong test có tác dụng thật; re-export tĩnh sẽ đóng băng
+giá trị lúc import, monkeypatch vô hiệu)."""
 
 from __future__ import annotations
 
 import ast
 import difflib
-import importlib
 import re
 from pathlib import Path
 
 import pytest
+
+from app.mount import role_introspect
 
 REPO_ROOT = Path(__file__).resolve().parents[2]  # backend/tests/.. -> backend, .. -> repo root
 ROLES_DIR = REPO_ROOT / "roles"
@@ -22,21 +29,11 @@ _NEAR_MISS_RE = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 _NEAR_MISS_CUTOFF = 0.85  # xem docstring test_prompt_schema_drift.py — ratio thật đo 0.882
 
 
-# ── nguồn sự thật: role toolpack (REGISTRY/SCHEMAS) ───────────────────────────────────────────
+# ── nguồn sự thật: role toolpack (REGISTRY/SCHEMAS) — delegate MỎNG sang role_introspect ──────
 
 
 def _known_role_dirs() -> list[str]:
-    """Tên role THẬT — động theo `roles/<role>/functions.py`, loại thư mục bắt đầu `_`
-    (`_retrieval` = toolpack nội bộ CHUNG, không phải role dispatch được — cùng quy ước
-    `app/orch/providers.py::_known_role_names`, KHÔNG import chéo module đó để tránh phụ thuộc
-    ngoài scope T22-5)."""
-    if not ROLES_DIR.is_dir():
-        return []
-    return sorted(
-        d.name
-        for d in ROLES_DIR.iterdir()
-        if d.is_dir() and not d.name.startswith("_") and (d / "functions.py").exists()
-    )
+    return role_introspect.known_role_dirs()
 
 
 def skip_if_no_roles() -> None:
@@ -45,41 +42,14 @@ def skip_if_no_roles() -> None:
 
 
 def collect_known_tools_and_params() -> tuple[set[str], set[str]]:
-    """{tên tool}, {tên tham số} từ TOÀN BỘ `roles/<role>/functions.py` import được. Role lỗi
-    import (LAB sibling thiếu, hoặc role dở dang) → bỏ qua role đó, không chặn toàn guard.
-    `mount_role.py` đã insert REPO_ROOT vào sys.path lúc module đó được import — import nó TRƯỚC
-    để tái dùng side-effect này thay vì tự chế path lần 2 (D-DRY)."""
-    from app.mount.mount_role import ROLES_DIR as _  # noqa: F401 — side-effect: REPO_ROOT lên sys.path
-
-    tools: set[str] = set()
-    params: set[str] = set()
-    for role in _known_role_dirs():
-        try:
-            mod = importlib.import_module(f"roles.{role}.functions")
-        except Exception:  # noqa: BLE001 — role lỗi import KHÔNG chặn guard (defensive dispatch)
-            continue
-        registry = getattr(mod, "REGISTRY", None) or {}
-        schemas = getattr(mod, "SCHEMAS", None) or {}
-        tools.update(registry.keys())
-        for tool_name in registry:
-            spec = schemas.get(tool_name) or {}
-            params.update((spec.get("params") or {}).keys())  # thiếu "params" → 0 param, không KeyError
-    return tools, params
+    return role_introspect.collect_known_tools_and_params()
 
 
 def collect_vo_tools() -> set[str]:
-    """VO_TOOLS = tên tool VỎ mount (orch + common) — bóc phần sau `mcp__<server>__` từ
-    `ORCH_ALLOWED`/`COMMON_ALLOWED` THẬT (SDK allowed_tools), KHÔNG gõ tay danh sách song song."""
-    from app.orch.common_tools import COMMON_ALLOWED
-    from app.orch.orch_tools import ORCH_ALLOWED
-
-    names: set[str] = set()
-    for full in (*ORCH_ALLOWED, *COMMON_ALLOWED):
-        for prefix in ("mcp__orch__", "mcp__common__"):
-            if full.startswith(prefix):
-                names.add(full[len(prefix) :])
-                break
-    return names
+    """VO_TOOLS = tên tool VỎ mount (orch + common) — set phẳng (khác `role_introspect.
+    vo_tools_by_server()` giữ cả `server`; guard T22-5 chỉ cần TÊN để so khớp near-miss/tool-shape,
+    không cần phân biệt orch/common)."""
+    return {t["name"] for t in role_introspect.vo_tools_by_server()}
 
 
 # ── text VỎ sở hữu — bóc CHỈ literal prompt ────────────────────────────────────────────────────
