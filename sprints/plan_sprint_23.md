@@ -180,7 +180,15 @@ Ba dòng cuối cần test MỚI — đó là phần build thật của khối n
       "mismatch": false,                 // true ⟺ declared_read_only=true NHƯNG write=true
       "gated": false,                    // ∈ GATED_WHITELIST
       "tables": ["customers", "cic_records"],   // Khối 3
-      "tables_source": "sql-static"      // hoặc "không trích được" — CẤM mảng rỗng im lặng
+      // ⚠️ SỬA 24/8 sau khi ráp lệch (lỗi SPEC của architect — xem dưới). 2 field MÁY ĐỌC quyết
+      // định cách render; `tables_source` CHỈ để hiển thị cho người, CẤM dùng làm control-flow.
+      // TÊN CHỐT CUỐI (24/8, sau khi đối chiếu code THẬT — FE rẽ nhánh CHỈ theo 2 field này):
+      "tables_known": true,                 // false ⟺ không trích được bảng nào
+      "tables_possibly_incomplete": false,  // true ⟺ CÓ bảng nhưng có thể THIẾU. Lưu ý POLARITY
+                                            // NGƯỢC với field trên — cố ý giữ tên BE đã build+test,
+                                            // đổi tên gây churn vô ích; bù lại phải đọc kỹ dấu.
+      "tables_provenance": {"direct": [], "via_calls": []},  // truy nguồn; `tables` = hợp của 2 tập
+      "tables_source": "sql-static+call-follow"   // chuỗi NGƯỜI ĐỌC, value space MỞ
     }]
   }],
   "vo_tools": [{ "name": "orch_dispatch", "server": "orch" }],
@@ -200,6 +208,24 @@ Ba dòng cuối cần test MỚI — đó là phần build thật của khối n
 ```
 `rows` rỗng + `blocked_count: 0` + `total_tool_calls > 0` = "cái lồng chưa cần bật" (khác hẳn
 `total_tool_calls: 0` = phép đo hỏng). FE **phải hiển thị cả hai số**, không được chỉ vẽ danh sách.
+
+### ⚠️ Lỗi SPEC của architect + luật rút ra (24/8, bắt được lúc review, TRƯỚC khi ship)
+Bản hợp đồng ĐẦU chỉ ghi `"tables_source": "sql-static" // hoặc "không trích được"` — đọc như một
+**cặp nhị phân**. BE (đúng nhu cầu thật) sinh ra ≥4 giá trị: `sql-static` · `sql-static+call-follow`
+· `sql-static+gated` · `+ " (có thể thiếu …)"`. FE (đúng theo chữ tao viết) code
+`if (source !== 'sql-static') → "⚠ không xác định được"`.
+**Hậu quả nếu ship:** `ops_disburse` (`sql-static+gated`) và `legal_classify_profile` (13 bảng nhờ
+call-follow) đều bị **giấu sạch danh sách bảng** và hiện "không xác định được" — tức tờ khai an toàn
+**nói ÍT hơn sự thật ở đúng 2 dòng nhạy cảm nhất**. Cả 2 suite đều XANH vì mock của FE chỉ gieo đúng
+2 giá trị mà spec liệt kê: **mock khớp GIẢ ĐỊNH, không khớp THỰC TẾ.**
+**Gốc là lỗi của tao, không phải của BE hay FE** — contract-first mà không khoá **VALUE SPACE** của
+một field thì mới khoá được nửa hợp đồng.
+**Hai luật cho mọi hợp đồng sau này:**
+1. **Chuỗi HIỂN THỊ không bao giờ là đầu vào của luồng điều khiển.** Muốn rẽ nhánh → field máy-đọc
+   (bool/enum đóng). Nếu không, sửa một nhãn tiếng Việt = đổi hành vi UI, không ai thấy trước.
+2. **Field nào FE phải rẽ nhánh theo → hợp đồng PHẢI liệt kê ĐỦ value space** (hoặc khai "mở, cấm
+   rẽ nhánh"). Ví dụ đúng ở ngay hợp đồng này: `declared_read_only: true|false|null` — 3 giá trị
+   đóng, FE không đoán được sai.
 
 ---
 

@@ -1,15 +1,20 @@
-# 01 — TRẠNG THÁI HIỆN TẠI (chốt 24/8/2026, ~14:40)
+# 01 — TRẠNG THÁI HIỆN TẠI (cập nhật 24/8/2026, ~15:45)
 
 ## Số liệu tự chạy được, không phải lời khai
 
 ```
-BE   : 622 passed, 14 skipped        (cd backend && TEST_DATABASE_URL=postgresql://shb:shb@localhost:5432/shb_test uv run pytest -q)
-FE   : 336 passed                    (cd frontend && npm run test -- --run)
-Lint : ruff check . → All checks passed · ruff format --check → sạch
+BE   : 634 passed, 14 skipped, 1 FAILED*   (từ backend/: TEST_DATABASE_URL=postgresql://shb:shb@localhost:5432/shb_test uv run pytest -q)
+FE   : 348 passed                          (từ frontend/: npm run test -- --run)
+Lint : ruff check . → All checks passed
 LAB  : 20/20 khoá đồng bộ (credit + legal byte-identical · products/operations/_retrieval AST-identical)
-Git  : HEAD 26c837e = private/master · origin push KHOÁ từ 19/7
+Git  : HEAD cfcf10c · S22 đã push private · origin push KHOÁ từ 19/7
 Sổ   : DECISIONS D-1 → D-119
 ```
+
+*`test_patch_rename_title` — **PASS khi chạy riêng, FAIL trong full suite** → chữ ký phụ thuộc
+thứ tự / rò trạng thái, KHÔNG phải regression hành vi. Lưu ý: lead chạy lúc backend-2 đang sửa
+dở T23-1a (cây bẩn), nên phép đo có thể bẩn. **Đã báo architect kiểm lại khi cây sạch.** Nếu
+vẫn đỏ thì bịt sớm — loại này về sau bị đọc thành "flaky, chạy lại là xanh" rồi che mất lỗi thật.
 
 ## Hạ tầng đang chạy
 
@@ -33,11 +38,42 @@ Sổ   : DECISIONS D-1 → D-119
 
 ## Việc đang chạy
 
-**S22 — dọn nợ tài liệu/cấu hình** (không dính PR#9):
-- T22-1 bench/README hạ 3 caveat đã chết · T22-2 bù ROADMAP S12/S14→S21 — **đã commit `8077a48`**
-- T22-3 sửa `income_override` → `income_override_vnd` · T22-5 khoá máy chống lệch prompt↔SCHEMAS — **đã commit `26c837e`**
-- T22-4 `vite.config.ts` mặc định `:8888` + mock TẮT mặc định — PASS review
-- T22-6 thước LOC §C — tester bắt FAIL (lệnh chạy ra RỖNG), architect đã sửa, chờ verify
+### S22 — ĐÃ ĐÓNG (5 commit, đã push private)
+```
+cfcf10c docs(sprint-23): KICKOFF — lead duyệt cắt 4/3 + hợp đồng API contract-first
+bcc21b3 docs(handoff): hồ sơ bàn giao phiên team-lead 23-24/8
+17f1243 docs(sprint-22): đóng nghi vấn "lệch số run spot-rerun S17" — số ghi ĐÚNG
+6f83f7d docs(sprint-22): ĐÓNG sprint — end_sprint_22 + CURRENT + vá cwd cho lệnh đo LOC
+51e632b feat(sprint-22): T22-4 default cấu hình FE hết là bẫy
+26c837e feat(sprint-22): T22-5 khoá máy drift prompt↔SCHEMAS + T22-3 + D-113→D-119
+8077a48 docs(sprint-22): T22-1 bench/README + T22-2 ROADMAP + plan S22
+```
+**Deliverable thật của S22 không phải 3 chỗ sửa chữ — là CƠ CHẾ ĐỌC LẠI.** Cả ba drift cùng
+một hình dạng: người phát hiện đúng → ghi vào file → **không cơ chế nào đọc lại**.
+`bench/README.md` báo đúng lỗi `income_override` **từ 19/7 và nằm im hơn một tháng**.
+
+**Ngoại lệ ký mới: đúng 1** — `useWorkspaceController.ts` 444 LOC, vượt ngưỡng mềm 440 đúng 1%,
+là **nợ CŨ lộ ra khi lần đầu áp một cái thước ĐÚNG**. Sổ ngoại lệ không dài thêm vì lỗi mới.
+
+### S23 — ĐANG CHẠY (kickoff `cfcf10c`)
+**Cắt 4/3** — S23 nhận 4 món, 3 món còn lại sang S24 (lý do ở `03-pr9-danh-gia.md`).
+
+| Task | Trạng thái |
+|---|---|
+| **T23-1a** BE tờ khai quyền (`GET /api/agent-surface`) | backend-2 nộp, đang **vòng review thứ 3** |
+| **T23-1a-fe** 2 bề mặt hiển thị | frontend nộp — 12 test mới, FE 348, verify browser thật |
+| **T23-1a-verify** | tester nhận dispatch: **THỬ BÁC BỎ 5 lời hứa**, không kiểm bảng |
+| T23-1b nhật ký BỊ CHẶN · T23-2 ngưỡng → DB · T23-4 audit dạng câu chuyện | chưa khởi động |
+
+**Ba lỗi đã bắt được trong T23-1a — đều là loại chỉ lộ khi hai đầu ráp vào nhau:**
+1. **Hai chỗ "im lặng thành sạch"** — không đọc được thì phải nói *không đọc được*; trả rỗng
+   thì người xem đọc thành *không có gì để lo*. Trên bảng chứng minh ranh giới an toàn, đây là
+   kiểu nói dối nguy hiểm nhất.
+2. **Thiếu 2 trường máy-đọc** (`tables_known`/`tables_complete`) — architect tự nhận **lỗi spec
+   của chính nó**: không có 2 trường đó thì mặt hiển thị buộc phải đoán từ chữ nghĩa, và đoán
+   sai theo hướng trấn an.
+3. **TỜ KHAI BỎ SÓT CẢ MỘT TOOLPACK (`_retrieval`)** — nếu chỉ dựng bảng để trưng bày thì đã đi
+   trình một tờ khai THIẾU. Chính cơ chế "phải khai MẪU SỐ của chính nó" làm chỗ sót này lộ ra.
 
 ## Việc CHỜ NGƯỜI
 

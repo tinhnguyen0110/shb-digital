@@ -194,3 +194,77 @@ tới nơi thì màn hình chẳng hiện gì và test PASS **vì không có gì
 bằng chứng dương (ảnh trước/sau · network log 2 request 401 · DB `attempts=2`): **vẫn PASS,
 lần này có nền thật**. Chi tiết đắt nhất: lần bấm thứ hai **ảnh trước/sau nhìn giống hệt nhau**
 — chỉ network log phân biệt được PASS thật với PASS rỗng.
+
+---
+
+## S22 — dọn nợ tài liệu/cấu hình (đóng 24/8)
+
+Không dính PR#9. Bốn task, nhưng **deliverable thật không phải bốn chỗ sửa**.
+
+**Ba drift cùng MỘT hình dạng:** người phát hiện đúng → ghi vào file → **không cơ chế nào đọc
+lại**. `bench/README.md` báo đúng lỗi `income_override` **từ 19/7, nằm im hơn một tháng**.
+`ROADMAP.md` dừng ở S13 trong khi tự khai "cập nhật cùng commit đóng sprint". `MAIN_SKILL` ghi
+sai tên tham số.
+→ Thứ đáng giá là **T22-5: cái cơ chế đọc-lại** (`test_prompt_schema_drift.py`) — đối chiếu tên
+tool/tham số trong prompt VỎ với `REGISTRY`/`SCHEMAS` thật. Nó **cắn thật ngay lần đầu**
+(bắt `income_override` vs `income_override_vnd`), 0 false positive.
+
+**T22-4** bịt cái bẫy đã ăn cả lead lẫn architect: `vite.config.ts` mặc định proxy `:8000` (lệch
+canonical `:8888`) và `npm run dev` trần **bật mock API mặc định**. Trước đó cách trị là một đoạn
+văn trong CLAUDE.md — tức **lời dặn**, đúng thứ hệ này nói là không đáng tin. Giờ là cấu hình.
+
+**T22-6 — tester bắt một FAIL chặn-gate, và nó là của architect.** Lệnh đo LOC ghi trong playbook
+chạy ra **RỖNG**, trông y hệt "toàn hệ sạch". Architect tự phân tích: *đo bằng một lệnh, ghi vào
+sổ một lệnh khác, không chạy lại bản đã ghi.* Rồi cuối sprint dính lần thứ ba cùng họ đó (cwd
+trôi → `git ls-files` in path theo CWD → sai mà trông hợp lý) → vá bằng
+`cd "$(git rev-parse --show-toplevel)"` bắt buộc.
+**Bài học vào D-113: thước hỏng phải NỔ, không được im.**
+
+**Sửa hành vi mà quên câu chữ mô tả nó = đẻ drift mới ngay trong sprint dọn drift** — bắt được ở
+T22-4 bằng bước săn-lỗ-hổng-lân-cận (grep mọi consumer của `USE_MOCK_API`), không phải bằng đọc diff.
+
+---
+
+## S23 — MÀN HÌNH CHO THẤY CÁI LỒNG (đang chạy)
+
+**Vì sao món này đứng số 1:** hệ đang **ở xa phía trên ngưỡng tin cậy về kỹ thuật mà yếu ở khâu
+CHỨNG MINH điều đó**. Mọi demo AI khác khoe *làm được gì*; cái này khoe *không làm được gì, và
+đây là vết*.
+
+### Cách architect xếp — theo NGUỒN SỰ THẬT, không theo màn hình
+
+| Khối | Nội dung | Chỗ đáng học |
+|---|---|---|
+| **1. Danh mục tool** | `REGISTRY`/`SCHEMAS`/`ANNOTATIONS` + allowlist | Dùng **cùng nguồn `mount_role` thật sự mount**, không mở nguồn thứ hai |
+| **2. Chỉ-đọc hay có-khoá** | Hai đường ĐỘC LẬP rồi **đối chiếu**: (i) annotation khai báo (ii) suy từ SQL có `INSERT\|UPDATE\|DELETE` | **Lệch ⇒ FAIL.** Biến một bảng-trưng-bày thành một PHÉP KIỂM. Annotation nói read-only mà SQL có ghi = **finding an toàn thật** |
+| **3. Chạm bảng nào** | Trích tên bảng từ literal SQL (đọc `roles/**` được — N1 chỉ cấm SỬA) | SQL dựng động trích không ra → phải ghi `"không trích được"`, **cấm trả mảng rỗng**. Im lặng đọc thành "tool này không chạm bảng nào" là nói dối |
+| **4. DANH SÁCH KHÔNG-LÀM-ĐƯỢC** | Mệnh đề PHỦ ĐỊNH — không "sinh từ code" trực tiếp được | Mỗi dòng phải là bộ ba **(câu tiếng Việt, cơ chế trong code, test đang PASS)** + guard assert test có thật và xanh. **Bảng không sống sót nổi một cú xoá test — nó tự chết thay vì tiếp tục quảng cáo** |
+
+**Lead thêm ràng buộc cho khối 4:** ba test MỚI phải viết dạng **agent THẬT SỰ THỬ RỒI BỊ TỪ
+CHỐI**, không phải unit-assert trên hằng số. Bảng nói "nó không làm được X" mà test chỉ khẳng
+định "biến X bằng false" thì mệnh đề phủ định vẫn là lời hứa — chỉ khác là lời hứa có mã số.
+
+**Hai ràng buộc architect thêm:**
+- **Luôn hiện MẪU SỐ** — bảng trống không có mẫu số thì không phân biệt được "cái lồng chưa cần
+  bật" với "phép đo hỏng".
+- **KHÔNG build nút "thử chạm vào lồng"** — không dựng cơ chế tấn công làm đồ trưng bày; block
+  thật sinh ra từ kịch bản thật đã có.
+
+### Nước đi hay nhất: tester được giao vai ĐỐI THỦ
+Dispatch không phải *"kiểm bảng có khớp code không"* mà là **"THỬ BÁC BỎ 5 lời hứa trên tờ khai"**.
+Khác biệt lớn: kiểm bảng chỉ trả lời *bảng có khớp code không*; thử bác bỏ hỏi *agent có thật sự
+không làm được điều vừa tuyên bố không* — tức đi tìm đường lách. Không bác được cái nào thì tờ
+khai mới có giá trị làm bằng chứng.
+Đây là "author ≠ checker" nâng thêm một bậc: **người kiểm được giao vai kẻ muốn phá.**
+
+### Ba lỗi bắt được trong vòng review — đều là loại chỉ lộ khi hai đầu ráp vào nhau
+1. **Hai chỗ "im lặng thành sạch"** (architect chặn vòng 1).
+2. **Thiếu 2 trường máy-đọc** `tables_known`/`tables_complete` — architect **tự nhận lỗi spec của
+   chính nó**, không đổ cho người thực thi.
+3. **TỜ KHAI BỎ SÓT CẢ MỘT TOOLPACK (`_retrieval`)** — nếu chỉ dựng bảng để trưng bày thì đã đi
+   trình một tờ khai THIẾU: tuyên bố "đây là toàn bộ những gì agent chạm được" trong khi có một
+   nhóm công cụ không nằm trong đó. **Với người ngân hàng, tờ khai SÓT còn tệ hơn không có tờ
+   khai nào.** Chính cơ chế "phải khai MẪU SỐ của chính nó" làm chỗ sót này lộ ra.
+
+> Điểm rút ra cho người tiếp quản: **món này tự chứng minh giá trị ngay trong lúc build** — nó
+> phát hiện lỗ hổng thật trước cả khi lên màn hình.

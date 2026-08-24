@@ -118,7 +118,26 @@ ai ký?"*
 > **Cái gì THU HẸP quyền agent hoặc làm DẤU VẾT rõ hơn → lấy.
 > Cái gì NỚI RỘNG thứ agent chạm được hoặc làm MỜ ai đang cầm luật → bỏ.**
 
-## KẾ HOẠCH S23 — user đã GẬT, chờ architect nộp plan
+## KẾ HOẠCH S23/S24 — user đã GẬT · **cắt 4/3, S23 ĐANG CHẠY** (kickoff `cfcf10c`)
+
+**Vì sao cắt 4/3 (architect đề, lead duyệt):** lý do quyết định KHÔNG phải khối lượng, mà là
+**một lỗ hổng thiết kế thật ở sổ đối chiếu bóng (T23-3)**: ca đi đường AUTO thì lấy đâu ra
+"người quyết" để đối chiếu? Hai lối thoát đều hỏng đúng con số mà sổ đó sinh ra để tạo —
+(a) chỉ ghi ca human → tỉ lệ khớp là tỉ lệ trên **tập ĐÃ LỌC**, dễ đọc nhầm thành tỉ lệ toàn hệ;
+(b) ghi cả ca auto với "người quyết = auto-rule" → con số **bị thổi phồng bởi chính những ca máy
+tự quyết**. Vừa build vừa nghĩ ở đây là cách chắc chắn nhất để ra một con số **trông có vẻ đúng**.
+Giải trong plan S24.
+
+**S23 (đang chạy):** T23-1a · T23-1a-fe · T23-1b · T23-2 · T23-4
+**S24 (draft):** T23-3 sổ đối chiếu bóng · T23-5 runtime_security + /api/ready · T23-6 SDK · T23-7 prompt catalog
+
+**Ba điều lead chốt khi duyệt plan:**
+1. **Test cho khối 4 phải là "agent THẬT SỰ THỬ RỒI BỊ TỪ CHỐI"**, không phải unit-assert trên
+   hằng số — nếu không, mệnh đề phủ định vẫn là lời hứa, chỉ khác là lời hứa có mã số.
+2. **Câu chữ bản khai quyền cho KHÁCH: lead soạn → user duyệt.** Architect không tự chốt (đó là
+   lời hứa của ngân hàng với người dùng, hướng-ra-ngoài). Architect build tầng dữ liệu + chỗ đặt
+   chữ với placeholder rõ ràng; **đừng để tiến độ chờ wording**.
+3. **T23-6 SDK: chưa chốt "vớt contract hay vớt code"** — architect đọc 35 file ở S24 rồi quyết.
 
 | Task | Nội dung |
 |---|---|

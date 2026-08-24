@@ -1630,3 +1630,156 @@
   LAB↔`shb`; hiện tại `shb` là hợp lưu 2 nguồn (seed_from_lab cho phần cũ + insert tay cho
   C901-C910) — chấp nhận được vì mục đích là data lab, không phải data thật.
   *(Renumber 23/8, từ D-73 — xem D-75.)*
+
+- **D-120 · Bộ NÚT CHÍNH SÁCH giải ngân vào `assumptions` — config, KHÔNG hardcode** (sếp chốt
+  24/8, T23-2; thay bản "khoá cứng kiến trúc" team-lead chốt trước đó trong cùng ngày). **Quyết
+  gì:** 3 nút đọc từ bảng `assumptions`, đổi chính sách KHÔNG cần deploy —
+  `auto_approve_min_vnd` (cận dưới tầng-1, trước hardcode `AUTO_APPROVE_THRESHOLD`=500tr) ·
+  `auto_approve_max_vnd` (cận trên tầng-2, đã có sẵn — D-105/D-115 `legal_classify_profile` cũng
+  đọc, KHÔNG đổi ngữ nghĩa) · `tier2_auto_enabled` (**mới**, mặc định **false**). Seed bởi
+  migration `b4c2f9d38e51`. **Vì sao:** "ngưỡng và làn là CHÍNH SÁCH, không phải hằng số kỹ
+  thuật" — chính sách ngân hàng đổi theo quý/sản phẩm/chi nhánh; hardcode = buộc deploy mỗi lần
+  nghiệp vụ đổi ý (đúng bệnh T23-2 sinh ra để chữa). **3 bẫy đã xử (test riêng từng bẫy):**
+  ① hai cận fail NGƯỢC HƯỚNG — cận trên lỗi → 2e9 bounded, cận dưới lỗi → **0** (fallback 500tr =
+  fail-OPEN đội lốt fail-closed); ② assert `0 ≤ min ≤ max`, sai → `log.warning` + **human toàn
+  bộ** (một cú UPDATE nhầm làm tầng-2 biến mất IM LẶNG); ③ `tier2_auto_enabled` đọc lỗi/thiếu/
+  **giá trị rác** → false, dùng từ điển hữu hạn chứ KHÔNG `bool(str)` (mọi chuỗi khác rỗng đều
+  truthy → `"false"` hoá True). **Ràng buộc chống-cửa-hậu:** bật `tier2_auto_enabled` = chấp nhận
+  rủi ro ĐÃ BIẾT — `latest_verdict` khớp assessment theo **OWNER, không theo hồ sơ**, nên một
+  assessment `lane=green` bất kỳ của owner mở AUTO cho MỌI application khác cùng owner (tester
+  repro sạch: `DSB03/RC-2026-100003` executed, 0 người duyệt). Đã thử 2 hướng vá, **cả hai chết
+  bằng số/dữ kiện**: (a) neo verdict theo ca (`conv_id`) — 84 conv có `legal_classify_profile`,
+  20 conv có `disburse`/`ops_disburse`, **overlap = 0** (thẩm định và giải ngân KHÔNG BAO GIỜ
+  cùng ca) → neo-theo-ca = tắt vĩnh viễn tầng-2 bằng cơ chế phức tạp hơn cái nút; (b) kiểm thêm
+  `collateral_id`/`purpose_code` — repro của tester khớp MỌI CHIỀU (consumer/500tr/collateral
+  cùng NULL/purpose cùng không có) → thêm cột thì exploit VẪN CHẠY. Gốc không cột nào sửa được:
+  `legal_classify_profile` không nhận `application_id` THEO THIẾT KẾ (trả lời "khách X đủ điều
+  kiện cho khoản vay HÌNH DẠNG Y" chứ không phải "hồ sơ Z an toàn để giải ngân"). **2 hệ quả bắt
+  buộc, đã làm:** (i) bật nút PHẢI để lại VẾT — `reason` nhánh auto (ghi vào `approvals.reason`)
+  nói rõ *"TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình"* + id assessment; (ii) **tờ khai
+  `/api/agent-surface` SINH TỪ cấu hình sống** (`agent_surface.disburse_policy_claim`, dùng CHUNG
+  `verdict.policy_snapshot` với cổng tiền nên 2 nơi không nói lệch) — bật nút mà tờ khai nói y như
+  cũ là **tờ khai nói dối**, khoá bằng `test_t23_2_surface_claim_follows_live_config`. **Cách
+  đổi:** `UPDATE assumptions SET value=… WHERE key=…` — không deploy. Đọc khối comment bộ-nút ở
+  `app/orch/verdict.py` TRƯỚC khi đổi `tier2_auto_enabled` sang `true`.
+
+- **D-121 · `seed_from_lab` phải KHÔI PHỤC nút chính sách VỎ sở hữu sau khi TRUNCATE
+  `assumptions`** (T23-2, 24/8). **Quyết gì:** `load_seed()` gọi `_restore_vo_policy_knobs()` —
+  `INSERT … ON CONFLICT DO NOTHING` cho `auto_approve_min_vnd`/`tier2_auto_enabled` sau vòng
+  nạp. **Vì sao:** `assumptions` là bảng LAI — phần lớn row từ LAB, nhưng 2 nút chính sách do VỎ
+  sở hữu (migration seed, LAB không có). `load_seed` TRUNCATE cả bảng rồi nạp lại từ LAB → 2 nút
+  BIẾN MẤT sau mỗi lần reseed (phát hiện thật khi chạy test: `shb_test` mất nút sau conftest
+  auto-seed). Hệ quả nếu mặc kệ: `auto_approve_min_vnd` thiếu → fallback 0 → **KHÔNG ca nào còn
+  được tầng-1 auto** — an toàn nhưng **giết lặng lẽ 100% tự động hoá tầng-1**, đúng lớp bug D-90
+  từng sống 1 tháng vì "fail-closed nên không ai thấy". `ON CONFLICT DO NOTHING` để reseed KHÔNG
+  ghi đè giá trị vận hành đã chỉnh tay. **Cách đổi:** thêm/bớt nút trong `_VO_POLICY_KNOBS`
+  (`app/db/seed_from_lab.py`) — nhớ giữ đồng bộ với migration seed.
+
+- **D-122 · Waiver: `purpose_resolve` nằm ngoài phạm vi Khối 2/3 của tờ khai quyền
+  (`/api/agent-surface`)** (team-lead chốt 24/8, T23-1a). **Quyết gì:** KHÔNG đưa
+  `purpose_resolve` về đi qua `run_labpack_fn`/`PGConnAdapter`; giữ nguyên, và khai TRUNG THỰC
+  giới hạn đó trong `vo_tools_note` của endpoint. **Vì sao:** `purpose_resolver._load_catalog`
+  dùng `conn.cursor()` raw psycopg2, còn `PGConnAdapter` chỉ có `.execute()` — route qua đường
+  chung buộc phải viết lại ruột một module tự mô tả là "vùng sai-là-sai-tiền" (D-104 "nút thống
+  trị") có 18 test riêng; không đáng đổi lấy việc phủ thêm một dòng trên tờ khai. Khai giới hạn
+  tốt hơn giả vờ đủ. **Cách đổi / điều kiện xét lại:** khi có sprint đụng `purpose_resolver.py`
+  vì lý do khác thì gộp làm luôn.
+
+- **D-123 · `counters.tables_unresolved` của tờ khai quyền là CHỈ SỐ SỨC KHOẺ, không phải lỗi**
+  (team-lead chốt 24/8, T23-1a). **Quyết gì:** 3 tool hiện không trích được bảng —
+  `products.product_list`, `_retrieval.wiki_search`, `_retrieval.notes_search` — CÙNG MỘT nguyên
+  nhân (SQL dựng động bằng nối chuỗi runtime: `sql = "SELECT..."` rồi `sql += " WHERE ..."`, literal
+  cuối không phải Constant tĩnh AST đọc được), không phải 3 lỗi riêng. Chấp nhận. **Vì sao:**
+  đúng giới hạn đã khai từ đầu ("SQL dựng động sẽ không hiện"); `notes_search` — tool nhạy nhất
+  trong 3 — được cứu bằng ĐƯỜNG KHAI THỨ HAI (`access_guard_detail` khai D-68 độc lập với tầng
+  trích SQL), 2 tool còn lại không nhạy cảm bằng. Tính chất **hai đường khai độc lập, mỗi đường
+  có điểm mù riêng, không đường nào đủ một mình** là CỐ Ý giữ, không được "dọn cho gọn" bằng cách
+  bỏ một đường. **Cách đổi:** con số này TĂNG mà giải thích được (mở rộng bề mặt quét) thì OK;
+  tăng mà KHÔNG giải thích được → DỪNG, không đóng task.
+
+- **D-124 · Bật semantic-search cho `notes_search` bằng `uv sync --extra embed` — KHÔNG `uv add`,
+  KHÔNG đổi pyproject** (T23-4, 24/8). **Quyết gì:** cài 3 lib (`sentence-transformers`, `pyvi`,
+  `torch` CPU) vào venv máy dev/demo bằng **`uv sync --extra embed`**. `pyproject.toml`/`uv.lock`
+  **KHÔNG đổi 1 dòng** — nên KHÔNG có gì để commit cho phần dep; đây là bước MÔI TRƯỜNG, không
+  phải thay đổi repo. **Vì sao KHÔNG `uv add`:** T12-2/D-68 đã CỐ Ý khai 3 lib này thành extra
+  `[project.optional-dependencies].embed` với `torch` ghim index CPU
+  (`[tool.uv.sources] torch = { index = "pytorch-cpu" }`), kèm comment nêu rõ *"CI/deploy MẶC ĐỊNH
+  KHÔNG kéo (torch nặng)"*. `uv add` sẽ đẩy chúng vào `dependencies` BẮT BUỘC → mọi CI/deploy/
+  image từ đó phải kéo torch, đúng thứ D-68 dựng ra để tránh. Nói cách khác: chân đã có sẵn, chỉ
+  chưa cắm điện. **Số đo thật (24/8, máy dev):** venv 462M → 1.6G (**+1,14G**); torch tải về
+  **182.9 MiB**, bản `2.13.0+cpu` (`torch.version.cuda is None` — KHÔNG phải wheel CUDA ~2.5G, vì
+  index CPU đã ghim sẵn). Model `bkai-foundation-models/vietnamese-bi-encoder` **518M** nằm ở HF
+  cache (`~/.cache/huggingface/hub`), NGOÀI repo và ngoài venv. **Độ trễ demo (đo qua handler
+  THẬT `mount_role`→`run_labpack_fn`, ca BANK):** lần gọi đầu của MỘT PROCESS TƯƠI (nạp model từ
+  đĩa) **8,6–9,3s**; các lần sau **0,09–0,17s** (model cache trong process). Đo 2 lượt độc lập,
+  số khớp nhau. **Cách đổi / gỡ:** `uv sync` (không `--extra embed`) → lib bị gỡ khỏi venv,
+  `notes_search` tự trả `env_missing` 4-field graceful (LAB thiết kế sẵn), 3 tầng retrieval kia
+  chạy bình thường. Xoá model: `rm -rf ~/.cache/huggingface/hub/models--bkai-foundation-models--*`.
+
+- **D-125 · Thêm `GET /api/ready` — probe TỔNG HỢP, công khai, LUÔN HTTP 200** (T23-6 món 1, 24/8;
+  vớt Ý nhóm A từ PR-9, **viết tay**, 0 dòng copy). **Quyết gì:** endpoint mới ngoài SPEC §11, kiểm
+  4 thành phần thật (DB nối+query · migration đã ở head chưa · registry provider nạp được và có
+  ≥1 provider bật · LAB roles nạp đủ REGISTRY), trả `{ready, status, components[{name,status,
+  detail}]}`. **Giữ NGUYÊN `GET /api/health`** (`{"ok":true}` hằng số, không chạm gì) — probe cũ
+  k8s/uptime đang trỏ vào đó, đổi nó là đổi hợp đồng ngoài. **Vì sao:** `health` chỉ nói "process
+  còn sống", không nói "phục vụ được"; DB chết / chưa `alembic upgrade` / providers.yaml hỏng /
+  role không import được đều khiến hệ vô dụng mà `health` vẫn xanh. **2 quyết định con, cố ý đi
+  ngược luật chung — ghi rõ để sau không ai "sửa cho nhất quán":** ① **KHÔNG auth** — probe phải
+  gọi được đúng lúc hệ hỏng, mà lúc hỏng thì auth có thể chính là thứ hỏng; ② **KHÔNG fail-closed,
+  LUÔN 200** kể cả degraded (`ready:false` trong body) — trả 500 làm probe mất đúng thông tin cần
+  nhất (thành phần nào hỏng) vào đúng lúc cần nhất. Mọi chỗ khác trong hệ vẫn fail-closed. **Luật
+  chống rò (bẫy ghi sẵn `handoff/03-pr9-danh-gia.md` nhóm A):** vì là bề mặt CÔNG KHAI, `detail`
+  LUÔN là câu trung tính do ta viết — CẤM `str(exception)`, CẤM tên/`base_url`/`has_key` của
+  provider, CẤM tên role lỗi, CẤM revision id, CẤM traceback. Chỉ đếm số. Guard máy:
+  `tests/test_ready_t236.py::test_ready_never_leaks_internals` (ép DB lỗi với message chứa
+  host/user/password thật rồi soát toàn bộ response). **Cách đổi:** gỡ `include_router(ready_router)`
+  ở `app/main.py` + xoá `app/api/ready.py` — không thành phần nào khác phụ thuộc nó.
+
+- **D-126 · `app/runtime_security.py` — boot-check cấu hình nguy hiểm, raise LÚC IMPORT (khuôn
+  D-100)** (T23-6 món 2, 24/8; vớt Ý nhóm A từ PR-9, **viết tay**, 0 dòng copy). **Quyết gì:** module
+  mới, gọi ở `app/main.py` mức MODULE (trước khi app/router dựng). Mặc định `SHB_RUNTIME_MODE=dev`
+  → **no-op hoàn toàn**, dev/demo/CI chạy y như trước. Khai `SHB_RUNTIME_MODE=bank` → đóng 3 cửa:
+  ① `JWT_SECRET` không được là default repo (`app.config._DEFAULT_JWT_SECRET` — tách hằng riêng để
+  KHÔNG chép chuỗi lần hai) và phải ≥32 ký tự; ② `DATABASE_URL` không được dùng creds dev mặc định
+  `shb/shb`; ③ mọi provider đang BẬT phải ∈ `SHB_BANK_PROVIDER_ALLOWLIST`, allowlist rỗng =
+  fail-closed (không khai ai được phép ⇒ không ai được phép). Mode gõ sai (`bnak`) → **raise**,
+  không âm thầm về dev. **Vì sao raise chứ không warning (D-100):** warning thì server VẪN BOOT và
+  không ai đọc log — chính là hố AIConnect (`FIXED_OTP_EMAIL` không gate domain, bị set Gmail thật
+  của owner, thành backdoor người thật mà server chạy bình thường). **Vì sao opt-in chứ không bật
+  mặc định:** bật mặc định sẽ chặn máy dev cả đội ngay lần chạy kế, mà giá trị thật của nó chỉ
+  xuất hiện ở môi trường thật. **2 luật phụ:** (a) message gom TẤT CẢ vấn đề trong MỘT lần (ở
+  boot-check mỗi vòng thử là một lần deploy) + luôn nói CÁCH SỬA; (b) message **KHÔNG BAO GIỜ in
+  giá trị bí mật** (secret/password, kể cả khi đang chê nó) — thông báo lỗi đi thẳng ra log/console
+  vận hành, rò ở đó bằng rò trong response; guard máy
+  `test_error_message_never_leaks_secret_values`. **Cách đổi:** bỏ `SHB_RUNTIME_MODE` (về dev) để
+  tắt; gỡ hẳn thì xoá 2 dòng gọi ở `app/main.py` + `app/runtime_security.py`.
+
+- **D-127 · `GET /api/audit/story/{application_id|receipt_code}` — audit dạng CÂU CHUYỆN, thuần
+  đọc, 0 bảng mới** (T23-8, 24/8; món nhóm A cuối vớt Ý từ PR-9, **viết tay**, 0 dòng copy).
+  **Quyết gì:** endpoint admin mới dựng tường trình theo TRÌNH TỰ THỜI GIAN từ dấu vết ĐÃ CÓ
+  (`applications` · `conversations` · `tool_calls` · `assessments` · `approvals` ·
+  `disbursements`). Shape: `{found, key, application_id, subject, steps[{ts,title,text,refs}],
+  gaps[]}`. Tra được bằng CẢ mã hồ sơ LẪN mã biên nhận. Không tra được → 404 envelope 4-field
+  (KHÔNG trả 200-với-truyện-rỗng: "hồ sơ không tồn tại" và "hồ sơ tồn tại nhưng thiếu dấu vết" là
+  hai chuyện khác nhau — cái sau vẫn 200 kèm `gaps`). **Vì sao:** người đọc là thanh tra/hậu kiểm,
+  KHÔNG phải dev; JSON `tool_calls` trả lời được câu "hôm X máy duyệt căn cứ gì" nhưng không ai
+  đọc nổi. **3 luật kể, quan trọng hơn code:** ① chỉ kể thứ CÓ BẰNG CHỨNG — mỗi bước mang `refs`
+  (bảng + khoá + ts) để đối chiếu ngược JSON gốc, không ref thì không được lên câu chuyện;
+  ② thiếu dữ liệu = NÓI THIẾU + liệt kê vào `gaps`, CẤM suy diễn cho liền mạch (tường trình trơn
+  tru mà có đoạn bịa thì vô giá trị với thanh tra); ③ không lộ nội bộ (prompt/key/creds/base_url/
+  traceback). **2 điểm trung thực khó, đã khoá bằng test:** (a) `assessments` KHÔNG có cột
+  `application_id` — khớp theo **OWNER**, nên câu chữ PHẢI nói "bản thẩm định ghi theo KHÁCH, hệ
+  thống KHÔNG neo vào hồ sơ cụ thể, cần tự đối chiếu số tiền/loại vay"; viết gọn thành "thẩm định
+  của hồ sơ này" là nói dối (thanh tra sẽ hiểu đã thẩm định đúng hồ sơ đang giải ngân) —
+  `test_assessment_text_never_claims_it_belongs_to_this_application`; (b) chính sách TẠI THỜI ĐIỂM
+  quyết định chỉ lấy từ `approvals.reason` (thứ duy nhất ghi lại được — nó chứa ngưỡng lúc đó, vd
+  "dưới ngưỡng 500,000,000 VND", hoặc trạng thái nút tầng-2), reason rỗng → "không ghi nhận tại
+  thời điểm quyết định"; **CẤM đọc cấu hình HIỆN TẠI rồi kể như cấu hình lúc đó** — nút có thể đã
+  bị đổi sau, và đó đúng là thứ thanh tra đi tìm —
+  `test_decision_without_reason_says_not_recorded_not_guessed`. **Bẫy kỹ thuật đã xử:** 3 định
+  dạng `ts` cùng tồn tại (timestamptz PG dấu-CÁCH · ISO của LAB chữ-T · chuỗi ngày trần) → sort
+  lexical thô SAI vì `' '`(0x20) < `'T'`(0x54) (cùng bẫy `_now_iso` ở T7-3); `_sort_key` chuẩn hoá
+  ' '→'T', `ts=None` xuống cuối. Hồ sơ đang xét tách thành `subject` chứ KHÔNG phải một `step`
+  (để nó là step thì bị sort theo `created_at` ngày-trần và rơi xuống cuối câu chuyện). **Cách
+  đổi:** gỡ `include_router(audit_story_router)` + xoá `app/audit_story.py` + `app/api/audit_story.py`
+  — thuần đọc, additive, không thành phần nào phụ thuộc.
