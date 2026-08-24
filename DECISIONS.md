@@ -11,6 +11,53 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-103 · S18 đóng "SHIPPED — hành vi KHÔNG CHỨNG MINH ĐƯỢC"; khối case_findings GIỮ ON**
+  — T18-4 qua 3 vòng cô lập (quỹ đạo đầy đủ: 0/3 brief-trống = datum kỷ-luật-identity · round 2:
+  2 void + 1/1 tới-điểm-đo dùng đúng · round 3: 0/3 valid, confound mới → DỪNG theo luật chốt
+  trước, không vòng 4). Verdict theo khung đông-cứng-trước: KHÔNG-CHỨNG-MINH-ĐƯỢC (không phải
+  fail, không phải đạt). **C016 = bằng chứng nhân quả độc lập duy nhất**: Legal dẫn DSCR 2.312
+  khớp thập phân, nguồn KÍN cấu trúc (toolpack legal không có credit_assess; output classify
+  không chứa DSCR → chỉ có thể từ block). Khối GIỮ ON vì: vô hại có bằng chứng (conv trống
+  byte-for-byte, ≤10KB, 0 regression/533 test) + C016 chứng minh hoạt động tại điểm cần + gỡ là
+  mất lưới đỡ chưa bị bác. **Phát hiện THẬT của S18 (ngoài plan): purpose_code resolution của
+  Legal là nút thắt NON-DETERMINISTIC** (C016 tự wiki_lookup tự quyết; 3 case round-3 đi thẳng
+  sang hỏi người) — SKILL luật #3 là lời-dặn không cắn ổn định; nút này che khuất mọi phép đo
+  hành vi sau nó → backlog cơ-chế-thay-lời-dặn (end_sprint_18 §7). — Đổi: điều kiện xét lại
+  khối = sau khi purpose_code hết là nút thắt, đo lại ĐÚNG 1 round protocol round-3; muốn gỡ
+  khối = revert `4e8b5c4` (1 dòng ghép), test (b) byte-for-byte đảm bảo gỡ sạch.
+- **D-102 · S20 per-ROLE provider/model routing — user mở scope 24/8** —
+  lệnh user: "config mỗi role 1 provider/model khác nhau, đặt ở env hay đâu đó, để sau dễ mở
+  rộng — đôi khi mỗi role cần 1 model train khác hoặc mức độ khác nhau". Ma trận routing hiện có
+  3 chiều (server-default D-45 · per-conv D-45b · per-provider sub_model) THIẾU chiều role —
+  `SUB_MODEL="haiku"` là hằng chung. Quyết: thêm section `role_models:` vào `configs/providers.yaml`
+  (bền) + env `SHB_ROLE_{PROVIDER,MODEL}_<ROLE>` (thí nghiệm nhanh), resolve qua MỘT hàm trả CẢ
+  CẶP `role_sub_route(role, conv_provider) -> (env, model, source)` — cặp không bao giờ lệch nửa
+  (chống bệnh 502-wrap T12-5: model haiku alias trên provider không map tên claude). Provider sai
+  tên trong yaml → KHÔNG BOOT (học D-100). Không khai gì → chain cũ byte-for-byte (default rỗng
+  = tắt). KHÔNG đặt config trong `roles/` (routing = VỎ, nghiệp vụ = LAB — N1). Plan:
+  `sprints/plan_sprint_20.md` (DRAFT, sau S19 — sếp đổi thứ tự được). — Đổi: chưa build gì,
+  sửa plan tự do; ghi chú kèm: bật role_models làm bench baseline hết so sánh được, báo cáo đo
+  phải khai config.
+- **D-101 · Assessment-debris là BỆNH HỆ THỐNG — xử bằng reset-fixture, hết đuổi ruồi** — lần thứ BA cùng bệnh trong 2 ngày: ca thật chạy trên `shb` rải assessment mới
+  đè khách demo qua latest-per-owner (182: C001 red-5tỷ chặn làn auto khoản nhỏ, D-96 · 214: C012
+  yellow từ CR-01 spot-rerun · 215: C004 yellow-700tr ĐÈ green-850tr → giết làn auto tầng-2 của
+  ca demo "hồ sơ XANH tự duyệt" — phát hiện từ conv đo T18-3). Câu chốt của team-lead: **"ca thật
+  trên shb rải assessment đè khách demo — vá row là đuổi ruồi, reset-fixture là cơ chế, staleness
+  vẫn treo chờ sếp."** Xử 3 lớp: (1) 214/215 dump+DELETE (lead, scratchpad
+  archived_assessments_214_215.json — đảo được; C004 latest về green-850tr, làn tầng-2 sống lại);
+  (2) 210–213 (C906 ×4) GIỮ — C9xx là vùng eval, lịch sử yellow của nó là lịch sử thật, không đè
+  làn demo nào; (3) CƠ CHẾ: mở rộng `reset_bench_fixtures` (micro-task backend-2) — whitelist
+  khách demo TƯỜNG MINH (CẤM C9xx vùng-eval, CẤM C013/C026 pathology-cố-ý) + golden assessment-id
+  theo LIST tường minh (không dùng id>max trần) + dump-trước-xoá + idempotent + không-biết-golden-
+  thì-không-đụng. Golden chụp theo cutoff `created_at < 2026-08-24` (mọi assessment từ 24/8 trên
+  khách demo là debris đo lường — bẫy timing suýt dính: chụp "hiện tại" sẽ nướng debris 216-218
+  vào golden). (4) Debris T18-4 (#216 C002 · **#217 C005 RED — mìn sống** · #218 C009): team-lead
+  quyết CỐ Ý KHÔNG mổ tay — bài học "đừng đổi DB dưới chân người đang đo" (án 215/tester), và
+  lần chạy THẬT đầu tiên của reset script trên đám mìn này chính là BÀI TEST của cơ chế (C005
+  không có demo nào trước lúc reset chạy → mìn nằm im vô hại). — Đổi: staleness (tuổi assessment
+  trong latest_verdict) là fix GỐC hơn nữa,
+  vẫn treo chờ sếp (D-96/D-98 note); có staleness rồi thì reset-fixture vẫn giữ (2 lớp không thay
+  nhau: một cái cho vòng đo, một cái cho nghiệp vụ).
 - **D-100 · S19 auth: user MỞ SCOPE ngoài SPEC — OTP email cửa khách + FIXED_OTP_ACCOUNTS
   (24/8)** — SPEC §14 không đòi OTP; user ra lệnh trực tiếp ("tích hợp OTP + google, account
   test, hardcode OTP cho tester vào nhanh") → §8: lệnh user thắng, ghi sổ thay vì blocker.

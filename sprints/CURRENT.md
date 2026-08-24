@@ -83,15 +83,23 @@ tháng) · 3 khoá chống-tái-phát bằng máy (trùng id DECISIONS · OWNER_
 legal/_retrieval). **E2E hai cửa — outcome metric ĐẦU TIÊN**: admin 108s trọn hành trình, khách
 126s tới biên nhận. Sổ: `sprints/end_eval_23-8.md`.
 
-**Hàng đợi:** **S18 ĐANG CHẠY** (backend track XONG `628234f`+`4e8b5c4`; tester đang T18-3/T18-4
-— T18-4 là task định giá sprint, n≥5) · sau T18-4: CR-01 ×3 + TRAP-03 ×3 (phân xử 2-ứng-viên D-99)
-· micro-task bench backend-2 (base-url + APPBENCH-BR01 + seed-reset, đang chạy) · **S19 auth OTP**
-(plan DRAFT đã duyệt process — kickoff khi S18 đóng) · staleness assessment + `reason` nhánh human
-(còn treo D-96/D-98) · hai sổ `loans`/`applications` (D-97) · "MAIN trả thẳng ca đơn-phòng?" (quyết
-định sản phẩm, chờ người) · rebuild chót panel-phải + amount-required · B-05 + t9go1 chờ gu user.
+**Sprint 18 — ĐÓNG** (24/8, D-103): "SHIPPED — hành vi KHÔNG CHỨNG MINH ĐƯỢC". Khối
+`case_findings` ship + GIỮ ON (T18-1/2, 523→533 test, prompt ≤20KB trần phân tích); T18-4 qua 3
+vòng cô lập khung-đông-cứng-trước → không chứng minh được (2 confound liên tiếp); **C016 = bằng
+chứng nhân quả độc lập duy nhất** (DSCR 2.312, nguồn kín cấu trúc). Phát hiện THẬT:
+**purpose_code resolution non-deterministic** — nút thắt che mọi phép đo sau nó, SKILL luật #3
+không cắn ổn định → backlog cơ-chế-thay-lời-dặn. Sổ: `end_sprint_18.md`.
 
-**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_18.md` (kickoff 24/8, đang
-chạy) · `plan_sprint_19.md` (DRAFT, chờ S18 đóng).
+**Hàng đợi:** **S19 auth OTP** (kickoff khi backend-2 xong micro-task bench) · micro-task bench
+backend-2 (4 việc: base-url · APPBENCH-BR01 · seed-reset · reset-assessments quy-tắc C0xx, đang
+chạy — lần chạy thật đầu = test cơ chế trên mìn #217/#220) · CR-01 ×3 (cam kết D-99, khung đọc
+mới: cùng họ purpose-gate) + TRAP-03 ×3 (đề nghị cắt — đã giải thích bằng D-84, chờ lead) ·
+**backlog S18**: purpose_code cơ-chế + cách trình bày khối + đo lại T18-4 1-round · S20 per-role
+routing (plan DRAFT, D-102) · staleness + `reason` nhánh human (D-96/D-98) · hai sổ (D-97) ·
+"MAIN trả thẳng ca đơn-phòng?" (chờ người) · rebuild chót panel-phải · B-05 + t9go1 chờ gu user.
+
+**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `plan_sprint_19.md` (kickoff kế tiếp) ·
+`plan_sprint_20.md` (DRAFT, sau S19).
 
 **Lịch sử:**
 
@@ -114,4 +122,5 @@ chạy) · `plan_sprint_19.md` (DRAFT, chờ S18 đóng).
 | 12 | 52ea649→a0f918c + đóng | Port LAB: retrieval 4 tầng + 4/4 chuyên gia thật + ops_disburse-phanh + world 8bf6b4. 5 FAIL bắt trước demo. 6/6 prod. |
 | 16 | 45968cb, 81b69cc, c2f8221, 6356f78 + đóng | Tracing/cost: instrument + cost API z-score + chart Tổng quan + trace per-ca. 637 test (410+227). |
 | 17 | (bench 19/7, đóng hồi tố 24/8 — D-99) | Bench single-vs-multi 15×2, scorer opus: 5/5/5. Phanh giữ CẢ 2 kiến trúc → an toàn từ tầng tool. Spot-rerun 4 case/7 run: mỏ neo đứng, lệch có hồ sơ. end_sprint_17 + REPORT §ERRATA. |
+| 18 | 628234f, 4e8b5c4 + đóng | Sổ chung phòng ban (case_findings ĐẨY vào prompt sub). SHIPPED, hành vi KHÔNG-CHỨNG-MINH-ĐƯỢC (3 vòng cô lập, khung chốt trước). C016 = nhân quả độc lập (DSCR 2.312 nguồn kín). Phát hiện: purpose_code non-deterministic. 533 test. D-103. |
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |
