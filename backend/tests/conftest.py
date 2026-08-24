@@ -24,6 +24,7 @@ from __future__ import annotations
 import asyncio
 import os
 import warnings
+from typing import Any
 
 # ⚠️ PHẢI set env TRƯỚC mọi app import (config.py đọc os.environ lúc import module).
 _TEST_DB = os.environ.get("TEST_DATABASE_URL")
@@ -63,6 +64,49 @@ def _db_ready() -> bool:
         conn.close()
 
 
+def _alembic_rev() -> str | None:
+    """Rev alembic hiện tại của TEST-db. `None` = chưa có bảng `alembic_version` (DB mới tinh) hoặc
+    không đọc được — cả hai đều không phải lỗi ở đây, chỉ là "chưa biết"."""
+    if not _TEST_DB:
+        return None
+    try:
+        conn = psycopg2.connect(_TEST_DB, connect_timeout=2)
+    except psycopg2.Error:
+        return None
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT version_num FROM alembic_version")
+            row = cur.fetchone()
+            return row[0] if row else None
+    except psycopg2.Error:
+        return None
+    finally:
+        conn.close()
+
+
+def _announce_migrate(before: str | None, after: str | None, proc: Any) -> None:
+    """Nói ra khi auto-migrate ĐỔI trạng thái DB, và kêu to khi nó HỎNG. Rev không đổi → im lặng.
+
+    Dùng `warnings.warn` (không phải `print`) vì pytest luôn gom warning vào mục tổng kết cuối —
+    `print` ở mức module lúc collection dễ bị nuốt tuỳ chế độ capture, mà thứ này im lặng một lần
+    nữa thì đúng là tái phạm chính lỗi đang sửa. Cùng cơ chế với warning TEST_DATABASE_URL sẵn có
+    ở đầu file (một idiom, không phát minh cái thứ hai)."""
+    if proc is not None and getattr(proc, "returncode", 0) != 0:
+        tail = (getattr(proc, "stderr", "") or "").strip().splitlines()[-3:]
+        warnings.warn(
+            f"[conftest] alembic upgrade head THẤT BẠI trên test-db (rev vẫn {before}) — "
+            f"test sẽ chạy trên lược đồ CŨ, kỳ vọng sai từ đây trở đi. stderr: {' | '.join(tail)}",
+            stacklevel=2,
+        )
+        return
+    if before != after:
+        warnings.warn(
+            f"[conftest] alembic upgrade head → test-db: rev {before} → {after} "
+            "(DDL tự động, không phải do người gõ lệnh — xem D-141)",
+            stacklevel=2,
+        )
+
+
 def _ensure_test_db() -> None:
     """Auto-setup test-db (CHỈ khi TEST_DATABASE_URL set): CREATE DATABASE (nếu thiếu, lần đầu) →
     LUÔN alembic upgrade head → seed (CHỈ khi CHƯA seed). KHÔNG đụng DB chính (chỉ chạy khi có
@@ -98,7 +142,19 @@ def _ensure_test_db() -> None:
                 return  # không tạo được (quyền/conn) → _db_ready vẫn False → test skip với reason
     # migrate head — LUÔN chạy (idempotent), kể cả khi test-db đã seed từ sprint trước (was_ready).
     env = {**os.environ, "DATABASE_URL": _TEST_DB}
-    subprocess.run(["uv", "run", "alembic", "upgrade", "head"], env=env, check=False, capture_output=True)
+    # T25-2 (thi hành D-141): KHÔNG còn nuốt im lặng. Trước đây `capture_output=True, check=False`
+    # khiến việc auto-migrate — MỘT THAO TÁC DDL trên DB dùng chung — không để lại dấu vết nào, và
+    # migrate THẤT BẠI cũng im như migrate thành công. Hậu quả THẬT (24/8): backend-2 chạy một bài
+    # test thuần-đọc-markdown, conftest lặng lẽ migrate `shb_test`, rồi khai với lead là "tao chưa
+    # chạy DDL nào" — khai sai NGAY TÌNH, phải dựng thí nghiệm 4 bước mới truy ra. "Cái im lặng mới
+    # là thứ làm khai sai, không phải cái tự động."
+    # Vẫn GIỮ `capture_output` (không xả log alembic vào mọi lần chạy test) — chỉ đổi thành: nói
+    # đúng MỘT dòng khi rev THỰC SỰ đổi, và kêu to khi hỏng. Rev không đổi → im (khỏi nhiễu).
+    rev_before = _alembic_rev()
+    proc = subprocess.run(
+        ["uv", "run", "alembic", "upgrade", "head"], env=env, check=False, capture_output=True, text=True
+    )
+    _announce_migrate(rev_before, _alembic_rev(), proc)
     if was_ready:
         return  # đã có data nghiệp vụ + users — chỉ thiếu migrate (vừa chạy ở trên), không seed lại
     subprocess.run(["uv", "run", "python", "-m", "app.db.seed_from_lab"], env=env, check=False, capture_output=True)
