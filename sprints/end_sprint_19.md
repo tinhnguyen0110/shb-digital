@@ -34,6 +34,18 @@ account ghim **0 dòng `[DEV-OTP]`** trong log (architect spot-check: 0 khớp).
 Pass (2/2): khách → Khách hàng · admin-demo qua OTP → **Quản lý → Control Tower MỞ THẬT** (số
 liệu sống, danh sách phiếu thật — KHÔNG bấm Duyệt/Từ chối, tránh side-effect).
 
+**Phụ lục 24/8 — "UI không lộ lý do" RE-VERIFY, PASS GIỮ NGUYÊN (không phải PASS rỗng):** phát
+hiện của FE (`computer:left_click` bắn ngay sau `navigate()` khi tab hidden → click có thể
+không chạm DOM, xem §quirk trong sổ ngoại lệ) đặt nghi vấn liệu ca này có phải PASS-rỗng.
+Tester đo lại với screenshot NGAY TRƯỚC mỗi click (email mới `ui-fail-retest@gmail.com`, 2 lần
+nhập sai OTP) — **3 lớp bằng chứng dương độc lập**: (1) screenshot trước/sau đổi state thật
+(dòng lỗi xuất hiện mới, layout co giãn) — riêng lần thử #2 ảnh trước/sau GIỐNG HỆT (kiểu
+"PASS rỗng nhìn y hệt PASS thật" đúng như FE cảnh báo); (2) network log tách bạch: **2 POST
+`/api/auth/otp/verify` riêng biệt, status 401** — phân biệt được ca #2 dù ảnh không đổi;
+(3) DB ground-truth độc lập UI: `otp_challenges.attempts=2` khớp đúng 2 lần submit thật.
+Kết luận: submit THẬT tới nơi cả 2 lần, PASS 23/8 KHÔNG phải rỗng. Không sửa verdict, chỉ nâng
+mức bằng chứng.
+
 ## 4. Ba cú review đáng ghi của sprint
 
 1. **Chặn commit T19-2 vì lỗ ĐỔI-PHÂN-BỐ-INPUT** (review-lân-cận): `upsert_otp_user` đúng,
@@ -59,7 +71,7 @@ liệu sống, danh sách phiếu thật — KHÔNG bấm Duyệt/Từ chối, t
 |---|---|---|
 | Rate-limit chỉ theo EMAIL — spam N email khác nhau = N×5 mã | Per-spec plan (in-process, N4 không Redis); lab không SMTP nên "mail bombing" chỉ là log lines | Có SMTP thật / public → per-IP (pattern AIConnect IP+hash-email) |
 | `OTP_LOG_FALLBACK=1` đang BẬT trên lab | Lệnh user (chưa có hạ tầng mail); phanh máy: SMTP xuất hiện → tự chết | Có mail service → bỏ flag |
-| Modal login đôi khi cần click ≥2 lần (quirk) | **CẬP NHẬT 24/8 — root-caused trọn**: Lobby3D dựng scene 3D ĐỒNG BỘ lúc mount nuốt pointer-events (elementFromPoint đúng nút + btn.click() JS mở ngay = logic khoẻ, tầng input bị nuốt). SỐNG CẢ PROD BUILD — không phải dev-only. GPU-leak đi kèm ĐÃ FIX (dispose trọn scene). | Phương án defer scene-build đổi cảm giác load hero 3D = GU USER — chờ user chọn (option 2/2b trong hồ sơ FE) |
+| ~~Modal login đôi khi cần click ≥2 lần~~ — **MỤC ĐÓNG 24/8, KHÉP HỒ SƠ** | **Chẩn đoán "nuốt pointer-events lúc dựng scene" (ghi 24/8 sáng) ĐÃ BỊ LẬT bằng đo lại cùng ngày, chiều.** Chuỗi điều tra: PA4 (cache texture) đo 9/10→10/10 FAIL, PA2 (defer mount + placeholder) đo 9/10→10/10 FAIL — CẢ HAI can thiệp biên độ khác hẳn đều ra 0 cải thiện → nghi công cụ đo, không nghi app. Xác nhận: gỡ hẳn `<Lobby3D>` khỏi Landing → VẪN 10/10 FAIL (3D vô tội tuyệt đối) → điều tra bằng `document` capture-phase click listener lộ: `computer:left_click` bắn NGAY SAU `navigate()` khi tab `visibilityState=hidden` KHÔNG CHẠM TỚI DOM trang (0 event nhận được kể cả mousedown/pointerdown); `.click()` JS giả lập thì listener bắt được ngay, modal mở ổn định. Sửa cách đo (chèn `screenshot` NGAY TRƯỚC mỗi `left_click`) → **fresh-visit 10/10 PASS + kịch bản gốc thật (login→logout SPA→click) 10/10 PASS = 20/20**, trên CODE GỐC (không PA2/PA4), PROD build. **Kết luận cuối: quirk là ARTIFACT của chính công cụ test (`computer:left_click` không đợi tab active), KHÔNG PHẢI bug app.** PA2 + PA4 đã REVERT VĨNH VIỄN (`git stash drop`), FE tree về đúng `9649051` (leak-fix GPU gốc — mục THẬT, giữ), test 336/336. Bài học: `.claude/agent-memory/frontend/browser-click-tool-needs-screenshot-first.md`. | Đóng hẳn — không còn điều kiện xét lại cho MỤC NÀY. Backlog MỚI phát sinh (không liên quan quirk này, ghi riêng): `blink()` trong Lobby3D chạy rAF vô hạn khi Landing hero có agent status='run' (3/5 agent demo cố định 'run') — tốn GPU/pin thật, chưa đo mức độ, không chặn gì — item riêng khi cần. |
 | Debris `otp_challenges` + 2 user test (`replay-test@`, `cross-a-test@`) | Vô hại (không phải assessments — không đè lane ai); liệt kê đủ trong báo cáo T19-4 | Dọn nếu cần demo-sạch: DELETE theo email gmail-test |
 
 ## 7. Gate 3 (từng ô)
