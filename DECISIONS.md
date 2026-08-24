@@ -1794,3 +1794,19 @@
   phía trấn an thì mọi giá trị của tờ khai sụp; type khai báo không bảo vệ được ca BE-lệch-hợp-đồng
   (lúc đó chính type là thứ nói dối). Luật áp cho MỌI bề mặt khai báo về sau. **Cách đổi:** revert
   commit fix(agent-surface); nhưng muốn bỏ luật thì phải lật entry này có sếp duyệt.
+
+- **D-129 · Wording cửa khách: DUYỆT 7 câu bản nháp lead + template số + biến thể bounds_invalid**
+  (sếp "ok process" 24/8 tối trên khuyến nghị lead trình tường minh) — **quyết gì:** 6 key wording
+  điền theo bảng lead trình sếp; câu #1 ba biến thể (tier2_off/tier2_on/bounds_invalid);
+  `{muc_tu_dong}`/`{muc_toi_da}` render từ `policy_snapshot()` — câu chữ không bao giờ lệch cấu
+  hình thật; token không resolve → fail-closed về placeholder. **Vì sao:** lời hứa nêu số mà số
+  hardcode thì thành D-120 tập hai ở tầng chữ. **Cách đổi:** sếp sửa/lật bất kỳ câu nào — đổi
+  string trong `CUSTOMER_CLAIM_WORDING`, không đổi cơ chế.
+- **D-130 · Tier-1 auto KHÔNG đòi bản thẩm định của agent — GIỮ theo thiết kế** (sếp "ok process"
+  24/8 trên khuyến nghị lead; câu hỏi backend-2 nêu) — **quyết gì:** khoản dưới `auto_approve_min`
+  tự duyệt dựa cờ gate ngân hàng (`credit_ok`/`legal_ok` — bản chất từ LOS/core; lab = seed), chỉ
+  chặn khi có bằng chứng XẤU (lane đỏ). KHÔNG thêm knob `tier1_require_assessment` lúc này.
+  **Vì sao:** cờ gate là nguồn sự thật CỦA NGÂN HÀNG, không phải của agent; khoản nhỏ auto trên
+  scoring là thực tế ngành; wording câu 1 đã nói đúng mức ("duyệt ngay theo phân cấp", không hứa
+  "đã thẩm định"). **Cách đổi:** thêm knob vào `assumptions` + 1 nhánh trong `disburse_decision`
+  (~20 dòng + test) — mở lại khi ngân hàng thật yêu cầu.

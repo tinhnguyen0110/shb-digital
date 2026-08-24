@@ -1,5 +1,10 @@
 # Sprint hiện hành
 
+**Sprint 24 — ĐANG CHẠY** (kickoff 24/8 tối, lead-kiêm-architect). Lời hứa thật (wording 7 câu +
+template số, D-129) · shadow_reviews (sổ đối chiếu bóng, TÁCH tx duyệt) · Embed SDK phase 1.
+Tier-1 giữ thiết kế (D-130). Plan: plan_sprint_24.md.
+
+
 **Sprint 23 — ĐÓNG** (2026-08-24). Màn hình cho CÁI LỒNG: tờ khai quyền sinh-từ-code (+cửa
 khách wording-pending bám config) · 3 nút chính sách vào DB (tier-2 auto mặc định TẮT — ẩn số
 #11 hạ cấp) · vá lỗ fail-open notes_search (tester phá được — vào choke point duy nhất) ·
