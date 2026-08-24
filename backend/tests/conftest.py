@@ -64,31 +64,43 @@ def _db_ready() -> bool:
 
 
 def _ensure_test_db() -> None:
-    """Auto-setup test-db (CHỈ khi TEST_DATABASE_URL set + db đó CHƯA seed): CREATE DATABASE (nếu
-    thiếu) → migrate head → seed. Idempotent — chạy lại no-op nếu đã seed. KHÔNG đụng DB chính
-    (chỉ chạy khi có TEST_DATABASE_URL riêng)."""
-    if not _TEST_DB or _db_ready():
-        return  # không có test-db riêng, HOẶC test-db đã sẵn → không setup lại
+    """Auto-setup test-db (CHỈ khi TEST_DATABASE_URL set): CREATE DATABASE (nếu thiếu, lần đầu) →
+    LUÔN alembic upgrade head → seed (CHỈ khi CHƯA seed). KHÔNG đụng DB chính (chỉ chạy khi có
+    TEST_DATABASE_URL riêng).
+
+    BÀY BẪY đã ăn (T19-1, 24/8 — migration mới KHÔNG BAO GIỜ được áp): bản CŨ gate CẢ migrate lẫn
+    seed sau `_db_ready()` — test-db seed sẵn từ sprint TRƯỚC (assumptions+users có dữ liệu) khiến
+    hàm return sớm mãi mãi, migration MỚI của sprint SAU (bảng/cột mới, vd otp_challenges T19-1)
+    không bao giờ chạy trên test-db; lần đầu chạy `uv run pytest` gặp thẳng `UndefinedTable`, phải
+    fix tay `DATABASE_URL=<test> uv run alembic upgrade head` một lần. Fix: TÁCH 2 việc — seed chỉ
+    chạy khi thiếu (như cũ, tránh phá dữ liệu curated), nhưng migrate LUÔN chạy (idempotent, no-op
+    nếu đã ở head) bất kể `_db_ready()`."""
+    if not _TEST_DB:
+        return
+    was_ready = _db_ready()
     import re
     import subprocess
 
-    # CREATE DATABASE <test> nếu chưa có — connect tới db 'postgres' (admin), tách tên db test.
-    m = re.match(r"(postgresql://[^/]+)/(\w+)", _TEST_DB)
-    if m:
-        base, dbname = m.group(1), m.group(2)
-        try:
-            admin = psycopg2.connect(f"{base}/postgres", connect_timeout=2)
-            admin.autocommit = True
-            with admin.cursor() as cur:
-                cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (dbname,))
-                if not cur.fetchone():
-                    cur.execute(f'CREATE DATABASE "{dbname}"')
-            admin.close()
-        except psycopg2.Error:
-            return  # không tạo được (quyền/conn) → _db_ready vẫn False → test skip với reason
-    # migrate head + seed nghiệp vụ + seed users (auth) trên test-db. DATABASE_URL đã trỏ test-db.
+    if not was_ready:
+        # CREATE DATABASE <test> nếu chưa có — connect tới db 'postgres' (admin), tách tên db test.
+        m = re.match(r"(postgresql://[^/]+)/(\w+)", _TEST_DB)
+        if m:
+            base, dbname = m.group(1), m.group(2)
+            try:
+                admin = psycopg2.connect(f"{base}/postgres", connect_timeout=2)
+                admin.autocommit = True
+                with admin.cursor() as cur:
+                    cur.execute("SELECT 1 FROM pg_database WHERE datname=%s", (dbname,))
+                    if not cur.fetchone():
+                        cur.execute(f'CREATE DATABASE "{dbname}"')
+                admin.close()
+            except psycopg2.Error:
+                return  # không tạo được (quyền/conn) → _db_ready vẫn False → test skip với reason
+    # migrate head — LUÔN chạy (idempotent), kể cả khi test-db đã seed từ sprint trước (was_ready).
     env = {**os.environ, "DATABASE_URL": _TEST_DB}
     subprocess.run(["uv", "run", "alembic", "upgrade", "head"], env=env, check=False, capture_output=True)
+    if was_ready:
+        return  # đã có data nghiệp vụ + users — chỉ thiếu migrate (vừa chạy ở trên), không seed lại
     subprocess.run(["uv", "run", "python", "-m", "app.db.seed_from_lab"], env=env, check=False, capture_output=True)
     # seed users (admin/user) — test authz/login CẦN (thiếu → login 401 thay verdict thật).
     subprocess.run(["uv", "run", "python", "-m", "app.db.seed_users"], env=env, check=False, capture_output=True)

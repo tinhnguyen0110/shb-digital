@@ -47,3 +47,11 @@ FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
 # Secure flag cho MỌI cookie auth (login + google + oauth_state). Default OFF (dev http).
 # Deploy https (digital.tinhdev.com) → đặt COOKIE_SECURE=1: cookie không bao giờ đi qua http trần.
 COOKIE_SECURE = _env_bool("COOKIE_SECURE", default=False)
+
+# ── OTP email (S19 T19-1/T19-2, plan_sprint_19.md) ──
+# FIXED_OTP_ACCOUNTS: điểm nối cho app/auth/otp.py.issue() — email→code ghim, đọc qua module attr
+# (monkeypatch được, cùng style AUTH_GOOGLE_ENABLED). T19-1 CHỈ khai điểm nối rỗng; T19-2 điền thật
+# bằng cách PARSE env FIXED_OTP_ACCOUNTS="email=code,..." + boot-time REFUSE (mọi email phải đuôi
+# @example.test — sai thì server KHÔNG boot, xem plan_sprint_19.md T19-2). Default rỗng = tính năng
+# TẮT (không account ghim nào tồn tại) — KHÔNG set gì ở đây là an toàn.
+FIXED_OTP_ACCOUNTS: dict[str, str] = {}
