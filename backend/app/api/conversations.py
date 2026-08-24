@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.api.redact import redact_messages
 from app.auth.deps import can_access_conv, require_user
 from app.errors import ApiError
 from app.orch import room, store
@@ -165,7 +166,10 @@ async def get_conversation(conv_id: str, claims: dict = Depends(require_user)) -
     conv = await store.get_conversation(conv_id)
     if conv is None or not can_access_conv(conv, claims):
         raise ApiError(404, "not_found", f"Không có ca '{conv_id}'.", "Kiểm lại id ca.", retryable=False)
-    messages = await store.list_messages(conv_id)
+    # T26-4b: ẩn chuỗi nội bộ máy chủ trong tin nhắn CŨ (sinh trước cú vá T25-8) — lọc ở đường
+    # ĐỌC, KHÔNG viết lại data: lịch sử hội thoại là dấu vết, và lọc-khi-đọc còn che được cả dòng
+    # chưa ai lường tới. Xem `app/api/redact.py`.
+    messages = redact_messages(await store.list_messages(conv_id))
     tasks = await store.list_tasks(conv_id)
     cards = await store.list_cards(conv_id)  # canvas reload (canvas-present §4)
     return {"conversation": conv, "messages": messages, "tasks": tasks, "cards": cards}
