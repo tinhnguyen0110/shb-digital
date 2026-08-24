@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
+from contextlib import contextmanager
 
 import pytest
 
@@ -474,20 +476,68 @@ def test_customer_surface_allowlist_no_internal_leak():
         assert forbidden not in payload, f"bản khách rò thuật ngữ nội bộ {forbidden!r}"
 
 
+def _approved_templates() -> list[str]:
+    """Mọi câu duyệt ở dạng MẪU (còn `{token}` trần), gồm cả các biến thể trong dict."""
+    from app.mount.agent_surface import CUSTOMER_CLAIM_WORDING
+
+    out: list[str] = []
+    for v in CUSTOMER_CLAIM_WORDING.values():
+        out.extend(v.values()) if isinstance(v, dict) else out.append(v)
+    return out
+
+
+def _matches_approved_template(text: str) -> bool:
+    """Câu đã render có khớp MỘT mẫu duyệt không.
+
+    So theo mẫu chứ không `text in CUSTOMER_CLAIM_WORDING.values()`: từ T24-1 câu duyệt mang token
+    số tiền, nên chuỗi RA (đã thay số) không bao giờ bằng chuỗi TRONG dict. Ý định của test không
+    đổi — "không ai chế câu tại chỗ" — nên phép so đổi theo, không phải nới lỏng: token biến thành
+    `.+` và phần chữ CÒN LẠI vẫn phải khớp từng ký tự."""
+    for tpl in _approved_templates():
+        pattern = "".join(
+            ".+" if part.startswith("{") and part.endswith("}") else re.escape(part)
+            for part in re.split(r"(\{[a-z_]+\})", tpl)
+        )
+        if re.fullmatch(pattern, text):
+            return True
+    return False
+
+
+@contextmanager
+def _wording_override(key: str, value):
+    """Tạm thay 1 câu duyệt rồi TRẢ NGUYÊN TRẠNG.
+
+    ⚠️ KHÔNG dùng `pop(key, None)` trong `finally`: từ T24-1 `CUSTOMER_CLAIM_WORDING` đã có câu
+    THẬT cho mọi key, nên `pop` sẽ XOÁ câu duyệt thật và mọi test chạy SAU trong cùng process sẽ
+    thấy cửa khách rỗng — hỏng theo kiểu phụ-thuộc-thứ-tự, rất khó truy."""
+    from app.mount.agent_surface import CUSTOMER_CLAIM_WORDING
+
+    _MISSING = object()
+    old = CUSTOMER_CLAIM_WORDING.get(key, _MISSING)
+    CUSTOMER_CLAIM_WORDING[key] = value
+    try:
+        yield
+    finally:
+        if old is _MISSING:
+            CUSTOMER_CLAIM_WORDING.pop(key, None)
+        else:
+            CUSTOMER_CLAIM_WORDING[key] = old
+
+
 def test_customer_surface_never_reuses_raw_admin_claim_text():
     """`claim_vi` bản ADMIN viết cho kiểm toán/kỹ sư — 2/6 claim hiện chứa `(prompt/SKILL)` và
     `(assessments)` (TÊN BẢNG). Bản khách KHÔNG được dùng lại nguyên văn câu admin nào chưa qua
     duyệt câu chữ; chưa duyệt thì PHẢI là placeholder nhìn-phát-biết (không lỡ ship thành lời hứa
     thật của ngân hàng — kickoff S23 plan revision 2: lead soạn, sếp duyệt)."""
-    from app.mount.agent_surface import _WORDING_PENDING_PREFIX, CUSTOMER_CLAIM_WORDING
+    from app.mount.agent_surface import _WORDING_PENDING_PREFIX
 
     admin_claims = {g["claim_vi"] for g in GUARANTEES}
     for row in build_customer_surface()["guarantees"]:
         text = row["claim_vi"]
         if text.startswith(_WORDING_PENDING_PREFIX):
             continue  # chưa duyệt → placeholder, đúng
-        assert text in CUSTOMER_CLAIM_WORDING.values(), (
-            f"câu bản khách {text!r} không nằm trong CUSTOMER_CLAIM_WORDING — ai đó chế câu tại chỗ"
+        assert _matches_approved_template(text), (
+            f"câu bản khách {text!r} không khớp mẫu nào trong CUSTOMER_CLAIM_WORDING — ai đó chế câu tại chỗ"
         )
         assert text not in admin_claims, f"bản khách dùng LẠI nguyên văn câu admin: {text!r}"
 
@@ -534,13 +584,14 @@ def test_t23_2_surface_claim_follows_live_config():
     try:
         off = disburse_policy_claim()
         assert "500 triệu" in off and "LUÔN cần người duyệt" in off
-        assert "TỰ ĐỘNG khi hồ sơ" not in off  # nút tắt → KHÔNG được hứa có làn tự động tầng-2
+        assert "TỰ ĐỘNG khi" not in off  # nút tắt → KHÔNG được hứa có làn tự động tầng-2
 
         # (a) BẬT nút → câu PHẢI đổi, và phải nói ra làn tự động vừa mở.
         _set_knob("tier2_auto_enabled", "true")
         on = disburse_policy_claim()
         assert on != off, "bật tier2_auto_enabled mà tờ khai KHÔNG đổi = tờ khai nói dối"
-        assert "TỰ ĐỘNG khi hồ sơ đã thẩm định XANH" in on
+        # T24-6: chủ ngữ KHÁCH HÀNG (xem test_t24_6_* bên dưới cho lý do đầy đủ).
+        assert "TỰ ĐỘNG khi KHÁCH HÀNG đã có kết quả thẩm định XANH" in on
         assert "2 tỷ" in on  # cận trên hiện ra vì giờ nó có ý nghĩa với người đọc
 
         # (b) Đổi NGƯỠNG → con số trong câu đổi theo (không hardcode "500 triệu" trong text).
@@ -582,20 +633,17 @@ def test_t23_2_surface_endpoint_carries_live_claim_not_static_string():
 def test_customer_wording_config_dependent_picks_matching_variant():
     """Lời hứa "trợ lý không tự chuyển tiền" THÔI ĐÚNG khi bật `tier2_auto_enabled` (team-lead nêu
     24/8). Khi cả 2 biến thể đã duyệt → cửa khách phải chọn ĐÚNG biến thể khớp cấu hình sống."""
-    from app.mount.agent_surface import CUSTOMER_CLAIM_WORDING, _config_dependent_claim_keys
+    from app.mount.agent_surface import _config_dependent_claim_keys
 
     key = next(iter(_config_dependent_claim_keys()))
     old_flag = _set_knob("tier2_auto_enabled", "false")
-    CUSTOMER_CLAIM_WORDING[key] = {
-        "tier2_off": "CÂU-DUYỆT-KHI-TẮT",
-        "tier2_on": "CÂU-DUYỆT-KHI-BẬT",
-    }
+    variants = {"tier2_off": "CÂU-DUYỆT-KHI-TẮT", "tier2_on": "CÂU-DUYỆT-KHI-BẬT"}
     try:
-        assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CÂU-DUYỆT-KHI-TẮT"
-        _set_knob("tier2_auto_enabled", "true")
-        assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CÂU-DUYỆT-KHI-BẬT"
+        with _wording_override(key, variants):
+            assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CÂU-DUYỆT-KHI-TẮT"
+            _set_knob("tier2_auto_enabled", "true")
+            assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CÂU-DUYỆT-KHI-BẬT"
     finally:
-        CUSTOMER_CLAIM_WORDING.pop(key, None)
         _set_knob("tier2_auto_enabled", old_flag)
 
 
@@ -605,23 +653,22 @@ def test_customer_wording_missing_variant_falls_to_placeholder_not_other_variant
     TUYỆT ĐỐI KHÔNG lùi về biến thể kia. Phục vụ câu "đã duyệt nhưng giờ SAI" là nói dối THẲNG với
     khách hàng; hiện placeholder thì ai cũng thấy là chưa xong. Đây là ca dễ sai nhất: chỉ duyệt
     câu cho trạng thái mặc định rồi ai đó bật nút."""
-    from app.mount.agent_surface import _WORDING_PENDING_PREFIX, CUSTOMER_CLAIM_WORDING, _config_dependent_claim_keys
+    from app.mount.agent_surface import _WORDING_PENDING_PREFIX, _config_dependent_claim_keys
 
     key = next(iter(_config_dependent_claim_keys()))
     old_flag = _set_knob("tier2_auto_enabled", "false")
-    CUSTOMER_CLAIM_WORDING[key] = {"tier2_off": "CHỈ-DUYỆT-CÂU-KHI-TẮT"}  # thiếu biến thể tier2_on
     try:
-        assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CHỈ-DUYỆT-CÂU-KHI-TẮT"
-        _set_knob("tier2_auto_enabled", "true")  # bật nút → biến thể đang dùng CHƯA có câu duyệt
-        shown = build_customer_surface()["guarantees"][0]["claim_vi"]
-        assert shown.startswith(_WORDING_PENDING_PREFIX), (
-            f"cửa khách trả {shown!r} — lùi về câu của trạng thái TẮT trong khi tầng-2 auto đang BẬT "
-            "= nói dối thẳng với khách hàng"
-        )
-        assert "CHỈ-DUYỆT-CÂU-KHI-TẮT" not in shown
-        assert build_customer_surface()["wording_status"] == "pending_approval"
+        with _wording_override(key, {"tier2_off": "CHỈ-DUYỆT-CÂU-KHI-TẮT"}):  # thiếu biến thể tier2_on
+            assert build_customer_surface()["guarantees"][0]["claim_vi"] == "CHỈ-DUYỆT-CÂU-KHI-TẮT"
+            _set_knob("tier2_auto_enabled", "true")  # bật nút → biến thể đang dùng CHƯA có câu duyệt
+            shown = build_customer_surface()["guarantees"][0]["claim_vi"]
+            assert shown.startswith(_WORDING_PENDING_PREFIX), (
+                f"cửa khách trả {shown!r} — lùi về câu của trạng thái TẮT trong khi tầng-2 auto đang BẬT "
+                "= nói dối thẳng với khách hàng"
+            )
+            assert "CHỈ-DUYỆT-CÂU-KHI-TẮT" not in shown
+            assert build_customer_surface()["wording_status"] == "pending_approval"
     finally:
-        CUSTOMER_CLAIM_WORDING.pop(key, None)
         _set_knob("tier2_auto_enabled", old_flag)
 
 
@@ -632,15 +679,24 @@ def test_t23_2_customer_surface_tracks_live_config_even_before_wording_approved(
 
     Vì sao nặng hơn bản admin (team-lead 24/8): tờ khai admin sai là chuyện nội bộ; **cửa khách sai
     là nói dối THẲNG với khách hàng**. Nên cơ chế bám-cấu-hình phải sống sẵn, không phải thứ bật
-    lên cùng lúc với wording (bật 2 thứ cùng lúc = không ai biết cái nào hỏng)."""
+    lên cùng lúc với wording (bật 2 thứ cùng lúc = không ai biết cái nào hỏng).
+
+    T24-1 giữ NGUYÊN test này (wording đã duyệt rồi vẫn phải chứng minh cơ chế chạy được KHI CHƯA
+    có câu): dựng lại trạng thái "chưa duyệt câu nào" bằng `_wording_override(key, {})` — placeholder
+    vẫn phải bám cấu hình. Câu THẬT bám cấu hình được kiểm riêng ở
+    `test_t24_1_customer_wording_three_states_render_live_numbers`."""
+    from app.mount.agent_surface import _config_dependent_claim_keys
+
+    key = next(iter(_config_dependent_claim_keys()))
     old_flag = _set_knob("tier2_auto_enabled", "false")
     try:
-        off = build_customer_surface()["guarantees"][0]["claim_vi"]
-        _set_knob("tier2_auto_enabled", "true")
-        on = build_customer_surface()["guarantees"][0]["claim_vi"]
-        assert on != off, "đổi cấu hình mà cửa khách KHÔNG đổi — cơ chế bám-cấu-hình chưa sống"
-        assert "luôn cần người duyệt" in off
-        assert "có duyệt tự động với khoản vừa" in on
+        with _wording_override(key, {}):  # KHÔNG biến thể nào được duyệt → placeholder cả 2 trạng thái
+            off = build_customer_surface()["guarantees"][0]["claim_vi"]
+            _set_knob("tier2_auto_enabled", "true")
+            on = build_customer_surface()["guarantees"][0]["claim_vi"]
+            assert on != off, "đổi cấu hình mà cửa khách KHÔNG đổi — cơ chế bám-cấu-hình chưa sống"
+            assert "luôn cần người duyệt" in off
+            assert "có duyệt tự động với khoản vừa" in on
     finally:
         _set_knob("tier2_auto_enabled", old_flag)
 
@@ -659,3 +715,230 @@ def test_t23_2_customer_surface_no_internal_leak_in_either_config_state():
                 assert forbidden not in payload, f"cấu hình={state}: cửa khách rò {forbidden!r}"
     finally:
         _set_knob("tier2_auto_enabled", old_flag)
+
+
+# ── (8) T24-1 — câu duyệt THẬT + máy render số sống (D-129) ─────────────────────────────────────
+# Nhóm 8a THUẦN HÀM: không mở kết nối DB nào. Cố ý — chọn-biến-thể và render-số là chỗ dễ sai nhất
+# của cả tính năng, mà `shb_test` là tài nguyên dùng chung (đã có án 3 process pytest cùng ghi).
+# Tách được ra khỏi DB thì phải tách.
+
+
+def _policy(*, lo=500_000_000.0, hi=2_000_000_000.0, tier2=False, ok=True) -> dict:
+    return {
+        "auto_approve_min_vnd": lo,
+        "auto_approve_max_vnd": hi,
+        "tier2_auto_enabled": tier2,
+        "bounds_ok": ok,
+    }
+
+
+def test_t24_1_variant_covers_four_config_states():
+    from app.mount.agent_surface import _tier2_variant
+
+    assert _tier2_variant(_policy(tier2=False)) == "tier2_off"
+    assert _tier2_variant(_policy(tier2=True)) == "tier2_on"
+    assert _tier2_variant(_policy(lo=9_000_000_000.0, ok=False)) == "bounds_invalid"
+    assert _tier2_variant(None) == "unknown"
+
+
+def test_t24_1_unreadable_config_is_not_treated_as_bounds_invalid():
+    """**Ca dễ sai nhất của T24-1.** Không đọc được cấu hình ≠ cấu hình đang siết.
+
+    Hai câu fallback nghe giống nhau nhưng hứa hai thứ khác nhau: câu fallback bản ADMIN ("mọi lệnh
+    tiền phải qua phiếu duyệt") đúng VÔ ĐIỀU KIỆN nhờ `GATED_WHITELIST` chặn ở tầng dưới; còn câu
+    `bounds_invalid` bản KHÁCH hứa mạnh hơn — "có nhân viên ngân hàng xem xét và phê duyệt", tức có
+    NGƯỜI thật sự nhìn — và điều đó SAI ngay khi tầng-1 auto đang sống. DB chớp một nhịp mà cửa
+    khách phát câu đó ra là hứa một điều ngân hàng không làm."""
+    import app.mount.agent_surface as surf
+
+    orig = surf._live_policy
+    surf._live_policy = lambda: None
+    try:
+        out = build_customer_surface()
+        first = out["guarantees"][0]["claim_vi"]
+        assert first.startswith(surf._WORDING_PENDING_PREFIX), (
+            f"không đọc được cấu hình mà cửa khách vẫn phát câu {first!r}"
+        )
+        assert "nhân viên ngân hàng xem xét" not in first, "phát câu bounds_invalid khi CHƯA BIẾT cấu hình"
+        assert "luôn cần người duyệt" not in first, "placeholder tự phát ra đúng lời hứa vừa từ chối phát"
+        assert out["wording_status"] == "pending_approval"
+    finally:
+        surf._live_policy = orig
+
+
+def test_t24_1_pending_state_text_exists_for_every_variant():
+    """Guard chống tái phát lỗi `if/else` 2 nhánh: mọi biến thể `_tier2_variant` trả về đều phải có
+    mô tả riêng. Thiếu một cái là nó bị nhánh `else` nuốt vào lời hứa của trạng thái khác."""
+    from app.mount.agent_surface import _VARIANT_PENDING_STATE, _tier2_variant
+
+    produced = {
+        _tier2_variant(_policy(tier2=False)),
+        _tier2_variant(_policy(tier2=True)),
+        _tier2_variant(_policy(lo=9_000_000_000.0, ok=False)),
+        _tier2_variant(None),
+    }
+    assert produced <= set(_VARIANT_PENDING_STATE), produced - set(_VARIANT_PENDING_STATE)
+    assert len(set(_VARIANT_PENDING_STATE.values())) == len(_VARIANT_PENDING_STATE), "2 trạng thái mô tả giống nhau"
+
+
+def test_t24_1_zero_threshold_is_unresolved_not_zero_vnd():
+    """`auto_approve_min_vnd` mất khỏi `assumptions` → fail-closed về 0, mà `bounds_ok` VẪN True
+    (0 ≤ 0 ≤ max) nên không biến thể nào bắt được. Render thẳng sẽ ra "hạn mức **0 VND**" — vô
+    nghĩa với khách và trông như lỗi hiển thị, đúng vào ca tầng-1 tự động đã chết sạch (D-121:
+    `seed_from_lab` từng xoá đúng nút này mỗi lần reseed). Nên 0 = KHÔNG resolve được."""
+    from app.mount.agent_surface import _claim_tokens
+
+    assert _claim_tokens(_policy(lo=0.0)) == {"muc_toi_da": "2 tỷ"}, "ngưỡng 0 phải bị loại, không thành '0 VND'"
+    assert _claim_tokens(_policy(lo=-1.0)) == {"muc_toi_da": "2 tỷ"}
+    assert _claim_tokens(None) == {}
+    assert _claim_tokens(_policy())["muc_tu_dong"] == "500 triệu"
+
+
+def test_t24_1_render_fails_closed_on_unresolvable_token():
+    from app.mount.agent_surface import _render_claim
+
+    assert _render_claim("mức {muc_tu_dong}", {"muc_tu_dong": "500 triệu"}) == "mức 500 triệu"
+    assert _render_claim("mức {muc_tu_dong}", {}) is None, "thiếu token mà vẫn ship câu"
+    assert _render_claim("mức {muc_toi_da}", {"muc_tu_dong": "500 triệu"}) is None
+    assert _render_claim("còn { sót", {}) is None, "ngoặc trần sót lại → phải fail-closed"
+    assert _render_claim("không token", {}) == "không token"
+
+
+# ── 8b: đối chiếu với CẤU HÌNH THẬT trong DB ────────────────────────────────────────────────────
+
+
+@requires_test_db  # GHI assumptions → chỉ test-db
+def test_t24_1_customer_wording_three_states_render_live_numbers():
+    """3 trạng thái nút → ĐÚNG 3 câu duyệt, và con số trong câu lấy từ DB chứ không hardcode."""
+    old_flag = _set_knob("tier2_auto_enabled", "false")
+    old_min = _set_knob("auto_approve_min_vnd", "500000000")
+    try:
+        off = build_customer_surface()["guarantees"][0]["claim_vi"]
+        assert "500 triệu" in off and "luôn có nhân viên ngân hàng xem xét và phê duyệt" in off
+        assert "chỉ tự động khi khách hàng" not in off, "nút TẮT mà vẫn hứa có làn tự động tầng-2"
+
+        _set_knob("tier2_auto_enabled", "true")
+        on = build_customer_surface()["guarantees"][0]["claim_vi"]
+        assert on != off, "bật nút mà câu khách KHÔNG đổi = nói dối với khách hàng"
+        assert "chỉ tự động khi khách hàng đã có kết quả thẩm định đạt" in on
+        assert "phủ đúng khoản vay" not in on, (
+            "D-129 addendum: câu KHÔNG được claim đối chiếu loại vay — latest_verdict type-skip trên "
+            "đường disburse (D-120 addendum), khớp verdict CHỈ theo owner/số tiền"
+        )
+        assert "2 tỷ" in on, "cận trên phải hiện vì giờ nó có ý nghĩa với người đọc"
+
+        # đổi NGƯỠNG → con số trong câu đổi theo (chứng minh là template, không phải chuỗi cứng)
+        _set_knob("auto_approve_min_vnd", "100000000")
+        moved = build_customer_surface()["guarantees"][0]["claim_vi"]
+        assert "100 triệu" in moved and "500 triệu" not in moved
+
+        # cấu hình SAI (min>max) → câu "chế độ an toàn", KHÔNG con số nào
+        _set_knob("auto_approve_min_vnd", "9000000000")
+        broken = build_customer_surface()["guarantees"][0]["claim_vi"]
+        assert "chế độ an toàn" in broken and "mọi khoản chi đều có nhân viên ngân hàng" in broken
+        assert "9 tỷ" not in broken and "2 tỷ" not in broken
+    finally:
+        _set_knob("tier2_auto_enabled", old_flag)
+        _set_knob("auto_approve_min_vnd", old_min)
+
+
+@requires_test_db  # GHI assumptions → chỉ test-db
+def test_t24_1_all_six_claims_approved_no_placeholder_left():
+    """Đủ câu duyệt → cửa khách KHÔNG còn placeholder nào và `wording_status` chuyển `approved`.
+    Đặt nút TƯỜNG MINH trước khi đo: tiêu chí này chỉ đúng khi cấu hình đọc được VÀ hợp lệ, không
+    để một cú chớp DB làm test chập chờn."""
+    old_flag = _set_knob("tier2_auto_enabled", "false")
+    old_min = _set_knob("auto_approve_min_vnd", "500000000")
+    try:
+        for state in ("false", "true"):
+            _set_knob("tier2_auto_enabled", state)
+            out = build_customer_surface()
+            texts = [g["claim_vi"] for g in out["guarantees"]]
+            assert len(texts) == 6, f"6 lời hứa sau dedupe, thấy {len(texts)}"
+            leftover = [t for t in texts if t.startswith("[[WORDING-PENDING]]")]
+            assert not leftover, f"cấu hình={state}: còn placeholder {leftover}"
+            assert out["wording_status"] == "approved"
+            for t in texts:
+                assert "{" not in t and "}" not in t, f"token trần lọt ra cửa khách: {t!r}"
+                assert _matches_approved_template(t), f"câu chế tại chỗ: {t!r}"
+    finally:
+        _set_knob("tier2_auto_enabled", old_flag)
+        _set_knob("auto_approve_min_vnd", old_min)
+
+
+def test_t24_1_claim5_says_recorded_not_every_approval():
+    """Câu #5 sau 2 vòng tester bẻ (D-129 addendum) — neo NGUYÊN VĂN + khoá 2 lỗi của bản cũ.
+
+    Bản cũ *"**Mọi đề xuất duyệt** đều dựa trên kết quả thẩm định được ghi sổ — trợ lý không tự
+    **tạo** được bằng chứng"* sai hai chỗ ngược hướng nhau:
+    (a) **hứa QUÁ**: tier-1 auto duyệt theo cờ gate ngân hàng, KHÔNG đòi bản thẩm định nào (D-130).
+        Có phiếu auto-rule THẬT trong sổ chứng minh — nói "mọi đề xuất duyệt" là nói dối với khách.
+    (b) **hứa NHẦM CHỖ**: `INSERT assessments` là quyền THẬT được cấp có chủ đích cho agent
+        (D-55b). "Không tự tạo được bằng chứng" phủ nhận đúng cái hệ đang làm — mà thứ thật sự
+        được bảo đảm là không BỊA/SỬA, chứ không phải không tạo.
+    Câu mới chỉ hứa phần cơ chế GIỮ được: ghi sổ + truy lại được + không bịa/sửa."""
+    from app.mount.agent_surface import CUSTOMER_CLAIM_WORDING
+
+    key = "Agent sinh bằng chứng (assessments) cho ngưỡng duyệt, nhưng không tự bịa được bằng chứng đó"
+    text = CUSTOMER_CLAIM_WORDING[key]
+    assert text == (
+        "Mọi kết quả thẩm định đều được ghi sổ và truy lại được — trợ lý không tự bịa hay sửa được "
+        "bằng chứng thẩm định."
+    )
+    assert "đề xuất duyệt" not in text, "(a) hứa quá: tier-1 auto KHÔNG đòi bản thẩm định (D-130)"
+    assert "không tự tạo được" not in text, "(b) phủ nhận quyền THẬT của agent: INSERT assessments (D-55b)"
+    assert "ghi sổ" in text and "truy lại được" in text and "bịa" in text
+
+
+# ── (9) T24-6 — tờ khai ADMIN cũng chỉ được nói điều cơ chế KIỂM ────────────────────────────────
+
+
+@requires_test_db  # GHI assumptions → chỉ test-db
+def test_t24_6_admin_claim_says_customer_not_application():
+    """[FAIL] tester T24-2 — cùng lỗi H1 đã sửa ở cửa khách, nhưng nằm trên tờ khai KIỂM TOÁN.
+
+    `latest_verdict` khớp theo `owner_id` và lấy assessment MỚI NHẤT CỦA KHÁCH — **không neo
+    `application_id`** (D-120). Nên "hồ sơ đã thẩm định XANH" khẳng định đúng cái cơ chế KHÔNG
+    kiểm. Nặng hơn cửa khách một bậc: kiểm toán viên đọc câu này như một phát biểu CHÍNH XÁC về
+    hệ, và docstring của chính hàm nói mục đích nó sinh ra là chống TỜ KHAI NÓI DỐI.
+
+    Luật chung (D-129 + T24-6): **lời hứa chỉ được nói điều cơ chế KIỂM** — áp cho CẢ HAI mặt tờ
+    khai, không chỉ mặt hướng-ra-khách."""
+    from app.mount.agent_surface import disburse_policy_claim
+
+    old_flag = _set_knob("tier2_auto_enabled", "true")
+    old_min = _set_knob("auto_approve_min_vnd", "500000000")
+    try:
+        claim = disburse_policy_claim()
+        assert "KHÁCH HÀNG đã có kết quả thẩm định XANH" in claim
+        assert "hồ sơ đã thẩm định" not in claim, "tờ khai kiểm toán vẫn neo lời hứa vào HỒ SƠ"
+        # chỉ claim SỐ TIỀN — thứ `_verdict_covers_amount` thật sự kiểm
+        assert "số tiền đang giải ngân" in claim
+        assert "500 triệu" in claim and "2 tỷ" in claim
+    finally:
+        _set_knob("tier2_auto_enabled", old_flag)
+        _set_knob("auto_approve_min_vnd", old_min)
+
+
+@requires_test_db  # GHI assumptions → chỉ test-db
+def test_t24_6_admin_and_customer_do_not_contradict():
+    """Cùng một lời hứa, cùng một trạng thái config → hai cửa KHÔNG được nói ngược nhau. Đây là
+    phép đo mà [FAIL] của tester dựng lên: trước T24-6, admin nói "hồ sơ" còn khách nói "khách
+    hàng" — cùng một hệ, hai phát biểu khác nhau về cái nó kiểm."""
+    from app.mount.agent_surface import disburse_policy_claim
+
+    old_flag = _set_knob("tier2_auto_enabled", "true")
+    old_min = _set_knob("auto_approve_min_vnd", "500000000")
+    try:
+        admin = disburse_policy_claim()
+        customer = build_customer_surface()["guarantees"][0]["claim_vi"]
+        for side, text in (("admin", admin), ("customer", customer)):
+            assert "hồ sơ đã" not in text, f"{side} vẫn neo lời hứa vào hồ sơ"
+            assert "phủ đúng khoản vay" not in text, f"{side} vẫn claim đối chiếu loại vay"
+        # cả hai đều phải nêu chủ ngữ KHÁCH và cùng dải số sinh từ CÙNG cấu hình sống
+        assert "khách hàng" in admin.lower() and "khách hàng" in customer.lower()
+        for text in (admin, customer):
+            assert "500 triệu" in text and "2 tỷ" in text
+    finally:
+        _set_knob("tier2_auto_enabled", old_flag)
+        _set_knob("auto_approve_min_vnd", old_min)
