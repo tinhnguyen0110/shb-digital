@@ -1,0 +1,20 @@
+# Snippet provider `local` — dán đè block cùng tên trong configs/providers.yaml.
+# Vì sao tách file: phần on-prem hay đổi model theo phần cứng từng máy demo, tách ra để
+# sửa không đụng các provider cloud (D-45).
+#
+# Ollama ≥0.12 phục vụ /v1/messages GIỌNG ANTHROPIC native → SDK chỉ đổi base_url,
+# KHÔNG cần gateway dịch (verify lại 24/08/2026 trên Ollama 0.32.15: HTTP 200, trả đúng
+# content[] có block thinking + text). Đây là lý do provider local rẻ về hạ tầng.
+
+  - name: local
+    base_url: http://localhost:11434
+    api_key: ${LOCAL_KEY}          # Ollama KHÔNG kiểm key — registry chỉ đòi biến tồn tại
+    # Thứ tự = ưu tiên FE pre-select. Chọn theo RAM MÁY CHẠY, không phải máy dev:
+    #   qwen3.8:27b     — mạnh nhất, cần ≥32GB RAM (server on-prem). Máy 24GB sẽ tràn CPU → chậm ~4x.
+    #   ornith:9b-q8_0  — cân bằng nhất cho máy 16-24GB; quant Q8 gần như không mất chất lượng.
+    #   qwen3:8b        — nhẹ nhất, máy 8GB vẫn chạy.
+    models: [qwen3.8:27b, ornith:9b-q8_0, qwen3:8b]
+    sub_model: qwen3:8b            # sub luôn dùng model nhẹ nhất: máy chỉ giữ 1 model/lần,
+                                   # MAIN nhả ra thì SUB nạp lại nhanh hơn hẳn
+    note: "on-prem/chủ quyền dữ liệu — dữ liệu khách KHÔNG rời hạ tầng. Dựng bằng
+      local-llm/setup.sh. cost_usd SDK KHÔNG TIN với provider ngoài Anthropic."

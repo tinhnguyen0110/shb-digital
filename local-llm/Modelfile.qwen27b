@@ -1,0 +1,30 @@
+# Đăng ký GGUF tải tay vào Ollama (không qua registry).
+# Vì sao không dùng thẳng `ollama pull qwen3.8:27b`: bản trên registry đóng gói 17GB —
+# vượt phần RAM macOS cấp cho GPU trên máy 24GB (~⅔ RAM) nên tràn ~20% lớp ra CPU,
+# tốc độ sập ~4x. Bản Unsloth Dynamic v3 IQ4_XS chỉ 13.3GB, VẪN hạng 4-bit, vừa trọn GPU.
+#
+# Dựng:  ollama create qwen3.8-27b-shb -f local-llm/Modelfile.qwen27b
+# Sửa đường dẫn FROM cho khớp máy bạn.
+
+FROM /Users/psa/PSA/models-gguf/Qwen3.8-27B-UD-IQ4_XS.gguf
+
+# Bộ chiếu ảnh — mở khả năng đọc ảnh (chứng từ, CMND) NGAY TẠI CHỖ, ảnh không rời hạ tầng.
+# Bỏ dòng này nếu chỉ cần text (tiết kiệm ~0.9GB RAM).
+FROM /Users/psa/PSA/models-gguf/mmproj-F16.gguf
+
+# ctx 24576: đủ cho hội thoại nhiều lượt + kết quả tool dài. Cao hơn thì KV cache ăn hết
+# phần RAM còn lại và model bị đẩy ra CPU — mất nhiều hơn được.
+PARAMETER num_ctx 24576
+
+# Tham số lấy theo khuyến nghị CHÍNH CHỦ (unsloth.ai/docs/models/qwen3.8) cho chế độ
+# instruct/non-thinking. KHÔNG tự chế: sai bộ sampling làm model lặp hoặc lan man.
+PARAMETER temperature 0.7
+PARAMETER top_p 0.80
+PARAMETER top_k 20
+PARAMETER min_p 0.0
+
+# presence_penalty 1.5 — chính hãng khuyến nghị, và đây là PHANH CHỐNG LẶP.
+# Vì sao quan trọng: chạy greedy (temperature 0) trên model lượng tử hoá rất dễ rơi vào
+# vòng lặp sinh vô hạn. Nếu cần tái lập tuyệt đối (benchmark) mới hạ temp về 0, và khi đó
+# PHẢI theo dõi dấu hiệu lặp.
+PARAMETER presence_penalty 1.5
