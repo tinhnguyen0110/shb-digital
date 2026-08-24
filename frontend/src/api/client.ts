@@ -123,10 +123,13 @@ export const apiClient = {
   // Create a conversation; optional provider/model pin the LLM for every turn in it.
   // Tạo ca. provider/model optional (D-45b c) — bỏ trống = server-default; provider = tên trong
   // GET /api/models, model = 1 string trong models[] của provider đó. Conv lưu → mọi lượt chạy đúng.
-  createConversation(title: string, provider?: string, model?: string): Promise<Conversation> {
-    const body: { title: string; provider?: string; model?: string } = { title };
+  // S25 T25-5: `surface` optional — bỏ trống thì BE mặc định 'full' (app chính không đổi gì).
+  // Widget nhúng gửi 'embed' để MAIN dùng prompt variant phù hợp bề mặt hẹp (không mời "xem canvas").
+  createConversation(title: string, provider?: string, model?: string, surface?: 'full' | 'embed'): Promise<Conversation> {
+    const body: { title: string; provider?: string; model?: string; surface?: string } = { title };
     if (provider) body.provider = provider;
     if (model) body.model = model;
+    if (surface) body.surface = surface;
     return request<Conversation>('/api/conversations', {
       method: 'POST',
       body: JSON.stringify(body),

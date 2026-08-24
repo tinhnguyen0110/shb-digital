@@ -27,7 +27,12 @@ const DEFAULT_CONFIG: RuntimeConfig = { apiBase: '', token: null };
 
 let current: RuntimeConfig = { ...DEFAULT_CONFIG };
 
-/** Chuẩn hoá: bỏ '/' cuối để ghép path không sinh '//'. */
+/** Chuẩn hoá: bỏ '/' cuối để ghép path không sinh '//'. Export để guard đa-instance so sánh
+ *  cấu hình bằng ĐÚNG dạng đã chuẩn hoá — 'https://x.test' và 'https://x.test/' là MỘT. */
+export function normalizeApiBase(base: string): string {
+  return normalizeBase(base);
+}
+
 function normalizeBase(base: string): string {
   const trimmed = (base ?? '').trim();
   if (!trimmed) return '';

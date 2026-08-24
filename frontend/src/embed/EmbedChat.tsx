@@ -17,20 +17,27 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { conversationApi } from '../api';
-import { isCrossOrigin } from '../api/runtimeConfig';
+import { getRuntimeConfig, isCrossOrigin } from '../api/runtimeConfig';
+import { clearConvId, loadConvId, saveConvId } from './convStore';
 import { useConversationSSE } from '../hooks/useConversationSSE';
 import { Composer } from '../components/Composer';
 import { MessageBubble, StreamingMessageBubble, type StreamingBubble } from '../components/MessageBubble';
 import { upsertById, describeError } from '../workspaceUtil';
 import type { AuthUser, Message } from '../types';
 
+export type EmbedTheme = 'light' | 'dark' | 'auto';
+
 export interface EmbedChatProps {
   title?: string;
   /** host đã truyền token → bỏ qua bước đăng nhập trong widget */
   hasToken: boolean;
+  /** S25 T25-4(1): host chỉ đích danh ca cần gắn vào. Sai/không tồn tại → BÁO LỖI RÕ (xem restore). */
+  convId?: string;
+  /** S25 T25-4(2): 'auto' = theo máy người xem (hành vi cũ, mặc định). */
+  theme?: EmbedTheme;
 }
 
-export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps) {
+export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvId, theme = 'auto' }: EmbedChatProps) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [booting, setBooting] = useState(true);
   const [convId, setConvId] = useState<string | null>(null);
@@ -54,6 +61,42 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps)
       .finally(() => { if (alive) setBooting(false); });
     return () => { alive = false; };
   }, [crossOrigin]);
+
+  // Gắn ca: (a) host chỉ đích danh `convId`, hoặc (b) khôi phục ca cũ từ localStorage sau reload.
+  // HAI NGUỒN, HAI CÁCH XỬ KHI CA CHẾT — cố ý khác nhau:
+  //   host truyền  → hiện LỖI RÕ (host cấu hình sai; nuốt đi là để họ ngồi đoán vì sao widget trống)
+  //   khôi phục    → IM LẶNG mở ca mới (cache của chính mình, cũ/bị xoá là chuyện thường; dí lỗi vào
+  //                  mặt khách chỉ vì cache hết hạn là sai đối tượng)
+  // Kiểm ca còn sống TRƯỚC khi set convId, thay vì để SSE mở rồi 404 → vòng reconnect câm.
+  useEffect(() => {
+    if (crossOrigin || booting) return;
+    if (!hasToken && !user) return; // chưa đăng nhập thì chưa gắn ca
+    if (convId) return; // đã có ca rồi
+
+    const base = getRuntimeConfig().apiBase;
+    const restored = hostConvId ? null : loadConvId(base);
+    const target = hostConvId ?? restored;
+    if (!target) return;
+
+    let alive = true;
+    conversationApi
+      .getConversation(target)
+      .then((state) => {
+        if (!alive) return;
+        setConvId(target);
+        setMessages(state.messages ?? []);
+        saveConvId(base, target); // gia hạn TTL khi thật sự dùng lại được
+      })
+      .catch(() => {
+        if (!alive) return;
+        if (hostConvId) {
+          setError(`Không mở được ca "${hostConvId}" — ca không tồn tại hoặc tài khoản hiện tại không có quyền xem. Kiểm lại tham số convId khi gọi mount().`);
+        } else {
+          clearConvId(base); // ca cũ chết → quên nó đi, mở ca mới, không làm phiền khách
+        }
+      });
+    return () => { alive = false; };
+  }, [crossOrigin, booting, hasToken, user, convId, hostConvId]);
 
   useEffect(() => {
     const el = scrollRef.current;
@@ -107,10 +150,15 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps)
       // ca chưa có → tạo rồi gửi (lazy-create, giống app thường: không đẻ ca rỗng khi người ta chỉ mở widget)
       const ensure = convId
         ? Promise.resolve(convId)
-        : conversationApi.createConversation('Ca nhúng').then((c) => { setConvId(c.id); return c.id; });
+        // S25 T25-5: khai bề mặt 'embed' → MAIN dùng prompt variant cho bề mặt hẹp (không mời
+        // "xem tờ trình trên canvas" — widget không có canvas). FE chỉ GỬI, không rẽ nhánh theo nó.
+        : conversationApi.createConversation('Ca nhúng', undefined, undefined, 'embed').then((c) => { setConvId(c.id); return c.id; });
 
       ensure
         .then((id) => {
+          // Gia hạn TTL ở MỖI lần gửi: mốc 30' đếm từ lần chạm cuối, không phải từ lúc tạo ca —
+          // đang trò chuyện dở mà bị cắt vì "ca tạo quá 30 phút" là đúng thứ cần tránh.
+          saveConvId(getRuntimeConfig().apiBase, id);
           setMessages((prev) =>
             upsertById(prev, {
               id: `local_${Date.now()}`, conv_id: id, ts: new Date().toISOString(), sender: 'user', content: text,
@@ -128,7 +176,7 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps)
 
   if (crossOrigin) {
     return (
-      <Shell title={title}>
+      <Shell title={title} theme={theme}>
         <div className="shb-embed__alert" role="alert" data-testid="embed-crossorigin">
           <b>Chưa nhúng được từ tên miền khác.</b> Backend chưa bật CORS nên trình duyệt sẽ chặn mọi
           yêu cầu từ trang này. Phase 1 chỉ chạy khi trang nhúng và API <b>cùng origin</b> (hoặc đi
@@ -140,19 +188,19 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps)
   }
 
   if (booting) {
-    return <Shell title={title}><div className="shb-embed__state">Đang kết nối…</div></Shell>;
+    return <Shell title={title} theme={theme}><div className="shb-embed__state">Đang kết nối…</div></Shell>;
   }
 
   if (!hasToken && !user) {
     return (
-      <Shell title={title}>
+      <Shell title={title} theme={theme}>
         <OtpLogin onDone={setUser} />
       </Shell>
     );
   }
 
   return (
-    <Shell title={title} who={user?.username}>
+    <Shell title={title} theme={theme} who={user?.username}>
       <div className="shb-embed__messages" ref={scrollRef} data-testid="embed-messages">
         {messages.length === 0 && !streaming && (
           <div className="shb-embed__hint">Hỏi một câu để bắt đầu — ví dụ “Tôi muốn vay mua nhà, cần gì?”.</div>
@@ -167,9 +215,11 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken }: EmbedChatProps)
   );
 }
 
-function Shell({ title, who, children }: { title: string; who?: string; children: React.ReactNode }) {
+// theme='auto' → KHÔNG gắn data-shb-theme, để CSS chạy nhánh @media prefers-color-scheme (hành vi
+// cũ, không đổi gì cho ai đang dùng). 'light'/'dark' → gắn attr, CSS ưu tiên hơn @media.
+function Shell({ title, who, theme = 'auto', children }: { title: string; who?: string; theme?: EmbedTheme; children: React.ReactNode }) {
   return (
-    <div className="shb-embed">
+    <div className="shb-embed" {...(theme === 'auto' ? {} : { 'data-shb-theme': theme })}>
       <div className="shb-embed__head">
         <span className="shb-embed__title">{title}</span>
         {who && <span className="shb-embed__who">{who}</span>}

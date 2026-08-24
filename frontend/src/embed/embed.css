@@ -31,11 +31,20 @@
 }
 .shb-embed *, .shb-embed *::before, .shb-embed *::after { box-sizing: border-box; }
 
+/* S25 T25-4(2) — 3 trạng thái theme, cùng khuôn với app artifact:
+   1. mặc định (`theme:'auto'`, không có attr) → theo máy người xem, ĐÚNG hành vi cũ;
+   2. ép sáng: `[data-shb-theme="light"]` phải THẮNG cả @media dark → dùng :not() trong media query,
+      không thể chỉ dựa thứ tự khai báo;
+   3. ép tối: khai riêng ngoài @media để chạy cả trên máy đang để light. */
 @media (prefers-color-scheme: dark) {
-  .shb-embed {
+  .shb-embed:not([data-shb-theme="light"]) {
     --bg: #1a1917; --bg2: #161514; --p1: #211f1d;
     --bd: #37332f; --tx: #f2efe8; --dim: #b0a99d; --mute: #7d766a; --faint: #544e45;
   }
+}
+.shb-embed[data-shb-theme="dark"] {
+  --bg: #1a1917; --bg2: #161514; --p1: #211f1d;
+  --bd: #37332f; --tx: #f2efe8; --dim: #b0a99d; --mute: #7d766a; --faint: #544e45;
 }
 
 .shb-embed__head {

@@ -17,8 +17,42 @@ sẵn bên trong, không cần thẻ `<link>`). Đem file này đặt ở chỗ 
 | `apiBase` | không | gốc backend. Bỏ trống = **cùng origin** (đường tương đối `/api/...`). |
 | `token` | không | JWT do host cấp → bỏ qua bước đăng nhập. Bỏ trống = dùng cookie phiên; chưa đăng nhập thì widget tự hiện form OTP. |
 | `title` | không | chữ trên đầu widget. |
+| `convId` | không | gắn vào **ca có sẵn** thay vì mở ca mới. Ca không tồn tại / không đủ quyền → widget **hiện lỗi nêu rõ mã ca** (host cấu hình sai thì phải thấy). |
+| `theme` | không | `'auto'` (mặc định, theo máy người xem) · `'light'` · `'dark'`. Giá trị khác → **ném lỗi** (không im lặng rơi về auto). |
 
 `mount()` trả về `{ unmount() }` để gỡ widget và xoá cấu hình runtime.
+
+## Muốn trợ lý cư xử đúng "bề mặt nhúng" thì phải TẠO ca từ widget
+
+Ca sinh ra từ widget được đánh dấu `surface='embed'`, nhờ đó trợ lý **trình bày trọn trong lời
+nhắn** — không mời "xem tờ trình trên canvas" (widget không có canvas).
+
+**Đừng trỏ `convId` vào ca của app chính.** Ca đó là `surface='full'`, và bề mặt là **thuộc tính
+lúc sinh ca — không đổi được về sau**. Trỏ vào ca `full` thì widget vẫn chạy, nhưng trợ lý sẽ mời
+khách xem những thứ **không tồn tại trong widget**. Cần nối tiếp một ca cũ thì tạo ca đó với
+`surface:'embed'` ngay từ đầu.
+
+## Giới hạn phase 2a: MỘT cấu hình cho cả trang
+
+Nhúng nhiều widget trên cùng một trang thì được, **miễn là cùng `apiBase` và cùng `token`**.
+`mount()` với cấu hình KHÁC widget đang chạy sẽ **ném lỗi ngay** — vì hiện `apiBase`/`token` dùng
+chung cả trang, để chạy tiếp thì widget cũ sẽ âm thầm bắn yêu cầu sang backend/danh tính của widget
+mới. Thà chết to lúc gắn còn hơn sai âm thầm.
+
+Cần mỗi widget một backend/danh tính riêng → phase 3 (mỗi gốc một cấu hình).
+
+## Giữ mạch khi khách F5
+
+Widget nhớ ca đang mở trong `localStorage`, **khoá theo `apiBase`** (2 widget trỏ 2 backend không
+giẫm ca của nhau). Reload → gắn lại ca cũ, hiện đủ lịch sử.
+
+- **TTL 30 phút, tính từ LẦN GỬI CUỐI** (mỗi câu hỏi gia hạn lại). Đang trò chuyện thì không bị cắt
+  giữa chừng; nghỉ hẳn 30' mới coi là phiên mới.
+- Truyền `convId` tường minh → **thắng** ca lưu trong localStorage.
+- Ca lưu bị xoá/hết quyền → widget **im lặng mở ca mới** (đó là cache của widget, cũ là chuyện
+  thường). Khác hẳn `convId` do host truyền: cái đó sai thì **báo lỗi**.
+- `localStorage` bị chặn (chế độ riêng tư, trình duyệt chặn site data) → mất tính năng nhớ ca,
+  **widget vẫn chạy bình thường**.
 
 ## ⚠ Giới hạn phase 1 — đọc trước khi hứa với đối tác
 

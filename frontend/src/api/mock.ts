@@ -65,7 +65,7 @@ class MockBackend {
   }
 
   // provider/model optional (D-45b c) — mock chấp nhận để khớp signature thật; lưu để phản ánh nếu cần.
-  createConversation(title: string, provider?: string, model?: string): Conversation {
+  createConversation(title: string, provider?: string, model?: string, surface?: 'full' | 'embed'): Conversation {
     const id = uid('c');
     const conv: Conversation = {
       id,
@@ -74,6 +74,10 @@ class MockBackend {
       created_at: nowIso(),
       ...(provider ? { provider } : {}),
       ...(model ? { model } : {}),
+      // S25 T25-5: BE backfill NOT NULL và LUÔN trả `surface` → mock phải trả y vậy, kể cả khi
+      // caller không truyền (mặc định 'full'). Mock thiếu field mà BE có = mock khớp giả định chứ
+      // không khớp thực tế — đúng gốc lần ráp lệch `tables_source` S23.
+      surface: surface ?? 'full',
     };
     this.rooms.set(id, { conversation: conv, messages: [], tasks: [], cards: [], listeners: new Set() });
     return conv;

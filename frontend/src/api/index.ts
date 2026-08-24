@@ -33,7 +33,7 @@ export interface ConversationApi {
   me(): Promise<{ user: AuthUser }>;
   getAuthProviders(): Promise<{ password: boolean; google: boolean }>;
   listConversations(): Promise<Conversation[]>;
-  createConversation(title: string, provider?: string, model?: string): Promise<Conversation>;
+  createConversation(title: string, provider?: string, model?: string, surface?: 'full' | 'embed'): Promise<Conversation>;
   updateConversation(id: string, patch: { title?: string; provider?: string; model?: string }): Promise<Conversation>;
   deleteConversation(id: string): Promise<void>;
   getConversation(id: string): Promise<ConversationFullState>;
@@ -101,8 +101,8 @@ const mockApi: ConversationApi = {
   async listConversations() {
     return mockBackend.listConversations();
   },
-  async createConversation(title: string, provider?: string, model?: string) {
-    return mockBackend.createConversation(title, provider, model);
+  async createConversation(title: string, provider?: string, model?: string, surface?: 'full' | 'embed') {
+    return mockBackend.createConversation(title, provider, model, surface);
   },
   async updateConversation(id: string, patch: { title?: string; provider?: string; model?: string }) {
     return mockBackend.updateConversation(id, patch);

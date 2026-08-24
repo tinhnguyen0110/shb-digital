@@ -30,6 +30,12 @@ export interface Conversation {
   created_at: string;
   provider?: string; // D-45b — provider ca chạy (null = server-default)
   model?: string; // model string trong provider đó
+  // S25 T25-5 — bề mặt sinh ra ca ('full' app chính · 'embed' widget nhúng). BE backfill NOT NULL
+  // nên thực tế luôn có; để optional vì nhiều fixture test cũ dựng Conversation không có field này.
+  // ⚠️ FE CHỈ GỬI và HIỂN THỊ/đối chiếu — TUYỆT ĐỐI không rẽ nhánh hành vi theo field này:
+  // nó do CLIENT khai, chỉ ảnh hưởng trình bày (prompt variant), cấm dùng để gác quyền (DECISIONS
+  // T25-5). Muốn hạn chế theo bề mặt → phải suy từ thứ server tự biết (role/token/scope).
+  surface?: 'full' | 'embed';
 }
 
 export type MessageSender = 'user' | 'assistant' | 'system';
