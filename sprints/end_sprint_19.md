@@ -59,7 +59,7 @@ liệu sống, danh sách phiếu thật — KHÔNG bấm Duyệt/Từ chối, t
 |---|---|---|
 | Rate-limit chỉ theo EMAIL — spam N email khác nhau = N×5 mã | Per-spec plan (in-process, N4 không Redis); lab không SMTP nên "mail bombing" chỉ là log lines | Có SMTP thật / public → per-IP (pattern AIConnect IP+hash-email) |
 | `OTP_LOG_FALLBACK=1` đang BẬT trên lab | Lệnh user (chưa có hạ tầng mail); phanh máy: SMTP xuất hiện → tự chết | Có mail service → bỏ flag |
-| Modal login đôi khi cần click lần 2 sau logout (quirk hydration/animation) | Không phải lỗi OTP; tester cờ lại, không điều tra sâu | FE xem khi có sprint UI kế |
+| Modal login đôi khi cần click ≥2 lần (quirk) | **CẬP NHẬT 24/8 — root-caused trọn**: Lobby3D dựng scene 3D ĐỒNG BỘ lúc mount nuốt pointer-events (elementFromPoint đúng nút + btn.click() JS mở ngay = logic khoẻ, tầng input bị nuốt). SỐNG CẢ PROD BUILD — không phải dev-only. GPU-leak đi kèm ĐÃ FIX (dispose trọn scene). | Phương án defer scene-build đổi cảm giác load hero 3D = GU USER — chờ user chọn (option 2/2b trong hồ sơ FE) |
 | Debris `otp_challenges` + 2 user test (`replay-test@`, `cross-a-test@`) | Vô hại (không phải assessments — không đè lane ai); liệt kê đủ trong báo cáo T19-4 | Dọn nếu cần demo-sạch: DELETE theo email gmail-test |
 
 ## 7. Gate 3 (từng ô)
