@@ -96,3 +96,11 @@ def _parse_fixed_otp_accounts(raw: str) -> dict[str, str]:
 
 
 FIXED_OTP_ACCOUNTS: dict[str, str] = _parse_fixed_otp_accounts(os.environ.get("FIXED_OTP_ACCOUNTS", ""))
+
+# OTP_LOG_FALLBACK (T19-2c, lệnh user 24/8 — ĐẢO một phần quyết fail-closed T19-1, CÓ PHANH):
+# lab CHƯA có hạ tầng mail → cho phép email THẬT (không ghim) vẫn dùng OTP qua LOG SERVER tạm.
+# Default OFF (an toàn). Ngay cả khi ON: SMTP CÓ cấu hình → fallback KHÔNG BAO GIỜ kích hoạt, mail
+# LUÔN thắng (app/auth/otp.py._smtp_configured() — cùng điều kiện notify/email.py dùng để gửi thật)
+# — cửa tạm tự chết ngay khi hạ tầng mail xuất hiện, không cần ai nhớ tắt tay. DEV-ONLY — KHÔNG bật
+# ở deploy có SMTP thật (xem docs/deploy.md).
+OTP_LOG_FALLBACK = _env_bool("OTP_LOG_FALLBACK", default=False)

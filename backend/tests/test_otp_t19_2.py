@@ -213,3 +213,55 @@ def test_otp_verify_idempotent_same_user_across_two_rounds(fixed_account, monkey
     assert r3.status_code == 200
     uid2 = decode_token(r3.cookies.get(AUTH_COOKIE))["sub"]
     assert uid1 == uid2
+
+
+# ── OTP_ROLE_SEED_ACCOUNTS (T19-2c bổ sung — sếp chốt: bank staff cũng đi OTP, "role tự set DB") ──
+# upsert_otp_user() chỉ set role LÚC TẠO row; row đã có (seed trước) → giữ NGUYÊN role đã seed.
+
+
+@requires_db
+def test_otp_admin_demo_seeded_role_gets_admin_jwt_and_passes_require_admin(monkeypatch):
+    """admin-demo@example.test đã được seed_users() neo role='admin' TRƯỚC — OTP login email này
+    (dù code ghim dùng riêng cho test, KHÔNG phải code thật trong .env) phải trả JWT role=admin
+    VÀ cookie đó phải qua được 1 endpoint require_admin thật (GET /api/approvals)."""
+    from app.db.seed_users import seed_users
+
+    seed_users()  # idempotent — đảm bảo row neo role tồn tại bất kể trạng thái seed trước đó
+    email = "admin-demo@example.test"
+    code = "999999"
+    monkeypatch.setattr(config, "FIXED_OTP_ACCOUNTS", {email: code})
+
+    def _boom(*a, **k):
+        raise AssertionError("account ghim KHÔNG được gọi send_email")
+
+    monkeypatch.setattr(email_mod, "send_email", _boom)
+
+    assert client.post("/api/auth/otp/request", json={"email": email}).status_code == 200
+    r = client.post("/api/auth/otp/verify", json={"email": email, "code": code})
+    assert r.status_code == 200
+    assert r.json()["user"]["role"] == "admin"
+    token = r.cookies.get(AUTH_COOKIE)
+    assert token
+    claims = decode_token(token)
+    assert claims and claims["role"] == "admin"
+
+    admin_resp = client.get("/api/approvals", cookies={AUTH_COOKIE: token})
+    assert admin_resp.status_code == 200, "role=admin từ OTP phải qua được require_admin thật"
+
+
+@requires_db
+def test_otp_random_customer_email_not_seeded_still_gets_customer_role(monkeypatch):
+    """Regression: seed OTP_ROLE_SEED_ACCOUNTS KHÔNG rò ra ngoài — 1 email KHÁC (không nằm trong
+    danh sách neo role) vẫn nhận role mặc định 'customer' như trước bổ sung T19-2c."""
+    from app.db.seed_users import seed_users
+
+    seed_users()  # idempotent, không ảnh hưởng gì tới email random dưới đây
+    email = _fresh_email("notseeded")
+    code = "121212"
+    monkeypatch.setattr(config, "FIXED_OTP_ACCOUNTS", {email: code})
+    monkeypatch.setattr(email_mod, "send_email", lambda *a, **k: True)
+
+    assert client.post("/api/auth/otp/request", json={"email": email}).status_code == 200
+    r = client.post("/api/auth/otp/verify", json={"email": email, "code": code})
+    assert r.status_code == 200
+    assert r.json()["user"]["role"] == "customer"

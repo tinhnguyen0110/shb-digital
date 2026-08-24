@@ -94,14 +94,27 @@ def _send_otp_mail(email: str, code: str) -> bool:
     return send_email(email, subject, body)
 
 
+def _smtp_configured() -> bool:
+    """Cùng điều kiện notify/email.py._smtp_env() dùng để quyết THẬT có gửi mail được không — CỐ
+    Ý không chế điều kiện thứ hai (T19-2c: SMTP có cấu hình → log-fallback KHÔNG BAO GIỜ kích
+    hoạt, kể cả flag ON — đọc trực tiếp os.environ như email.py, không cache/import lệch nhau)."""
+    import os
+
+    return bool(os.environ.get("SMTP_USER")) and bool(os.environ.get("SMTP_APP_PASSWORD"))
+
+
 def issue(email: str) -> str:
     """Phát 1 OTP cho email — trả CODE PLAINTEXT (chỉ để test/nội bộ đọc; router T19-2 KHÔNG BAO
     GIỜ đưa giá trị này vào response HTTP).
 
     - email trong FIXED_OTP_ACCOUNTS → dùng code ghim, KHÔNG gửi mail (miễn nhiễm SMTP) — mọi thứ
       khác (hash/TTL/single-use/invalidate-cũ) giữ NGUYÊN, không phải nhánh bypass verify.
-    - Ngược lại → sinh code ngẫu nhiên, PHẢI gửi mail được mới ghi DB (fail-closed): gửi lỗi/thiếu
-      SMTP → raise OtpChannelUnavailable, KHÔNG tạo challenge (không có ai giữ code để verify).
+    - Ngược lại, SMTP CÓ cấu hình → PHẢI gửi mail được mới ghi DB (fail-closed): gửi lỗi → raise
+      OtpChannelUnavailable, KHÔNG tạo challenge (không có ai giữ code để verify).
+    - Ngược lại, SMTP KHÔNG cấu hình + `config.OTP_LOG_FALLBACK` ON (T19-2c, lệnh user — cửa tạm
+      lúc lab chưa có hạ tầng mail, CÓ PHANH) → GHI LOG `[DEV-OTP] <email> code=<code>` mức WARNING
+      thay vì gửi mail, vẫn đi TRỌN pipeline (hash/TTL/single-use) như đường mail thật.
+    - Ngược lại (SMTP KHÔNG cấu hình + flag OFF, mặc định) → OtpChannelUnavailable y T19-1.
     - Quá _MAX_ISSUE_PER_WINDOW lần / email / 15' → raise OtpRateLimited (check TRƯỚC khi sinh code
       hay chạm DB/mail — chặn sớm).
     """
@@ -113,6 +126,11 @@ def issue(email: str) -> str:
     fixed_code = config.FIXED_OTP_ACCOUNTS.get(email_norm)
     if fixed_code is not None:
         code = fixed_code
+    elif config.OTP_LOG_FALLBACK and not _smtp_configured():
+        # T19-2c — SMTP CÓ cấu hình luôn thắng nhánh này dù flag ON (điều kiện `not _smtp_configured()`
+        # kiểm NGAY LÚC GỌI, không cache) → cửa tạm tự chết khi hạ tầng mail thật xuất hiện.
+        code = _gen_code()
+        log.warning("[DEV-OTP] %s code=%s", email_norm, code)
     else:
         code = _gen_code()
         if not _send_otp_mail(email_norm, code):

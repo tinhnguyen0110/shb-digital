@@ -26,6 +26,20 @@ SEED_ACCOUNTS = [
     ("c019", os.environ.get("SEED_C019_PASSWORD", "c019"), "customer", "C019"),
 ]
 
+# OTP-anchor accounts (T19-2c bổ sung — sếp chốt 24/8 "bank staff cũng đi OTP, role tự set trong
+# DB"): row NEO role cho account GHIM OTP — app/auth/otp.upsert_otp_user() CHỈ tạo row MỚI khi
+# username=email CHƯA tồn tại (role mặc định 'customer' lúc đó); nếu row đã tồn tại thì trả NGUYÊN
+# role đã lưu, KHÔNG ghi đè. → seed row NÀY TRƯỚC lần OTP-verify đầu tiên của email này thì mọi
+# lần login OTP sau đó mang đúng role trong JWT (cơ chế "role tự set trong DB" — KHÔNG phải cơ chế
+# mới, chỉ là ĐI TRƯỚC upsert_otp_user một bước). pass_hash NULL (KHÔNG mật khẩu — account CHỈ
+# đăng nhập qua OTP, password login fail 401 sạch, y hệt Google-only). owner_id NULL (không phải
+# khách nghiệp vụ). Code OTP ghim NẰM Ở ENV (FIXED_OTP_ACCOUNTS) — KHÔNG lặp lại ở đây, row này
+# CHỈ neo role, không phải "seed account ghim" (không vi phạm luật "account ghim không seed SQL").
+# (username, role) — username PHẢI khớp CHÍNH XÁC 1 email trong FIXED_OTP_ACCOUNTS.
+OTP_ROLE_SEED_ACCOUNTS = [
+    ("admin-demo@example.test", "admin"),  # neo role admin cho account ghim OTP (T19-2c)
+]
+
 
 def seed_users(database_url: str = DATABASE_URL) -> dict[str, str]:
     """Insert account (idempotent). Trả {username: role} đã đảm bảo tồn tại. owner_id set cho khách."""
@@ -38,6 +52,13 @@ def seed_users(database_url: str = DATABASE_URL) -> dict[str, str]:
                     "INSERT INTO users (username, pass_hash, role, owner_id) VALUES (%s, %s, %s, %s) "
                     "ON CONFLICT (username) DO NOTHING",
                     (username, hash_password(password), role, owner_id),
+                )
+                out[username] = role
+            for username, role in OTP_ROLE_SEED_ACCOUNTS:
+                cur.execute(
+                    "INSERT INTO users (username, pass_hash, role, owner_id, email) "
+                    "VALUES (%s, NULL, %s, NULL, %s) ON CONFLICT (username) DO NOTHING",
+                    (username, role, username),
                 )
                 out[username] = role
         conn.commit()

@@ -33,6 +33,11 @@ FIXED_OTP_ACCOUNTS=tester@example.test=111111,khach-demo@example.test=222222,adm
   tạo account `role=customer` nếu chưa có (khớp Google D-56, KHÔNG cần đăng ký trước).
 - Đây là account **DEMO/TEST**, không phải seed nghiệp vụ — KHÔNG có trong `seed_from_lab`/`seed_users`.
 
+**`OTP_LOG_FALLBACK` (DEV-ONLY, T19-2c)** — chưa có SMTP mà cần OTP cho email THẬT: bật cờ này,
+code in ra log server (`[DEV-OTP] <email> code=...`) thay vì gửi mail. **TẮT/không set khi đã có
+SMTP_USER/SMTP_APP_PASSWORD thật** ở trên — có SMTP thì cờ này tự vô hiệu (không cần nhớ tắt tay),
+nhưng đừng dựa vào đó để BẬT nó ở deploy có mail thật — chỉ dùng khi lab chưa dựng xong hạ tầng mail.
+
 ## 2. Clone + build + up (port riêng, nội bộ)
 ```
 git clone <repo> && cd shb-digital
