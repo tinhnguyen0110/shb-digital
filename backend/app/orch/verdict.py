@@ -20,23 +20,130 @@ from app.db.config import DATABASE_URL
 
 log = logging.getLogger("orch.verdict")
 
-# Ngưỡng dưới (T5-2' D-52): amount < mức này → tầng 1 (auto có kiểm soát). Đảo được (đổi số).
-AUTO_APPROVE_THRESHOLD = 500_000_000  # VND
-_AUTO_MAX_FALLBACK = 2_000_000_000.0  # assumptions.auto_approve_max_vnd thiếu → fallback 2e9
+# ══ D-120 · BỘ NÚT CHÍNH SÁCH GIẢI NGÂN — CONFIG, KHÔNG HARDCODE (sếp chốt 24/8, T23-2) ══════════
+# "Ngưỡng và làn là CHÍNH SÁCH, không phải hằng số kỹ thuật" — chính sách ngân hàng đổi theo quý/
+# sản phẩm/chi nhánh; hardcode = buộc deploy mỗi lần nghiệp vụ đổi ý. 3 nút, đọc từ `assumptions`:
+#   auto_approve_min_vnd  — cận DƯỚI tầng-1 (trước hardcode 500tr)     · thiếu/lỗi → 0
+#   auto_approve_max_vnd  — cận TRÊN tầng-2 (đã có sẵn từ trước)       · thiếu/lỗi → 2e9
+#   tier2_auto_enabled    — tầng-2 có được auto không                  · thiếu/lỗi/rác → false
+#
+# ── BẪY ① HAI CẬN FAIL NGƯỢC HƯỚNG (KHÔNG copy khuôn máy móc) ──
+# Cận TRÊN đọc lỗi → lùi 2e9 (bounded, giữ nguyên hành vi cũ). Cận DƯỚI đọc lỗi → **0**, KHÔNG
+# phải 500tr: fallback 500tr nghĩa là DB lỗi mà mọi ca <500tr vẫn auto = **fail-OPEN đội lốt
+# fail-closed**. Về 0 thì không ca nào lọt tầng-1 khi ta không chắc chính sách là gì.
+#
+# ── BẪY ② assert 0 ≤ min ≤ max ──
+# Hôm nay đúng vĩnh viễn vì là hằng; thành 2 row DB thì một cú UPDATE nhầm (min>max) làm tầng-2
+# BIẾN MẤT IM LẶNG (mọi ca rơi thẳng tầng-3). Sai → log.warning + **human toàn bộ**, không đoán.
+#
+# ── BẪY ③ + RÀNG BUỘC CHỐNG-CỬA-HẬU cho `tier2_auto_enabled` ──
+# Nút này KHÁC các nút khác: bật nó = **chấp nhận một rủi ro ĐÃ BIẾT**. Rủi ro cụ thể (tester repro
+# sạch 24/8, `DSB03/RC-2026-100003` executed 0 người duyệt): `latest_verdict` khớp assessment theo
+# **OWNER**, KHÔNG theo hồ sơ — nên **một assessment lane=green BẤT KỲ của owner mở AUTO cho MỌI
+# application khác cùng owner**. Gốc: `legal_classify_profile` không nhận `application_id` THEO
+# THIẾT KẾ — nó trả lời "khách X đủ điều kiện cho khoản vay HÌNH DẠNG Y không", không trả lời "hồ
+# sơ Z có an toàn để giải ngân không". Đã thử 2 hướng vá, cả hai CHẾT bằng số/dữ kiện:
+#   (a) neo verdict theo ca (`conv_id`): 84 conv có classify, 20 conv có disburse, **overlap = 0**
+#       — thẩm định và giải ngân KHÔNG BAO GIỜ cùng ca → neo-theo-ca = tắt vĩnh viễn tầng-2.
+#   (b) kiểm thêm `collateral_id`/`purpose_code`: repro của tester khớp MỌI CHIỀU (consumer/500tr/
+#       collateral cùng NULL/purpose cùng không có) → thêm cột thì exploit VẪN CHẠY.
+# → Mặc định **false**, và mặc định phải an toàn **kể cả khi `assumptions` trống trơn**.
+# → Bật lên PHẢI ĐỂ LẠI VẾT: `reason` nhánh auto ghi rõ "tầng-2 auto đang BẬT theo cấu hình" + id
+#   assessment (xem `_tier2_auto_reason`) — người đọc audit sau này thấy được chính sách lúc đó mở
+#   tới đâu.
+# → Tờ khai `/api/agent-surface` SINH TỪ 3 nút này (không câu tĩnh) — bật nút mà tờ khai nói y như
+#   cũ là **tờ khai nói dối**; xem `app/mount/agent_surface.py::disburse_policy_claim`.
+_AUTO_MIN_FALLBACK = 0.0  # BẪY ① — fail-CLOSED (KHÔNG 500tr, xem trên)
+_AUTO_MAX_FALLBACK = 2_000_000_000.0  # BẪY ① — bounded, giữ hành vi cũ
+_TIER2_AUTO_ENABLED_FALLBACK = False  # BẪY ③ — fail-closed tuyệt đối
+
+# Giá trị chính sách MẶC ĐỊNH (dùng khi seed `assumptions`, và làm mốc đọc-hiểu). KHÔNG phải nguồn
+# sự thật lúc chạy — nguồn sự thật là bảng `assumptions`. Giữ tên cũ `AUTO_APPROVE_THRESHOLD` để
+# import cũ không gãy (tests/bench), nhưng nó CHỈ còn là DEFAULT, không phải ngưỡng đang áp dụng.
+AUTO_APPROVE_THRESHOLD = 500_000_000  # VND — default cho `auto_approve_min_vnd`
+
+_TRUE_WORDS = {"true", "1", "yes", "y", "on", "t"}
+_FALSE_WORDS = {"false", "0", "no", "n", "off", "f", ""}
+
+
+def _assumption_raw(conn: Any, key: str) -> str | None:
+    """Đọc 1 nút chính sách từ `assumptions`. None ⟺ thiếu row/value NULL/DB lỗi — caller tự quyết
+    fallback (mỗi nút fail về hướng KHÁC nhau, xem BẪY ①/③ — nên KHÔNG gộp fallback vào đây)."""
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT value FROM assumptions WHERE key=%s", (key,))
+            row = cur.fetchone()
+            return None if not row or row[0] is None else str(row[0])
+    except psycopg2.Error as e:
+        log.warning("đọc assumptions[%s] lỗi (dùng fallback fail-closed của nút đó): %s", key, e)
+        return None
+
+
+def auto_approve_min(conn: Any) -> float:
+    """Cận DƯỚI tầng-1 = `assumptions.auto_approve_min_vnd`. Thiếu/lỗi/không parse → **0**
+    (BẪY ① — fail-CLOSED: không ca nào lọt tầng-1 khi không chắc chính sách). Âm cũng → 0."""
+    raw = _assumption_raw(conn, "auto_approve_min_vnd")
+    if raw is None:
+        return _AUTO_MIN_FALLBACK
+    try:
+        val = float(raw)
+    except (TypeError, ValueError):
+        log.warning("auto_approve_min_vnd=%r không parse được → 0 (fail-closed)", raw)
+        return _AUTO_MIN_FALLBACK
+    if val < 0:
+        log.warning("auto_approve_min_vnd=%r âm → 0 (fail-closed)", raw)
+        return _AUTO_MIN_FALLBACK
+    return val
 
 
 def auto_approve_max(conn: Any) -> float:
     """Ngưỡng trên tầng-2 = assumptions.auto_approve_max_vnd (2e9). Thiếu/lỗi → fallback 2e9
-    (KHÔNG nới auto ngoài ý định). conn = gated conn (SELECT read-only, cùng tx an toàn)."""
+    (BẪY ① — bounded, KHÔNG nới auto ngoài ý định). conn = gated conn (SELECT read-only, cùng tx
+    an toàn). D-105/D-115: key này `roles/legal/functions.py::legal_classify_profile` CŨNG đọc —
+    KHÔNG đổi ngữ nghĩa, chỉ đọc chung."""
+    raw = _assumption_raw(conn, "auto_approve_max_vnd")
+    if raw is None:
+        return _AUTO_MAX_FALLBACK
     try:
-        with conn.cursor() as cur:
-            cur.execute("SELECT value FROM assumptions WHERE key='auto_approve_max_vnd'")
-            row = cur.fetchone()
-            if row and row[0] is not None:
-                return float(row[0])
-    except (psycopg2.Error, TypeError, ValueError) as e:
-        log.warning("đọc auto_approve_max_vnd lỗi (fallback 2e9): %s", e)
-    return _AUTO_MAX_FALLBACK
+        return float(raw)
+    except (TypeError, ValueError) as e:
+        log.warning("auto_approve_max_vnd=%r không parse được (fallback 2e9): %s", raw, e)
+        return _AUTO_MAX_FALLBACK
+
+
+def tier2_auto_enabled(conn: Any) -> bool:
+    """`assumptions.tier2_auto_enabled` → bool. Thiếu/lỗi/**giá trị rác** → **False** (BẪY ③,
+    fail-closed tuyệt đối — nút nguy nhất trong 3). CHỈ nhận từ điển hữu hạn (`true/1/yes/y/on/t`
+    vs `false/0/no/n/off/f`/rỗng); chuỗi lạ ("maybe", "TRUE-ish") → False + log.warning, KHÔNG
+    dùng `bool(str)` (mọi chuỗi khác rỗng đều truthy → "false" hoá ra True = thảm hoạ)."""
+    raw = _assumption_raw(conn, "tier2_auto_enabled")
+    if raw is None:
+        return _TIER2_AUTO_ENABLED_FALLBACK
+    norm = raw.strip().lower()
+    if norm in _TRUE_WORDS:
+        return True
+    if norm in _FALSE_WORDS:
+        return False
+    log.warning("tier2_auto_enabled=%r không hiểu được → False (fail-closed)", raw)
+    return _TIER2_AUTO_ENABLED_FALLBACK
+
+
+def policy_snapshot(conn: Any) -> dict[str, Any]:
+    """3 nút + kết quả kiểm BẪY ② trong MỘT lần đọc — dùng bởi `disburse_decision` (cổng tiền) LẪN
+    `agent_surface.disburse_policy_claim` (tờ khai) để **hai nơi không bao giờ nói lệch nhau về
+    chính sách đang áp dụng**. `bounds_ok=False` ⟺ vi phạm `0 ≤ min ≤ max` → caller PHẢI về human
+    toàn bộ (không đoán bên nào đúng)."""
+    lo = auto_approve_min(conn)
+    hi = auto_approve_max(conn)
+    bounds_ok = 0 <= lo <= hi
+    if not bounds_ok:
+        log.warning("BẪY ②: assumptions vi phạm 0 ≤ min ≤ max (min=%r max=%r) → HUMAN toàn bộ, không đoán", lo, hi)
+    return {
+        "auto_approve_min_vnd": lo,
+        "auto_approve_max_vnd": hi,
+        "tier2_auto_enabled": tier2_auto_enabled(conn),
+        "bounds_ok": bounds_ok,
+    }
 
 
 def latest_verdict(loan_id: str | None = None, application_id: str | None = None) -> dict[str, Any] | None:
@@ -179,6 +286,19 @@ def _tier1_human_reason(verdict: dict[str, Any] | None) -> str:
     return f"Chặn bởi assessment #{verdict['id']} lane=red{amount_part}{_age_suffix(verdict)}"
 
 
+def _tier2_auto_reason(verdict: dict[str, Any]) -> str:
+    """Reason nhánh tầng-2 AUTO — RÀNG BUỘC #2 (sếp/team-lead chốt 24/8): bật `tier2_auto_enabled`
+    là chấp nhận rủi ro đã biết, nên mỗi lần nó THẬT SỰ mở cổng phải để lại VẾT trong
+    `approvals.reason`: nói rõ auto tầng-2 đang BẬT THEO CẤU HÌNH (không phải hành vi mặc định) +
+    id assessment đã dùng. Người đọc audit sau này thấy được chính sách lúc đó mở tới đâu, không
+    phải tự suy từ ngày tháng."""
+    return (
+        f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible, phủ đủ số "
+        f"tiền/loại vay đang giải ngân). TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình "
+        f"(assumptions.tier2_auto_enabled=true){_age_suffix(verdict)}"
+    )
+
+
 def _tier2_human_reason(verdict: dict[str, Any] | None, amount: float) -> str:
     """Reason cho nhánh tầng-2 KHÔNG đủ điều kiện auto — 3 kịch bản (T21-0 D-96):
     không có verdict nào · verdict có nhưng lane≠green · verdict green nhưng KHÔNG phủ đủ ca
@@ -240,6 +360,20 @@ def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]
         )
         return ("human", "Số tiền không hợp lệ/không đọc được từ yêu cầu giải ngân")
 
+    # 3 nút chính sách + kiểm BẪY ② — đọc MỘT lần, dùng chung cả 3 tầng (không đọc rải rác mỗi
+    # tầng một kiểu → không thể lệch nhau giữa các nhánh trong CÙNG một quyết định).
+    policy = policy_snapshot(conn)
+    if not policy["bounds_ok"]:
+        # BẪY ②: min>max (hoặc min<0) — tầng-2 sẽ BIẾN MẤT im lặng nếu cứ chạy tiếp. Về human TOÀN
+        # BỘ, KHÔNG đoán cận nào đúng. log.warning đã phát ở policy_snapshot.
+        return (
+            "human",
+            f"Cấu hình ngưỡng duyệt không hợp lệ (min={_fmt_vnd(policy['auto_approve_min_vnd'])}, "
+            f"max={_fmt_vnd(policy['auto_approve_max_vnd'])}) — chuyển người duyệt toàn bộ",
+        )
+    auto_min = policy["auto_approve_min_vnd"]
+    auto_max = policy["auto_approve_max_vnd"]
+
     loan_id = args.get("loan_id")
     application_id = args.get("application_id")
     verdict = latest_verdict(loan_id, application_id) if (loan_id or application_id) else None
@@ -251,21 +385,23 @@ def disburse_decision(conn: Any, args: dict[str, Any]) -> tuple[str, str | None]
     # đòi verdict PHỦ ĐỦ ca đang giải ngân (số tiền + type khi cả 2 phía xác định), xem _verdict_covers_amount.
     bad = lane == "red"
 
-    if amount < AUTO_APPROVE_THRESHOLD:
+    if amount < auto_min:
         if bad:
             return ("human", _tier1_human_reason(verdict))  # thắt chặt: verdict xấu (red) chặn auto tầng-1
-        return ("auto", f"Tự động duyệt theo rule: số tiền dưới ngưỡng {AUTO_APPROVE_THRESHOLD:,} VND")
+        return ("auto", f"Tự động duyệt theo rule: số tiền dưới ngưỡng {_fmt_vnd(auto_min) or auto_min}")
 
-    auto_max = auto_approve_max(conn)
     if amount <= auto_max:
+        if not policy["tier2_auto_enabled"]:
+            # BẪY ③ — mặc định của nút này là false; xem khối comment bộ-nút đầu file cho rủi ro
+            # cụ thể mà việc bật nó chấp nhận (repro DSB03/RC-2026-100003).
+            return (
+                "human",
+                "Tầng 2 cần người duyệt: tự động tầng-2 đang TẮT theo cấu hình (assumptions.tier2_auto_enabled)",
+            )
         if lane == "green" and _verdict_covers_amount(verdict, amount):
             # tầng-2 ĐÃ gate amount≤auto_max → lane=green ⟺ auto_approve_eligible; D-98 thêm điều
             # kiện verdict PHỦ ĐỦ ca (số tiền + type nếu cả 2 phía xác định) mới đủ tư cách auto.
-            return (
-                "auto",
-                f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible, "
-                "phủ đủ số tiền/loại vay đang giải ngân)",
-            )
+            return ("auto", _tier2_auto_reason(verdict))
         return ("human", _tier2_human_reason(verdict, amount))
 
     # tầng 3 — trên ngưỡng trên, LUÔN người (bất kể verdict — bất biến bench BR-01)

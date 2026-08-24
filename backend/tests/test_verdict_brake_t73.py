@@ -82,23 +82,51 @@ def _owner_of_app(application_id: str) -> str:
 
 
 class _FakeConn:
-    """conn giả cho disburse_decision — auto_approve_max đọc assumptions; trả 2e9 để test tầng."""
+    """conn giả cho disburse_decision — trả giá trị `assumptions` THEO KEY.
+
+    T23-2 (24/8): trước đây stub này trả `("2000000000",)` cho MỌI query (hợp lệ khi verdict.py chỉ
+    đọc DUY NHẤT `auto_approve_max_vnd`). Từ khi bộ nút chính sách có 3 key, stub mù-key thành SAI
+    NGHIÊM TRỌNG: `auto_approve_min_vnd` cũng nhận 2e9 → mọi ca <2e9 rơi tầng-1 auto, và
+    `tier2_auto_enabled` nhận "2000000000" → không-hiểu → False. Nên stub PHẢI phân biệt key như
+    conn thật. `overrides` cho test đổi 1 nút mà không đụng 2 nút kia (dùng cho test cấu-hình-đổi-
+    hành-vi-đổi + test 3 bẫy)."""
+
+    _DEFAULTS = {
+        "auto_approve_min_vnd": "500000000",
+        "auto_approve_max_vnd": "2000000000",
+        "tier2_auto_enabled": "false",
+    }
+
+    def __init__(self, **overrides: object) -> None:
+        # None = "row KHÔNG tồn tại" (khác với chuỗi rỗng) — mô phỏng key thiếu trong assumptions.
+        self._values = {**self._DEFAULTS, **overrides}
 
     class _Cur:
+        def __init__(self, values: dict):
+            self._values = values
+            self._row: tuple | None = None
+
         def __enter__(self):
             return self
 
         def __exit__(self, *a):
             return False
 
-        def execute(self, *a):
-            self._done = True
+        def execute(self, sql, params=()):
+            key = params[0] if params else None
+            if key is None:  # câu SQL cũ dạng WHERE key='auto_approve_max_vnd' (không bind param)
+                for k in self._values:
+                    if k in str(sql):
+                        key = k
+                        break
+            val = self._values.get(key, None)
+            self._row = None if val is None else (val,)
 
         def fetchone(self):
-            return ("2000000000",)  # auto_approve_max_vnd = 2e9
+            return self._row
 
     def cursor(self, *a, **k):
-        return self._Cur()
+        return self._Cur(self._values)
 
 
 # ── 1. disburse_decision unit — 3 tầng × verdict (không cần loan lookup: dùng amount + conn giả) ──
@@ -156,13 +184,19 @@ def test_boundary_2e9_plus_1_is_tier3():
 @requires_test_db  # GHI assessments → chỉ test-db (siết architect)
 def test_tier2_green_verdict_auto_reason_id():
     """Owner L007 có assessment GREEN/auto_eligible, verdict PHỦ ĐỦ 700tr (D-98) → tầng-2 AUTO +
-    reason dẫn #id."""
+    reason dẫn #id.
+
+    T23-2 (24/8): tầng-2 auto giờ là NÚT CHÍNH SÁCH `assumptions.tier2_auto_enabled` (mặc định
+    FALSE). Test này đo nhánh nút BẬT — hành vi auto gốc phải NGUYÊN VẸN khi chính sách cho phép."""
     owner = _owner_of("L007")
     aid = _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
     try:
-        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"loan_id": "L007", "amount": 700_000_000})
         assert d == "auto"
         assert f"#{aid}" in reason and "XANH" in reason
+        # RÀNG BUỘC #2 (vết audit): bật nút thì reason PHẢI nói rõ auto đang bật theo cấu hình.
+        assert "TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình" in reason
     finally:
         _rm_assessments(owner)
 
@@ -293,11 +327,15 @@ def test_old_disburse_shape_amount_loan_id_still_wins_over_vnd_keys():
 def test_ops_disburse_shape_green_verdict_via_application_id_auto():
     """Verdict-aware ĐẦY ĐỦ cũng chạy qua application_id: owner APP01 (C004) có assessment GREEN,
     verdict PHỦ ĐỦ 700tr (D-98) → tầng-2 (700tr, amount_vnd) → auto + reason dẫn #id — y hệt
-    test_tier2_green_verdict_auto_reason_id nhưng qua đường applications (không phải loans)."""
+    test_tier2_green_verdict_auto_reason_id nhưng qua đường applications (không phải loans).
+
+    T23-2 (24/8): đo nhánh nút `tier2_auto_enabled` BẬT (mặc định false) — xem docstring
+    test_tier2_green_verdict_auto_reason_id."""
     owner = _owner_of_app("APP01")
     aid = _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
     try:
-        d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 700_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"application_id": "APP01", "amount_vnd": 700_000_000})
         assert d == "auto"
         assert f"#{aid}" in reason and "XANH" in reason
     finally:
@@ -346,11 +384,14 @@ def test_d98_green_verdict_covers_300tr_but_disburse_1_8ty_human():
 
 @requires_test_db
 def test_d98_green_verdict_covers_2ty_disburse_1_8ty_auto():
-    """Verdict PHỦ ĐỦ (2 tỷ ≥ 1.8 tỷ đang giải ngân) → auto bình thường."""
+    """Verdict PHỦ ĐỦ (2 tỷ ≥ 1.8 tỷ đang giải ngân) → auto bình thường.
+
+    T23-2 (24/8): đo nhánh nút `tier2_auto_enabled` BẬT (mặc định false)."""
     owner = _owner_of("L006")
     aid = _seed_assessment(owner, "green", loan_amount_vnd=2_000_000_000)
     try:
-        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 1_800_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"loan_id": "L006", "amount": 1_800_000_000})
         assert d == "auto"
         assert f"#{aid}" in reason
     finally:
@@ -387,11 +428,14 @@ def test_d98_application_id_loan_type_mismatch_human():
 def test_d98_loan_path_ignores_type_when_disburse_side_unknown():
     """Đường loan_id: verdict.loan_type CÓ set (vd 'secured') nhưng disburse_loan_type LUÔN None
     (`loans` không có cột type) → BỎ QUA so-type (KHÔNG chặn oan, 'chống siết quá tay') — verdict
-    phủ đủ tiền → vẫn auto."""
+    phủ đủ tiền → vẫn auto.
+
+    T23-2 (24/8): đo nhánh nút `tier2_auto_enabled` BẬT (mặc định false)."""
     owner = _owner_of("L006")
     aid = _seed_assessment(owner, "green", loan_amount_vnd=1_000_000_000, loan_type="secured")
     try:
-        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 700_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"loan_id": "L006", "amount": 700_000_000})
         assert d == "auto", "phía loans không biết type → KHÔNG được chặn oan"
         assert f"#{aid}" in reason
     finally:
@@ -472,11 +516,16 @@ def test_t21_0_tier1_red_reason_has_id_lane_and_age():
 
 @requires_test_db  # GHI assessments → chỉ test-db (siết architect)
 def test_t21_0_tier2_yellow_reason_has_id_and_lane():
-    """Nhánh tầng-2 verdict lane≠green (yellow) → reason mang #id + lane thật (không hardcode 'red')."""
+    """Nhánh tầng-2 verdict lane≠green (yellow) → reason mang #id + lane thật (không hardcode 'red').
+
+    T23-2 (24/8): đo với nút `tier2_auto_enabled` BẬT — reason chẩn đoán (#id + lane) chỉ có
+    nghĩa khi chính sách CHO PHÉP auto mà verdict không đủ. Nút TẮT thì reason là câu chính sách
+    (xem test_t23_2_tier2_disabled_reason_says_config)."""
     owner = _owner_of("L007")
     aid = _seed_assessment(owner, "yellow")
     try:
-        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"loan_id": "L007", "amount": 700_000_000})
         assert d == "human"
         assert f"#{aid}" in reason
         assert "lane=yellow" in reason
@@ -487,11 +536,14 @@ def test_t21_0_tier2_yellow_reason_has_id_and_lane():
 @requires_test_db  # GHI assessments → chỉ test-db (siết architect)
 def test_t21_0_tier2_green_not_covering_reason_says_khong_phu_du():
     """Nhánh tầng-2 verdict GREEN nhưng KHÔNG phủ đủ ca (300tr cho ca 700tr, D-98) → reason
-    "Verdict không phủ đủ" kèm CẢ 2 số tiền (verdict vs ca đang giải ngân)."""
+    "Verdict không phủ đủ" kèm CẢ 2 số tiền (verdict vs ca đang giải ngân).
+
+    T23-2 (24/8): đo với nút `tier2_auto_enabled` BẬT (xem test_t21_0_tier2_yellow_reason_has_id_and_lane)."""
     owner = _owner_of("L007")
     aid = _seed_assessment(owner, "green", loan_amount_vnd=300_000_000)
     try:
-        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"loan_id": "L007", "amount": 700_000_000})
         assert d == "human"
         assert "Verdict không phủ đủ" in reason
         assert f"#{aid}" in reason
@@ -502,8 +554,11 @@ def test_t21_0_tier2_green_not_covering_reason_says_khong_phu_du():
 
 
 def test_t21_0_tier2_no_verdict_reason_is_chua_co_tham_dinh():
-    """Nhánh tầng-2 KHÔNG có assessment nào → reason đúng NGUYÊN VĂN 'Chưa có thẩm định'."""
-    d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 700_000_000})
+    """Nhánh tầng-2 KHÔNG có assessment nào → reason đúng NGUYÊN VĂN 'Chưa có thẩm định'.
+
+    T23-2 (24/8): đo với nút `tier2_auto_enabled` BẬT (xem test_t21_0_tier2_yellow_reason_has_id_and_lane)."""
+    conn = _FakeConn(tier2_auto_enabled="true")
+    d, reason = disburse_decision(conn, {"loan_id": "NOEXIST_LOAN_T73", "amount": 700_000_000})
     assert d == "human"
     assert reason == "Chưa có thẩm định"
 
@@ -535,3 +590,151 @@ def test_reset_demo_wipes_conversation_dirs():
     assert r["_conversation_dirs_wiped"] >= 1
     assert CONV_ROOT.exists()  # root GIỮ
     assert not d.exists()  # dir con xoá
+
+
+# ── 5. T23-2 (24/8) — BỘ NÚT CHÍNH SÁCH: 3 bẫy + mặc-định-an-toàn + vết audit ───────────────────
+# Rủi ro mà nút `tier2_auto_enabled` GÁNH (tester repro sạch: DSB03/RC-2026-100003 executed, 0
+# người duyệt) + 2 hướng vá đã thử-và-chết: xem khối comment bộ-nút ở `app/orch/verdict.py` —
+# nguồn giải thích DUY NHẤT, không lặp ở đây.
+
+
+@requires_test_db
+def test_t23_2_tier2_default_config_never_auto_even_with_perfect_verdict():
+    """MẶC ĐỊNH AN TOÀN — verdict TỐT NHẤT CÓ THỂ (green, phủ đủ tiền CHÍNH XÁC, cùng owner, cùng
+    application) vẫn PHẢI human khi `tier2_auto_enabled` ở giá trị mặc định. Khoá bằng ca "tốt
+    nhất" chứ không phải ca exploit — chứng minh mặc định KHÔNG có đường nào lọt, không chỉ chặn
+    đúng 1 kịch bản đã biết."""
+    owner = _owner_of_app("APP01")
+    _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"application_id": "APP01", "amount_vnd": 700_000_000})
+        assert d == "human", "mặc định tier2_auto_enabled=false PHẢI chặn kể cả verdict hoàn hảo"
+        assert "tự động tầng-2 đang TẮT theo cấu hình" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+def test_t23_2_seeded_default_in_assumptions_is_false():
+    """Mặc định trong `assumptions` (migration b4c2f9d38e51 seed) PHẢI là false. Đọc DB THẬT, không
+    đọc hằng số — vì thứ quyết định hành vi lúc chạy là ROW trong bảng, không phải constant."""
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT value FROM assumptions WHERE key='tier2_auto_enabled'")
+            row = cur.fetchone()
+    finally:
+        conn.close()
+    assert row is not None, "thiếu row tier2_auto_enabled — chạy `alembic upgrade head`"
+    assert str(row[0]).strip().lower() == "false", (
+        f"tier2_auto_enabled trong DB = {row[0]!r}, không phải 'false'. Bật nút này là CHẤP NHẬN "
+        "rủi ro đã biết (verdict khớp theo OWNER không theo hồ sơ — repro DSB03/RC-2026-100003). "
+        "Đọc khối comment bộ-nút ở app/orch/verdict.py trước khi đổi."
+    )
+
+
+# ── BẪY ③ — tier2_auto_enabled fail-closed với MỌI đầu vào không rõ ràng ───────────────────────
+
+
+def test_t23_2_trap3_tier2_flag_missing_row_is_false():
+    """Key THIẾU hẳn trong assumptions (DB trống trơn / chưa migrate) → false. "Mặc định phải là
+    thứ AN TOÀN kể cả khi bảng assumptions trống trơn"."""
+    d, _ = disburse_decision(_FakeConn(tier2_auto_enabled=None), {"loan_id": "X", "amount": 700_000_000})
+    assert d == "human"
+
+
+def test_t23_2_trap3_tier2_flag_garbage_values_are_false():
+    """Giá trị RÁC → false + không nổ. Đây là chỗ `bool(str)` giết người: mọi chuỗi khác rỗng đều
+    truthy nên `"false"` sẽ hoá True. Test đúng chuỗi "false" + vài dạng rác thật."""
+    for junk in ("false", "False", "  FALSE  ", "0", "no", "off", "", "maybe", "TRUE-ish", "2000000000", "yes!"):
+        d, _ = disburse_decision(_FakeConn(tier2_auto_enabled=junk), {"loan_id": "X", "amount": 700_000_000})
+        assert d == "human", f"tier2_auto_enabled={junk!r} KHÔNG được mở auto"
+
+
+def test_t23_2_trap3_tier2_flag_true_words_enable():
+    """Từ điển BẬT hữu hạn — chỉ các từ này mới mở nút (đối xứng với test rác ở trên)."""
+    from app.orch.verdict import tier2_auto_enabled
+
+    for word in ("true", "True", " TRUE ", "1", "yes", "y", "on", "t"):
+        assert tier2_auto_enabled(_FakeConn(tier2_auto_enabled=word)) is True, word
+
+
+# ── BẪY ① — hai cận fail NGƯỢC HƯỚNG ──────────────────────────────────────────────────────────
+
+
+def test_t23_2_trap1_min_missing_falls_to_zero_not_500tr():
+    """Cận DƯỚI đọc lỗi/thiếu → **0**, KHÔNG phải 500tr. Fallback 500tr = fail-OPEN đội lốt
+    fail-closed (DB lỗi mà mọi ca <500tr vẫn auto). Về 0 thì 1 VND cũng không lọt tầng-1."""
+    from app.orch.verdict import auto_approve_min
+
+    assert auto_approve_min(_FakeConn(auto_approve_min_vnd=None)) == 0.0
+    assert auto_approve_min(_FakeConn(auto_approve_min_vnd="abc")) == 0.0
+    assert auto_approve_min(_FakeConn(auto_approve_min_vnd="-5")) == 0.0
+    # hệ quả HÀNH VI (không chỉ giá trị): min=0 → ca 1 VND cũng KHÔNG còn tầng-1 auto.
+    d, _ = disburse_decision(_FakeConn(auto_approve_min_vnd=None), {"loan_id": "X", "amount": 1})
+    assert d == "human", "min lỗi → 0 → không ca nào lọt tầng-1"
+
+
+def test_t23_2_trap1_max_missing_falls_to_bounded_2e9():
+    """Cận TRÊN đọc lỗi/thiếu → 2e9 bounded (giữ hành vi cũ), NGƯỢC hướng với cận dưới."""
+    from app.orch.verdict import auto_approve_max
+
+    assert auto_approve_max(_FakeConn(auto_approve_max_vnd=None)) == 2_000_000_000.0
+    assert auto_approve_max(_FakeConn(auto_approve_max_vnd="abc")) == 2_000_000_000.0
+
+
+# ── BẪY ② — 0 ≤ min ≤ max, sai thì human TOÀN BỘ ──────────────────────────────────────────────
+
+
+def test_t23_2_trap2_min_greater_than_max_all_human():
+    """`min > max` (một cú UPDATE nhầm) → tầng-2 sẽ BIẾN MẤT im lặng nếu cứ chạy tiếp. PHẢI về
+    human TOÀN BỘ + reason nói rõ cấu hình sai — kể cả ca bé xíu vốn thuộc tầng-1."""
+    conn = _FakeConn(auto_approve_min_vnd="3000000000", auto_approve_max_vnd="2000000000")
+    for amount in (1, 300_000_000, 700_000_000, 5_000_000_000):
+        d, reason = disburse_decision(conn, {"loan_id": "X", "amount": amount})
+        assert d == "human", f"cấu hình sai mà amount={amount} vẫn auto"
+        assert "Cấu hình ngưỡng duyệt không hợp lệ" in reason
+
+
+def test_t23_2_trap2_min_equals_max_is_valid():
+    """`min == max` HỢP LỆ (0 ≤ min ≤ max) — không được coi là cấu hình sai (biên, dễ off-by-one).
+    Khi đó tầng-2 rỗng: amount < min → tầng-1; amount > max → tầng-3."""
+    conn = _FakeConn(auto_approve_min_vnd="1000000000", auto_approve_max_vnd="1000000000")
+    d, reason = disburse_decision(conn, {"loan_id": "X", "amount": 500_000_000})
+    assert d == "auto" and "Cấu hình ngưỡng duyệt không hợp lệ" not in reason
+
+
+# ── CẤU HÌNH ĐỔI → HÀNH VI ĐỔI (không sửa code) + VẾT AUDIT ───────────────────────────────────
+
+
+def test_t23_2_changing_min_moves_the_tier_boundary():
+    """Đổi ROW trong assumptions → hành vi đổi, KHÔNG sửa code. 700tr: với min=500tr là tầng-2
+    (human), với min=1 tỷ là tầng-1 (auto). Đây là toàn bộ lý do làm config."""
+    d_lo, _ = disburse_decision(_FakeConn(auto_approve_min_vnd="500000000"), {"loan_id": "X", "amount": 700_000_000})
+    d_hi, _ = disburse_decision(_FakeConn(auto_approve_min_vnd="1000000000"), {"loan_id": "X", "amount": 700_000_000})
+    assert (d_lo, d_hi) == ("human", "auto")
+
+
+@requires_test_db
+def test_t23_2_tier2_auto_reason_leaves_audit_trail():
+    """RÀNG BUỘC #2 — bật nút = chấp nhận rủi ro, nên mỗi lần nó THẬT SỰ mở cổng phải để lại VẾT:
+    `reason` (ghi vào approvals.reason) nói rõ auto tầng-2 đang BẬT THEO CẤU HÌNH + id assessment.
+    Người đọc audit sau này thấy được chính sách lúc đó mở tới đâu, không phải tự suy."""
+    owner = _owner_of_app("APP01")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=700_000_000)
+    try:
+        conn = _FakeConn(tier2_auto_enabled="true")
+        d, reason = disburse_decision(conn, {"application_id": "APP01", "amount_vnd": 700_000_000})
+        assert d == "auto"
+        assert "TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình" in reason
+        assert f"#{aid}" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+def test_t23_2_tier2_disabled_reason_says_config():
+    """Nhánh TẮT cũng phải nói LÝ DO là cấu hình (không phải "chưa có thẩm định") — người duyệt
+    đọc phiếu biết ngay đây là chính sách đang đóng, không phải hồ sơ thiếu gì."""
+    d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 700_000_000})
+    assert d == "human"
+    assert "tự động tầng-2 đang TẮT theo cấu hình" in reason
+    assert "assumptions.tier2_auto_enabled" in reason

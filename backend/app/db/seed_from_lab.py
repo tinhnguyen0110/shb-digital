@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import sqlite3
 from pathlib import Path
+from typing import Any
 
 import psycopg2
 
@@ -182,6 +183,30 @@ def _open_sqlite(path: Path) -> sqlite3.Connection:
     return conn
 
 
+# ── Nút chính sách VỎ SỞ HỮU trong `assumptions` — KHÔNG có trong seed LAB (T23-2, 24/8) ────────
+# `assumptions` là bảng LAI: phần lớn row đến từ LAB (giả định nghiệp vụ), nhưng 2 row dưới đây do
+# VỎ sở hữu (nút chính sách cổng tiền, seed bởi migration b4c2f9d38e51). `load_seed` TRUNCATE cả
+# bảng rồi nạp lại TỪ LAB → 2 row VỎ BIẾN MẤT nếu không khôi phục ở đây.
+# Vì sao phải sửa chứ không mặc kệ: mất row thì `verdict.py` rơi về fallback fail-closed —
+# `auto_approve_min_vnd` thiếu → 0 → **KHÔNG ca nào còn được tầng-1 auto** (an toàn nhưng giết
+# lặng lẽ 100% tự động hoá tầng-1, đúng lớp bug D-90 từng sống 1 tháng vì "fail-closed nên không ai
+# thấy"). Khôi phục bằng ON CONFLICT DO NOTHING: reseed KHÔNG ghi đè giá trị vận hành đã chỉnh tay
+# (chỉ điền lại khi row thật sự mất) — cùng ngữ nghĩa với migration.
+_VO_POLICY_KNOBS = (
+    ("auto_approve_min_vnd", "500000000"),
+    ("tier2_auto_enabled", "false"),  # mặc định AN TOÀN — xem khối bộ-nút ở app/orch/verdict.py
+)
+
+
+def _restore_vo_policy_knobs(pcur: Any) -> None:
+    """Điền lại nút chính sách VỎ sau khi `assumptions` bị TRUNCATE+reseed từ LAB."""
+    for key, value in _VO_POLICY_KNOBS:
+        pcur.execute(
+            "INSERT INTO assumptions(key, value) VALUES (%s, %s) ON CONFLICT (key) DO NOTHING",
+            (key, value),
+        )
+
+
 def load_seed(sqlite_path: Path | None = None, database_url: str = DATABASE_URL) -> dict[str, int]:
     """Đọc `sqlite_path`, ghi vào PG tại `database_url`. Trả {table: row_count} đã nạp.
 
@@ -204,6 +229,7 @@ def load_seed(sqlite_path: Path | None = None, database_url: str = DATABASE_URL)
                     values = [_row_values(cols, r) for r in rows]
                     pcur.executemany(f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})", values)
                 counts[table] = len(rows)
+            _restore_vo_policy_knobs(pcur)
         pconn.commit()
     except Exception:
         pconn.rollback()
