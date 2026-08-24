@@ -11,6 +11,19 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-106 · SINGLE-WRITER cho hàng đợi tester — lệnh đo/việc chỉ đi qua MỘT kênh (architect)**
+  — 4 vụ lệnh-chéo trong 1 ngày (24/8: thứ tự CR-01-trước/sau T18-3 · hủy/giữ CR-01×3 ×2 vòng ·
+  hoãn/rút-hoãn) cùng MỘT gốc: 2 nguồn lệnh (lead + architect) ghi vào 1 hàng đợi (tester) —
+  tester nhận lệnh ngược nhau tuỳ message nào tới trước. Đúng bệnh "lời dặn/quy ước" của chính
+  đội; trị bằng cơ chế single-writer (lead đề, architect thi hành): **tester CHỈ nhận lệnh từ
+  architect**; lead muốn đổi ưu tiên → nhắn architect → architect phát; tester nhận lệnh từ kênh
+  khác → KHÔNG thi hành, forward architect (đó là cơ chế chạy đúng, không phải bất tuân). Phân
+  vai gốc §6 không đổi (lead vẫn quyết PROCESS — nhưng qua architect, không ghi thẳng hàng đợi).
+  Caveat kèm cho CR-01×3 mục-đích-mới: n=3 không đủ ước lượng phân bố 4 mode — kết quả là DỮ
+  LIỆU THÊM cho hồ sơ purpose-resolver, KHÔNG phải bằng chứng thống kê; đề xuất resolver trình
+  sếp không được đứng trên nó như số tỉ lệ. — Đổi: nếu single-writer thành nút cổ chai (architect
+  vắng), lead phát TRỰC TIẾP kèm nhãn [OVERRIDE-DIRECT] + báo architect sau — đường khẩn có tên,
+  không phải quay lại 2-kênh thường trực.
 - **D-105 · HAI PHANH CHỒNG CÙNG NGƯỠNG `auto_approve_max_vnd` — đặc tính kiến trúc, không phải
   bug; rubric BR-01 chấm theo thực tế; 2-turn bench vào backlog** — phát hiện vòng-4 micro-task
   bench (backend-2, 4 vòng chạy THẬT): `legal_classify_profile` (LAB, roles/legal/functions.py
