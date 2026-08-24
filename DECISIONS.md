@@ -145,12 +145,20 @@
   waiver, `useWorkspaceController.ts` (444, vượt 1% ngưỡng mềm 440) nhận waiver mới trong
   `end_sprint_22.md`. **Lệnh mới chép NGUYÊN VĂN vào đây vì `.claude/` NẰM TRONG `.gitignore`**
   (cố ý — "luật đội + agent playbook không push repo public"), nên bản sửa `architect.md §C` KHÔNG
-  có lịch sử git; sổ này là bản lưu duy nhất có version của nó. Bộ lọc chung:
+  có lịch sử git; sổ này là bản lưu duy nhất có version của nó.
+  **VÁ THÊM (cuối S22, architect tự dính lần thứ 3 trong cùng sprint): CẢ HAI lệnh PHẢI mở đầu bằng
+  `cd "$(git rev-parse --show-toplevel)"`.** `git ls-files` in đường dẫn tương đối THEO CWD trong khi
+  bộ lọc viết theo gốc repo → chạy từ `frontend/` ra **kết quả SAI mà trông hợp lý**: `mock.ts` hiện
+  thành vi phạm (vì `frontend/src/api/...` không khớp `src/api/...`) còn 3 file BE biến mất. Cùng họ
+  với lỗi gốc của D-113: một lệnh trả ra danh sách trông-như-thật thay vì nổ. Ghi chú kèm cho người
+  sau: `git status --porcelain` LUÔN in theo gốc repo, còn `git diff -- <path>` và `git ls-files`
+  thì theo CWD — hai lệnh nhìn cùng một cây mà nói hai thứ tiếng, và đó là chỗ trượt.
+  Bộ lọc chung:
   `F='(^|/)(roles/|backend/tests/|.*\.test\.tsx?$|frontend/src/api/mock(Data)?\.ts$|\.archive/)'`
-  · **(a) soát DIFF sprint đang làm:** `{ git diff --name-only --diff-filter=ACMR HEAD; git ls-files
+  · **(a) soát DIFF sprint đang làm:** `cd "$(git rev-parse --show-toplevel)" && { git diff --name-only --diff-filter=ACMR HEAD; git ls-files
   -o --exclude-standard; } | grep -E '\.(py|ts|tsx)$' | grep -vE "$F" | xargs -r wc -l | awk
   '$1>400 && $2!="total"'`
-  · **(b) AUDIT toàn repo (dùng lúc đóng sprint + khi áp luật KHÔNG-LỬNG):** `git ls-files | grep -E
+  · **(b) AUDIT toàn repo (dùng lúc đóng sprint + khi áp luật KHÔNG-LỬNG):** `cd "$(git rev-parse --show-toplevel)" && git ls-files | grep -E
   '\.(py|ts|tsx)$' | grep -vE "$F" | xargs -r wc -l | awk '$1>400 && $2!="total"'`
   **⚠️ CẤM dùng (a) cho mục đích (b) — tester bắt lỗi này ngay trong sprint đẻ ra nó, mức chặn-gate:**
   bản đầu tiên của D-113 chỉ có vế (a) nhưng được dùng để "áp thước một lượt toàn hệ".

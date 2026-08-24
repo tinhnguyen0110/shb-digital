@@ -1,0 +1,159 @@
+# Sprint 23 — Plan (DRAFT — chờ team-lead duyệt trước khi dispatch)
+
+<!-- Viết sau khi sếp gật hướng vớt PR#9 (24/8). Backlog đến qua spawn prompt team-lead, không suy
+     từ SPEC. Plan là nháp 70-80% — kickoff sẽ sửa IN-PLACE file này, không viết file thứ hai. -->
+
+**Luận điểm khung (sếp chốt — mọi task dưới đây phục vụ nó):**
+> *Một agent sống được trong ngân hàng KHÔNG phải vì nó thông minh, mà vì cái harness, cái tool nó
+> được phép dùng, và cái data nó được phép chạm.*
+
+**Objective:** Biến luận điểm đó từ một câu nói thành thứ **NHÌN THẤY ĐƯỢC và KIỂM ĐƯỢC**. Hệ này
+đang ở xa phía trên ngưỡng tin cậy về kỹ thuật (phanh tầng tool, fail-closed đọc, 4 khoá đồng bộ
+LAB, 622 test) nhưng **yếu ở khâu CHỨNG MINH điều đó cho người ngoài**. Mọi demo AI khác khoe "làm
+được gì"; sprint này khoe **"không làm được gì — và đây là vết"**.
+
+**Theme:** cái lồng nhìn thấy được + ngưỡng thành cấu hình.
+
+**Baseline test count:** BE **622 passed / 14 skipped** · FE **336** (số cuối S22 — cập nhật lại ở
+kickoff nếu S22 còn commit thêm).
+
+**Thước đo sản phẩm mới (sếp chốt, thay "% hồ sơ máy tự duyệt" — con số đó bị trần pháp lý chặn):**
+**% công việc chuẩn bị hoàn tất không cần người chạm + rút ngắn bao nhiêu ngày.** T23-3 (sprint sau)
+là chỗ con số này bắt đầu đo được; S23 dựng phần nhìn-thấy-được trước.
+
+---
+
+## ĐỀ NGHỊ CỦA ARCHITECT: cắt 7 món thành 2 sprint
+
+Team-lead xếp 7 món. Tao đề nghị **S23 nhận 4, đẩy 3 sang S24** — nêu lý do để lead bác được:
+
+1. **T23-1 một mình đã là một sprint nhỏ**: nó có tầng dẫn xuất ở BE (đọc code sinh ra sự thật) +
+   2 bề mặt UI (admin đầy đủ / khách bản gọn) + một loại verification chưa từng làm trong dự án
+   (chứng minh một mệnh đề PHỦ ĐỊNH).
+2. **Trộn T23-2 (vùng tiền) với một UI lớn trong cùng sprint làm bề mặt review quá rộng.** Vùng
+   tiền đáng được review một mình, không lẫn.
+3. **T23-3 (sổ đối chiếu bóng) chưa đủ chín để làm ngay**: nó cần ≥1 quyết định thiết kế mà hiện
+   chưa có câu trả lời — "máy đề xuất" lấy ở đâu ra khi ca đi đường AUTO (không có người quyết để
+   mà đối chiếu)? Tao muốn trả lời trong plan S24 chứ không vừa build vừa nghĩ.
+
+**S23 (đề xuất):** T23-1a · T23-1b · T23-2 · T23-4.
+**S24 (draft):** T23-3 · T23-5 · T23-6 · T23-7 (T23-7 có thể cắt hẳn).
+
+---
+
+## T23-1a — BẢNG KHAI QUYỀN, sinh từ CODE
+
+- **Assignee:** backend (tầng dẫn xuất + API) → frontend (2 bề mặt) — tách 2 task con khi dispatch.
+- **Mô tả:** một endpoint chỉ-đọc trả về "tờ khai quyền" của đội agent, **DẪN XUẤT TỪ CODE THẬT**,
+  không có một dòng nào viết tay. Vì sao ràng buộc này là điều kiện sống của cả task: bảng viết tay
+  thì 3 tháng nữa thành tờ quảng cáo — thêm tool mới mà quên khai thì bảng vẫn đẹp. Sinh từ code thì
+  **thêm tool mà quên khai quyền là bảng TỰ LỘ**.
+
+### Logic/Algorithm (architect thiết kế — 4 khối, mỗi khối nói rõ nguồn)
+
+**Khối 1 — danh mục tool.** Với mỗi role trong `roles/<role>/functions.py`: `REGISTRY` (tên tool) +
+`SCHEMAS[tool]["mô tả"]`/`["params"]` + `ANNOTATIONS` nếu có. Cộng tool VỎ: `ORCH_ALLOWED`,
+`COMMON_ALLOWED`. **Đây là cùng nguồn mà `mount_role` thật sự dùng để mount** — không mở nguồn thứ hai.
+
+**Khối 2 — chỉ-đọc hay có-khoá.** Hai đường ĐỘC LẬP, rồi **ĐỐI CHIẾU**:
+- (i) khai báo: `ANNOTATIONS[tool].readOnlyHint` / `destructiveHint` (nếu LAB có khai).
+- (ii) suy từ SQL: quét literal SQL trong thân hàm → có `INSERT|UPDATE|DELETE` → ghi.
+- **Lệch nhau ⇒ FAIL, không im lặng chọn bên nào.** Annotation nói read-only mà SQL có ghi là một
+  finding THẬT về an toàn, không phải lỗi hiển thị.
+- `GATED_WHITELIST` cho biết tool nào có phanh; `GATED_ROLE` cho biết role nào sở hữu.
+
+**Khối 3 — chạm bảng nào.** Trích tên bảng từ literal SQL của từng hàm (`FROM|JOIN|UPDATE|INSERT
+INTO`). **Đọc `roles/**` là ĐƯỢC — N1 chỉ cấm SỬA.** Giới hạn phải khai thẳng trong output:
+SQL dựng động sẽ không hiện. Chống-im-lặng bắt buộc: hàm nào trích ra **0 bảng** thì đánh dấu
+`"nguồn_bảng": "không trích được"` chứ **KHÔNG** trả mảng rỗng — im lặng đọc thành "tool này không
+chạm bảng nào" là nói dối. Thêm test liệt kê các hàm rơi vào ô đó để con số ấy luôn có người nhìn.
+
+**Khối 4 — DANH SÁCH KHÔNG-LÀM-ĐƯỢC (phần khó nhất, và là phần đáng tiền).**
+Đây là mệnh đề PHỦ ĐỊNH — chỗ mọi tờ khai an toàn trên đời đều biến thành lời hứa. Luật của tao:
+**mỗi dòng "không làm được" phải là bộ ba `(câu tiếng Việt, cơ chế trong code, test đang PASS chứng
+minh)`. Không đủ 3 → không được lên bảng.** Và một guard assert mọi `test_id` trong bảng có thật +
+đang pass — để bảng không sống sót được một cú xoá test.
+
+| Câu cho người đọc | Cơ chế | Chứng minh |
+|---|---|---|
+| Không tự giải ngân — mọi lệnh tiền phải qua phiếu duyệt | `GATED_WHITELIST` + `_gated_txn` 4 bước | `test_gated.py`, `test_gate_s3_gated_disburse_tester.py` |
+| Không đọc hồ sơ người khác | `read_scope_refusal` + `cross_owner_refusal`/`OWNER_SOURCE` | `test_cross_owner_guard_t94.py`, `test_ops_disburse_owner_scope.py` |
+| Không tự đặt ngưỡng duyệt | ngưỡng ở `assumptions`/vỏ; **không tool nào ghi `assumptions`** | dẫn xuất Khối 3 + test khẳng định |
+| Không sửa được luật của chính nó | prompt/SKILL đọc từ file trong git; không tool nào ghi file | test khẳng định |
+| Không tự gọi chuyên gia ngoài danh sách | `allowed_tools` whitelist per-role | test mount |
+Ba dòng cuối cần test MỚI — đó là phần build thật của khối này, không phải phần render.
+
+- **Dependency:** none.
+- **Verification:** endpoint trả JSON đúng shape · **thêm 1 tool giả vào một role trong bản nháp →
+  bảng TỰ hiện nó** (chứng minh dẫn xuất, không phải hardcode; revert sau) · lệch annotation↔SQL
+  được phát hiện (gieo thử) · mọi `test_id` trong khối 4 tồn tại và pass · 0 dòng viết tay.
+
+## T23-1b — NHẬT KÝ BỊ CHẶN
+
+- **Assignee:** backend (query) → frontend (bảng admin).
+- **Mô tả:** mỗi lần agent thật sự BỊ TỪ CHỐI → một dòng có thời điểm + ca + lý do. Dữ liệu **đã có**
+  trong `tool_calls` (output của tool được audit) — đây chủ yếu là trình bày, không phải build mới.
+- **Logic/Algorithm:** lọc `tool_calls.output` theo tập mã từ chối CÓ THẬT trong code —
+  `not_your_data` · `not_your_loan` · `not_your_application` · `approval_required` ·
+  `approval_pending` · `internal_only` · `bad_param` · `gated_error`. **Tập mã này DẪN XUẤT hoặc có
+  test đồng bộ với code**, không gõ tay rồi để mốc.
+  **Bắt buộc — hiển thị MẪU SỐ:** luôn hiện *tổng số tool-call* cạnh *số bị chặn*. Bảng trống mà
+  không có mẫu số là mơ hồ chết người: không phân biệt được "cái lồng chưa cần bật" với "phép đo
+  hỏng". Đúng bài học D-113 vừa trả giá ở S22 — **thước hỏng phải NỔ, không được im**.
+- **Dependency:** none (độc lập T23-1a; ghép chung màn ở FE).
+- **Verification:** chạy kịch bản có thật để sinh block (khách hỏi hồ sơ người khác → `not_your_data`;
+  xin giải ngân → `approval_required`) rồi thấy dòng đó xuất hiện, kèm mẫu số nhảy đúng.
+  **KHÔNG build nút "thử chạm vào lồng"** — không dựng cơ chế tấn công làm đồ trưng bày.
+
+## T23-2 — Ngưỡng auto vào `assumptions` (A1 của PR#9 — vớt Ý, viết lại trên nền mình)
+
+- **Assignee:** backend. **VÙNG TIỀN — review một mình, không lẫn task khác.**
+- **Mô tả:** `AUTO_APPROVE_THRESHOLD = 500_000_000` đang là hằng Python trong `verdict.py`, trong khi
+  cận trên đã đọc `assumptions`. Đưa cận dưới về cùng khuôn. Vấn đề THẬT không phải con số (nó chỉ là
+  giả định lab — `source: mentor-1807-hypothesis`) mà là **ngân hàng đổi hạn mức phải sửa code +
+  deploy**.
+- **Logic/Algorithm — 3 bẫy PHẢI xử, đã chốt với lead:**
+  1. **Hai cận fail NGƯỢC HƯỚNG.** Cận trên đọc lỗi → fallback `2e9` (bounded). Cận dưới đọc lỗi →
+     fallback **0** (không ca nào auto qua tầng-1). Copy khuôn cận trên một cách máy móc mà fallback
+     về `500tr` = **fail-OPEN đội lốt fail-closed**. Docstring phải nói rõ vì sao 2 hướng khác nhau.
+  2. **Assert `0 ≤ lower ≤ upper`.** Hôm nay đúng vĩnh viễn vì là hằng; thành 2 row DB thì một cú
+     `UPDATE` nhầm làm **tầng-2 biến mất im lặng**. Sai → `log.warning` + **về human toàn bộ**.
+  3. **Key MỚI** (vd `auto_approve_min_vnd`), KHÔNG đụng `auto_approve_max_vnd` — key đó
+     `roles/legal/functions.py::legal_classify_profile` đang đọc (D-105/D-115).
+- **KHÔNG làm:** ngưỡng đa trục theo kênh/loại vay. Hệ chưa có khái niệm "kênh" ở bất kỳ đâu; tách 2
+  trục là đổi HÌNH DẠNG hàm quyết định → cần SPEC, không phải config. Ship 1-D trước.
+- **Verification:** 33 money-test cũ pass · test mới cho: DB lỗi ở CẢ HAI cận (đúng 2 hướng
+  fallback) · `lower > upper` → human toàn bộ · đổi row DB → hành vi đổi mà không sửa code.
+
+## T23-4 — Nhật ký kiểm soát dạng câu chuyện (A2)
+
+- **Assignee:** backend (render) → frontend (hiển thị, ghép cùng màn T23-1b).
+- **Mô tả:** tool-call thô → câu tiếng Việt nghiệp vụ ("14:32 — chuyên gia Tín dụng tra CIC của
+  khách C004, kết quả nhóm 1"). Hậu kiểm/thanh tra đọc được, không đọc JSON. An toàn nhất sprint:
+  chỉ đọc, additive, không đổi đường ghi nào.
+- **Dependency:** ghép màn với T23-1b — làm sau nó một nhịp để dùng chung khung bảng.
+- **Verification:** mỗi loại tool-call có mẫu câu; tool lạ chưa có mẫu → **fallback hiện tên tool
+  thật + tham số**, KHÔNG bịa câu chuyện và KHÔNG nuốt dòng đó.
+
+---
+
+## Không làm trong S23 (ghi để khỏi trôi)
+
+- **CaseWorkbench — LOẠI HẲN** (bàn làm việc cho RM chuyên trách; persona hệ này cố ý không có).
+- Qdrant/Redis · outbox/lease/trigger trên `approvals` · multi-tenant dual-write · **bản viết lại
+  claim trong `gated.py`** · D-76 lật SPEC §14. (Xem D-118: thước quyết là **thu hẹp quyền agent /
+  làm rõ dấu vết → lấy; nới thứ agent chạm được / làm mờ ai cầm luật → bỏ**.)
+- Ngưỡng đa trục · prompt catalog (T23-7, xếp cuối S24, có thể cắt).
+
+## Rủi ro đã thấy trước
+
+- **T23-1a khối 3 (trích bảng từ SQL) là chỗ dễ ra số đẹp mà sai.** Chống bằng ô "không trích được"
+  + test liệt kê. Nếu tỉ lệ không-trích-được cao bất thường → dừng, báo, đừng ship bảng nửa thật.
+- **T23-1 là mặt tiền của cả luận điểm** → nó sẽ bị đọc bởi người ngoài đội. Một dòng sai trên bảng
+  đó đắt hơn một bug thường: bug thì mất tính năng, dòng sai trên tờ khai an toàn thì mất niềm tin.
+- T23-2 chạm vùng tiền lúc PR#9 vẫn treo. Nếu sếp chốt vớt thêm gì ở `verdict.py` thì làm SAU T23-2,
+  không song song.
+
+---
+
+<!-- Kickoff section append ở đây khi S22 đóng xong và lead duyệt plan. -->

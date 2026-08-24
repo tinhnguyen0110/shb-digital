@@ -119,8 +119,20 @@ user) · hai sổ (D-97) · quirk hero-3D option defer (gu user) · "MAIN trả 
 (chờ người) · rebuild chót panel-phải · B-05 + t9go1 · refactor main_session/store >400 LOC
 (nếu user muốn).
 
-**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** — (hết hàng đợi build; sprint kế mở
-khi user chốt batch).
+**Sprint 22 — ĐÓNG** (24/8): dọn DRIFT sổ-sách↔code, sprint đầu của architect mới tiếp quản.
+Không task tính năng nào — toàn bộ là chỗ hệ TỰ NÓI SAI VỀ CHÍNH NÓ. `bench/README.md` 3 caveat
+đã chết (trong đó #3 chẩn đoán ĐÚNG hiện tượng nhưng kết luận SAI nguyên nhân vì tin một comment
+trong `gated.py` — thực ra là bug D-90) · ROADMAP bù S12+S14→S21 · `MAIN_SKILL` gọi sai tên tham
+số (`income_override` → `_vnd`, bench đã báo đúng từ 19/7 và nằm im hơn 1 tháng) · **T22-5 khoá
+MÁY drift prompt↔SCHEMAS** (10 test, 0 allowlist, tester tự gieo drift mới để kiểm) · default FE
+hết là bẫy (`:8888` · 5555 strictPort · mock thôi mặc định ở dev — N2 áp cho chính đội build) ·
+D-113 thước LOC chỉ áp production code + luật KHÔNG-LỬNG. 1 vòng FAIL chặn-gate do tester bắt
+(lệnh §C chạy ra RỖNG = false-negative im lặng). **622 BE + 336 FE.** Sổ: `end_sprint_22.md`.
+
+**Golden path:** `sprints/ROADMAP.md`. **Plan đang mở:** `sprints/plan_sprint_23.md` (DRAFT —
+vớt PR#9 theo luận điểm sếp chốt: *agent sống được trong ngân hàng không phải vì nó thông minh,
+mà vì cái harness, cái tool nó được phép dùng, cái data nó được phép chạm*. Ưu tiên #1 = **màn
+hình cho thấy CÁI LỒNG**, sinh từ code. Chờ team-lead duyệt cắt 7 món thành 2 sprint).
 
 **Lịch sử:**
 
@@ -148,3 +160,4 @@ khi user chốt batch).
 | eval 23–24/8 | 55c901a→bfe8a03 (9 commit) + đóng | KHÔNG phải sprint — eval hành vi 20 câu. Chống-bịa + T-glossary + D-90/D-91 (2 bug che nhau 1 tháng, đường tiền) + 3 khoá chống-tái-phát bằng máy. E2E hai cửa: outcome metric đầu tiên (108s/126s). 516 BE + 326 FE. |
 | 21 | 2a80875, d9a1c36 + đóng (chạy trước S20 — D-109) | purpose_resolve tất định (vỏ/COMMON, catalog 2 tầng D-110) + reason-có-số nhánh human. T21-2: 6/6-0-D2 + T18-4 đo lại 3/3 → D-103 lật: case_findings ĐÃ CHỨNG MINH. 600 BE + 336 FE. |
 | 20 | 7cb909a, 6f63d59, 3f0c0e7 + đóng | Per-role routing: role_sub_route luật CẶP + boot-refuse + route_source metrics. Worktree song song S21. T20-3 live: products→zai, 2 role giữ haiku, bảng cost per-role. 612 BE. D-111. |
+| 22 | 8077a48, 26c837e, 51e632b + đóng | Dọn drift sổ-sách↔code (architect mới tiếp quản). bench/README 3 caveat chết + ROADMAP S12/S14→S21 + MAIN_SKILL sai tên param. **T22-5 khoá máy drift prompt↔SCHEMAS** (10 test, 0 allowlist). Default FE hết bẫy (:8888/5555/mock-off-dev). D-113→D-119. 1 FAIL chặn-gate tester bắt (thước chạy ra RỖNG). 622 BE + 336 FE. |
