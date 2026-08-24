@@ -11,6 +11,15 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-?? · User lệnh "chạy hết task còn lại" — architect xếp thứ tự hàng đợi (số cấp lúc
+  commit)** — thứ tự chốt: **S21 purpose-resolver TRƯỚC** (nút thống trị D-104, hồ sơ mode đủ
+  n=15, và backlog-S18 "đo lại T18-4" bị chặn sau nó) → S20 per-role routing (D-102) → backlog
+  S18 còn lại. Số hiệu sprint KHÔNG renumber (S20 đã gắn routing trong sổ) — S21 chạy trước S20,
+  ghi rõ trong plan/CURRENT. Kèm 2 món nhỏ: T21-0 `reason` nhánh human + HIỂN THỊ tuổi assessment
+  (decide-and-log bản NHẸ — staleness-CHẶN vẫn treo chờ user, chỉ làm phần không-đổi-hành-vi-tiền)
+  · FE micro-task quirk modal (sổ ngoại lệ S19). KHÔNG tự xử trong đợt này: mp4/vercel.json (file
+  của user) · hai-sổ loans/applications D-97 (re-architecture, ngoài nghĩa "task còn lại") ·
+  per-IP rate-limit (điều kiện chưa tới). — Đổi: user đổi thứ tự → nói một câu, mọi sprint độc lập.
 - **D-108 · Thu hẹp bề mặt auth — lệnh user 24/8 (2 nhịp), chốt cuối: 2 CỬA (OTP + Google)** — user chốt: bỏ sign-in/login thường; chỉ còn (1) account fix, (2) OTP — tạm bắn code
   trong log server, mở rộng khi có hạ tầng mail, (3) Google. Thi hành (§8 lệnh user thắng, đảo
   được): **UI Login = 3 cửa** (Khách-OTP chính · Google · Nhân-viên-ngân-hàng form user/pass THU
