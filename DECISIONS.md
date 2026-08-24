@@ -20,6 +20,15 @@
   baseline giữ so sánh được; picker FE có m1 cho ai chọn per-conv). Quy tắc vận hành ghi tại
   yaml: ghim 1 model/phiên demo (swap 15GB đắt), demo tương tác dùng ornith, 27b-shb để chỗ
   cần chất. — Đổi: bật per-role = mở comment `role_models` 1 dòng; bỏ provider = xoá entry.
+  **CẬP NHẬT cùng ngày — smoke M1-1 qua SDK thật [FAIL] 3/3, ROOT-CAUSED = HẠ TẦNG m1, không
+  phải model/repo:** sub legal (SKILL + ~10 tool schema) rỗng hoặc degenerate; tái hiện độc lập
+  bằng curl 34KB system + 8 tool → Ollama báo `input_tokens: 2050` = **prompt bị CẮT LẶNG ở
+  num_ctx mặc định (~2–4k)**, model không thấy trọn tool schema → không sản xuất được tool_use
+  (ca curl nhỏ ~80 token nên PASS). Không sửa được từ client (/v1/messages không nhận num_ctx).
+  Điểm sáng hệ: MAIN sau 3 retry TỰ DỪNG + báo minh bạch, KHÔNG bịa verdict pháp lý — fail-open
+  đúng hướng. — Cần user trên máy m1: `OLLAMA_CONTEXT_LENGTH=32768` (env của `ollama serve`)
+  hoặc Modelfile `num_ctx` rồi smoke lại; entry m1 GIỮ (routing đã chứng minh đúng,
+  `route_source='yaml-role'` cả 3 lần).
 - **D-111 · S20 ĐÓNG (per-role routing sống live) + `route_source` gộp jsonb `cost`, không
   migration** — T20-3 chứng minh live: conv 1 ca 3 role → products đi zai/glm-4.5-flash
   (`route_source='yaml-role'`), credit/legal giữ haiku (`'conv'`) — đúng "0 đổi hành vi role
