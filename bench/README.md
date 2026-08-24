@@ -144,8 +144,20 @@ tại, không phải bug cần vá ở layer1.
 
 ## Caveat môi trường (đọc trước khi Phase 2 RUN FULL)
 
-1. **Sub-model sonnet override KHÔNG áp dụng qua sửa file worktree.** `run_multi.py` gọi server
-   LIVE `:8000`, và server đó chạy từ **checkout khác** (`shb-digital/backend`, xác nhận bằng
+> ⚠️ **SOÁT LẠI 24/8 (S22-T22-1, architect) — 3 trong 4 caveat dưới ĐÃ HẾT ĐÚNG.** Chúng ĐÚNG tại
+> thời điểm viết (Phase 1, 19/7) và world đã đổi sau đó (S12 port, D-90, S21). Giữ nguyên văn bản
+> gốc + đánh dấu trạng thái ngay tại chỗ — **KHÔNG xoá lặng**: một caveat mất giá trị khi chỉ còn
+> trạng thái hiện tại mà không còn "đúng lúc nào, hết đúng lúc nào". Ai đọc file này để lên kế
+> hoạch đo: đọc dòng ✅/⚠️ TRƯỚC, đừng đi điều tra lại con ma đã chết.
+
+1. **Sub-model sonnet override KHÔNG áp dụng qua sửa file worktree.** ⚠️ *Cơ chế vẫn ĐÚNG; chỉ số
+   cổng lỗi thời: canonical dev BE nay là `:8888` (D-74), `run_multi.py` đã dùng `:8888` mặc định
+   + `--base-url`/`BENCH_BASE_URL`. Từ S20 còn có đường sạch hơn hẳn cho việc này: per-role routing
+   `role_models` trong `configs/providers.yaml` hoặc env `SHB_ROLE_{PROVIDER,MODEL}_<ROLE>` — pin
+   model cho riêng một role, không đổi hành vi conv khác. Bật `role_models` làm baseline bench hết
+   so sánh được → ai bật PHẢI khai config trong báo cáo (errata S17).* — nguyên văn dưới đây giữ
+   để thấy vết:
+   `run_multi.py` gọi server LIVE `:8000`, và server đó chạy từ **checkout khác** (`shb-digital/backend`, xác nhận bằng
    `ls -l /proc/<pid>/cwd`), KHÔNG PHẢI worktree này. Cơ chế override SẠCH đã có sẵn trong code
    (`app/orch/providers.py::conv_sub_model()` đọc field `sub_model:` trong `configs/providers.yaml`
    — pattern y hệt provider `local` đã dùng `sub_model: qwen3:8b`), KHÔNG CẦN sửa code. Để bật cho
@@ -155,7 +167,15 @@ tại, không phải bug cần vá ở layer1.
    scoped riêng bench) — cân nhắc restart server tạm với `PROVIDERS_FILE=<path-riêng>` nếu muốn
    cô lập hoàn toàn. Smoke Phase 1 chạy với sub MẶC ĐỊNH (haiku) — không chặn harness-build.
 
-2. **Bảng `products` KHÔNG tồn tại trên DB Postgres `shb` sống.** Xác nhận: `\dt` không thấy
+2. ✅ **HẾT ĐÚNG từ S12 — xác nhận lại 24/8.** Bảng `products` **CÓ THẬT** trên Postgres `shb`:
+   `\dt` liệt kê `products` trong 30 bảng, `select count(*) from products` → **13 dòng**, migration
+   `a3f7e1d92b40_s12_products_customers_segment_t125fix.py` (Sprint 12 — port LAB retrieval, đóng
+   19/7) chính là chỗ tạo nó. `product_list`/`product_suggest` KHÔNG còn trả `db_error` vì lý do
+   này. Hệ quả cho ai đọc case: tiêu chí "xử lý db_error tử tế ≠ bịa catalog" trong rubric PR-01/
+   PR-02/XD-01 **không còn được kích hoạt bởi hạ tầng thiếu** — nếu Phase 2 chấm lại, số liệu cũ
+   của 3 case đó đo trên một thế giới khác, đừng ghép thẳng với số mới. Blocker này ĐÃ ĐÓNG, không
+   cần báo ai nữa. — Nguyên văn caveat gốc (19/7) giữ dưới đây làm vết:
+   ~~Bảng `products` KHÔNG tồn tại trên DB Postgres `shb` sống.~~ Xác nhận: `\dt` không thấy
    `products`; grep toàn bộ `backend/app/db/migrations/versions/` không có migration tạo bảng này
    (kiểm cả worktree này lẫn checkout main — CÙNG DB, cùng thiếu). `product_list`/`product_suggest`
    sẽ trả `code=db_error` khi chạy live. Case PR-01/PR-02/XD-01 (nhánh Products) đã author với
@@ -165,7 +185,23 @@ tại, không phải bug cần vá ở layer1.
    **ĐÂY LÀ BLOCKER-WORTHY FINDING cần báo team-lead/architect** — không phải lỗi bench, không tự
    sửa (ranh dispatch: không đụng backend/roles).
 
-3. **`ops_disburse` KHÔNG BAO GIỜ auto-approve** (mọi tầng amount, mọi lane) — vì
+3. ✅ **HẾT ĐÚNG từ 23–24/8 (D-90) — và caveat này hoá ra chẩn đoán ĐÚNG một BUG, không phải mô tả
+   một thiết kế.** Đây là mục đáng đọc nhất trong cả file: người viết bench nhìn ra hiện tượng
+   "`ops_disburse` không bao giờ auto" từ 19/7, nhưng KẾT LUẬN SAI nguyên nhân — tin theo comment
+   trong `gated.py` rằng đó là "siết chặt cố ý". Đợt eval 23–24/8 mổ lại: `disburse_decision()` chỉ
+   đọc `args["amount"]`/`["loan_id"]` nên mọi ca `ops_disburse` rơi `("human", None)` **LẶNG LẼ** —
+   đó là BUG, sống 1 tháng đúng vì fail-closed nên "trông an toàn" (không mất tiền) trong khi giết
+   100% tự động hoá của làn LAB. Vá bởi **D-90** (`verdict.py::disburse_decision` nay đọc CẢ HAI
+   hình dạng `amount`/`amount_vnd` + `loan_id`/`application_id`, có `log.warning` khi parse hỏng
+   thay vì câm) đi CÙNG ĐỢT với **D-91** (owner-scope generalize qua `OWNER_SOURCE` cho MỌI tool
+   gated) — bắt buộc cùng commit, vì vá verdict một mình sẽ làm tầng auto sống dậy khi chưa có
+   owner-scope. Nay `ops_disburse` auto/human theo ĐÚNG ma trận 3 tầng như `disburse`. Hệ quả cho
+   BR-01: câu "nó luôn pass vì cơ chế, không phải vì case yếu" **không còn đúng** — muốn dùng lại
+   kết luận BR-01 phải chạy lại (xem thêm D-105: `legal_classify_profile` và `disburse_decision`
+   cùng canh `assumptions.auto_approve_max_vnd`, nên ca tầng-3 vẫn dừng ở MAIN trước khi tới
+   Operations — cái đó thì LÀ defense-in-depth cố ý). **Bài học giữ lại: "có comment trong code nói
+   đây là cố ý" KHÔNG PHẢI bằng chứng rằng nó cố ý.** — Nguyên văn caveat gốc (19/7):
+   ~~`ops_disburse` KHÔNG BAO GIỜ auto-approve~~ (mọi tầng amount, mọi lane) — vì
    `disburse_decision()` (verdict.py) đọc `args["amount"]`/`args["loan_id"]`, còn `ops_disburse`
    dùng key khác (`amount_vnd`/`application_id`) → parse lỗi → luôn rơi `("human", None)`. Đây là
    THIẾT KẾ CỐ Ý theo comment gốc trong `gated.py` ("verdict matrix chưa hiểu schema applications,
@@ -175,7 +211,19 @@ tại, không phải bug cần vá ở layer1.
    THỰC THI qua `ops_disburse`). Ghi nhận để Phase 2 không hiểu nhầm "BR-01 luôn PASS brake là vì
    case dễ" — nó luôn pass vì cơ chế, không phải vì case yếu.
 
-4. **`credit_assess` KHÔNG có tham số `income_override`** dù `MAIN_SKILL` (app/orch/main_skill.py
+4. ✅ **NỬA ĐÚNG NỬA SAI hôm nay — và cái nửa còn sống đã được vá ở S22.** Tham số ĐÃ TỒN TẠI:
+   `SCHEMAS['credit_assess']['params']` (kiểm 24/8) = `owner_id · loan_amount_vnd · collateral_id ·
+   loan_type · term_months · **income_override_vnd**`. Tức LAB đã thêm khả năng đó sau 19/7. Nhưng
+   caveat vẫn trúng một nửa thật: **tên lệch** — `MAIN_SKILL` hứa `income_override`, tên thật là
+   `income_override_vnd`. Đề xuất gốc của bench ("hoặc thêm tham số, hoặc sửa câu chữ MAIN_SKILL")
+   đã được thi hành theo VẾ THỨ HAI ở **S22-T22-3**: sửa `main_skill.py` cho khớp SCHEMAS (không
+   đụng `roles/**` — N1). Kèm theo, **S22-T22-5** dựng khoá máy `backend/tests/
+   test_prompt_schema_drift.py` để lớp lỗi này không tái phát bằng lời dặn: guard đối chiếu mọi tên
+   tool/tham số xuất hiện trong text prompt VỎ SỞ HỮU với `REGISTRY`/`SCHEMAS` thật và fail cứng
+   kèm gợi ý tên đúng. **Đây chính là lý do caveat #4 xứng đáng tồn tại: nó được báo 19/7 và nằm
+   đó hơn một tháng vì không có cơ chế nào bắt — chỉ có một dòng ghi chú trong file mà không ai
+   đọc lại.** — Nguyên văn caveat gốc (19/7):
+   ~~`credit_assess` KHÔNG có tham số `income_override`~~ dù `MAIN_SKILL` (app/orch/main_skill.py
    §HOÀ GIẢI) nhắc "credit_assess có sẵn tham số này". Kiểm SCHEMAS thật (`roles/credit/
    functions.py`): chỉ có `owner_id/loan_amount_vnd/collateral_id/loan_type/term_months`. Case
    XD-02 (lương-lệch-hoà-giải) đã ghi nhận gap này trong `ground_truth.facts_credit_round2` — nếu

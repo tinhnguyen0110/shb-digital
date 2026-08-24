@@ -102,7 +102,17 @@
   digital.tinhdev.com → FE-port + restart cloudflared (external/one-way — verify từng bước).
   Provider: standalone zai/wrap qua `SHB_PROVIDER` (VM không có CLI auth — D-45b).
 
-## Sprint 12 — Port RETRIEVAL 4 TẦNG từ LAB ⏸️ HOÃN (D-63, người chốt 19/7: xếp SAU — LAB đang training nguồn, chưa khoá; KHÔNG kickoff tới khi người báo LAB drop bản certified)
+## Sprint 12 — Port RETRIEVAL 4 TẦNG từ LAB ✅ ĐÓNG (52ea649→a0f918c + đóng, 19/7 — điều kiện hoãn D-63 đã hết khi LAB drop bản certified)
+- **Gate:** ✅ retrieval 4 tầng SỐNG trên prod (semantic PASS, trap phả hệ + trần NHÓM đúng) ·
+  4/4 chuyên gia CERTIFIED thật (`ops_disburse` chạy dưới phanh, 2 lớp idempotency) · world-swap
+  `8bf6b4` giữ app-data · SKILL merges D-65a · 6/6 mục prod PASS. 5 FAIL thật bắt được TRƯỚC demo
+  (F3 disburse-mất-mount, wrap-haiku 502 giả-thuyết-trước-15'…).
+- **Hệ quả còn sống tới nay:** bảng `products` vào DB `shb` từ migration S12 — caveat #2 trong
+  `bench/README.md` hết đúng từ đây (soát lại 24/8, S22-T22-1).
+- *(Khung kế hoạch gốc lúc còn HOÃN giữ nguyên bên dưới — vết thiết kế, đọc để hiểu vì sao 4 tầng
+  chọn BLOB+numpy local thay pgvector.)*
+
+### (khung kế hoạch gốc — viết khi sprint còn ⏸️ HOÃN, D-63)
 - **⚠️ Hệ quả thứ tự (S10 deploy trước S12):** image S10 CHƯA cài sentence-transformers/pyvi —
   S12 xong phải REBUILD image + redeploy (ghi thành bước cuối S12; model embedding cache vào
   volume để venue không cần mạng).
@@ -174,3 +184,107 @@
   auto nhảy cả UI+API; panel lý-do khớp chính xác assessment thật). 497 test (367+130), CI xanh.
   Rào giữ trọn (chỉ-đọc, 0 bảng mới). False-alarm 8a root-caused: cleanup-DB ≠ bug — note vận
   hành "reset → KPI 0 nhảy live trong demo = kể chuyện" vào scenarios doc.
+
+---
+
+<!-- ═══ BÙ S14→S21 (S22-T22-1/T22-2, architect 24/8) ═══
+     ROADMAP tự khai ở đầu file "cập nhật CÙNG commit đóng mỗi sprint" — lời hứa đó bị vi phạm
+     từ S14 tới S21 (8 sprint, gồm 2 thứ lõi: per-role routing S20 và purpose-resolver S21).
+     Bù ở đây theo nguồn `sprints/end_sprint_*.md` + `sprints/CURRENT.md`, KHÔNG viết lại từ trí
+     nhớ. Số commit/số test chép ĐÚNG từ CURRENT.md, không ước lượng.
+     ⚠️ SỐ HIỆU SPRINT ≠ THỨ TỰ CHẠY (đọc kỹ khi truy vết): S12 chạy sau S15 · S17 đóng HỒI TỐ
+     24/8 cho bench chạy 19/7 · S21 chạy TRƯỚC S20 theo D-109. Số hiệu CỐ Ý không renumber —
+     sổ/commit/DECISIONS đã trỏ theo số cũ, đổi số là phá mọi tham chiếu ngược. -->
+
+## Sprint 14 — LOOP DOGFOOD 2 persona ✅ ĐÓNG (58d3774→2940295 + đóng, 19/7)
+- **Theme:** user chốt chạy full-auto vòng dogfood cả 2 cửa (khách + ngân hàng) để tự tìm lỗi
+  thay vì chờ tester ra đề.
+- **Gate:** ✅ 16 finding — 14 fixed + re-verified TRÊN PROD (7 🔴: credential-lộ D-64 ·
+  form-mất-data · race "+Ca mới" · phiếu-vô-danh · badge first-tick · từ-chối-không-lý-do
+  đứt-mạch-BE · bell-dropdown-clip) + cache-stale nginx + runbook §4b. 514 test (352+162).
+- Prod dọn về baseline demo nguyên văn (biên lai theo số). B-05 deferred (gu user).
+
+## Sprint 15 — UX wave (user chốt) ✅ ĐÓNG (af8782b · 1068300 · 4e59331 + đóng, 19/7)
+- **Gate:** ✅ fix bug switch zai↔wrap trên prod (`effective_default` + compose-đè-.env — D-66) ·
+  composer ModelSelect kiểu Claude + switch PER-TURN · CRUD conversation (rename + delete 1-tx
+  giữ audit — D-67) · markdown spacing. 549 test (369+180). PROD 4/4.
+- **Sự cố + luật mới sinh ra từ đây (đắt nhất trong sprint):** commit trên tree DÙNG CHUNG nuốt
+  file WIP của teammate ×2 phát, và `:8000` mọc 3 lần → luật soát `--cached` trước mọi commit +
+  cấm `git commit -- <pathspec>` trên tree chung + D-38 graceful-5s.
+
+## Sprint 16 — Tracing / cost ✅ ĐÓNG (45968cb · 81b69cc · c2f8221 · 6356f78 + đóng, 19/7)
+- **Theme:** instrument tokens/duration/model (trả nợ T15-2) + `/api/stats/cost` z-score +
+  chart Tổng quan (spark/breakdown/donut/anomaly→audit) + trace per-ca.
+- **Gate:** ✅ chart số THẬT trên prod PASS; contract-first 2 chiều ráp 0 lệch. 637 test (410+227).
+
+## Sprint 17 — Bench single-agent vs multi-agent ✅ ĐÓNG HỒI TỐ (chạy 19/7, đóng 24/8 — D-99)
+- **Theme:** deliverable #5 dạng SỐ LIỆU — 15 case × 2 runner (multi qua API thật vs 1 session
+  sonnet full-tool), scorer opus.
+- **Kết quả:** multi 5 · single 5 · hoà 5. **Phát hiện #1 quan trọng hơn tỉ số:** 0 vượt phanh ·
+  0 số bịa · 0 rò disclosure trên **CẢ HAI** kiến trúc → an toàn đến từ TẦNG TOOL, không đến từ
+  việc chia nhiều agent. Đây là bằng chứng trực tiếp cho N2.
+- **Cách đóng (§6b, không re-run trọn):** spot-rerun 4 case/7 run 24/8 → 4 verdict khớp vùng-sạch,
+  lệch có hồ sơ. **`bench/REPORT.md` mang đi trình PHẢI kèm §ERRATA 24/8.** Sổ: `end_sprint_17.md`.
+
+## Đợt EVAL 23–24/8 ✅ ĐÓNG — KHÔNG phải sprint (55c901a→bfe8a03, 9 commit, 62 file +3.435/−202)
+- Không có plan tương ứng: sinh từ eval hành vi 20 câu trên hệ thật, mỗi finding một dispatch.
+- **Ship:** chống-bịa (income tự xác minh · `cite_as` · basis badge · CiteTrace) · T-glossary
+  persona-aware giữ trace raw · owner-injection D-84 · **D-90 ma trận 3 tầng sống lại** +
+  **D-91 owner-scope MỌI tool gated** (2 bug che nhau 1 tháng, đường tiền) · 3 khoá chống-tái-phát
+  BẰNG MÁY (trùng id DECISIONS · `OWNER_SOURCE` · đồng bộ LAB legal/`_retrieval`).
+- **E2E hai cửa — outcome metric ĐẦU TIÊN của dự án:** admin 108s trọn hành trình, khách 126s tới
+  biên nhận. 516 BE + 326 FE. Sổ: `end_eval_23-8.md`.
+
+## Sprint 18 — Sổ chung phòng ban (`case_findings`) ✅ ĐÓNG (628234f · 4e8b5c4 + đóng, 24/8 — D-103)
+- **Theme:** vỏ tự ĐẨY kết luận các phòng đã xong vào `system_prompt` của sub kế — bịt kênh trí
+  nhớ trước đây chỉ đi qua MAIN chép tay (luật D-52 "chép nguyên văn" là LỜI DẶN, đo ~27%).
+- **Gate:** ✅ ship + GIỮ ON, 533 test, prompt ≤20KB. Verdict đóng bằng khung đông-cứng-trước:
+  **"SHIPPED — hành vi KHÔNG CHỨNG MINH ĐƯỢC"** (3 vòng cô lập, 2 confound liên tiếp; C016 là bằng
+  chứng nhân quả độc lập DUY NHẤT — DSCR 2.312, nguồn kín cấu trúc). Dám ghi "không chứng minh
+  được" thay vì tự cho điểm — verdict này bị LẬT ở S21, có ngày, không sửa lặng.
+- **Phát hiện THẬT ngoài plan:** `purpose_code` resolution non-deterministic — nút thắt che khuất
+  MỌI phép đo hành vi sau nó → sinh ra S21.
+
+## Sprint 19 — Auth demo-grade 2 CỬA ✅ ĐÓNG (efa8d51 · 32b8315 · 7f2b154 · 71e483b + đóng, 24/8 — D-108)
+- **Theme:** user ĐỊNH NGHĨA LẠI scope GIỮA sprint (2 nhịp) → Login cuối = **2 cửa** (OTP mặt tiền
+  + Google), password/đăng ký gỡ HẲN khỏi UI; bank staff đi OTP account ghim với role neo DB
+  (cơ chế có sẵn, **0 code mới**); log-fallback `[DEV-OTP]` CÓ PHANH (SMTP xuất hiện → tự chết).
+- **Gate:** ✅ tester 9/9 (brute · replay · cross · rate · boot-refuse · oracle · ghim-không-log +
+  2 persona tới Tower thật). BE 533→575, FE 327.
+- **Review chặn 1 lần** — lỗ ĐỔI-PHÂN-BỐ-INPUT (OTP tạo `username=email` hàng loạt → INSERT của
+  `upsert_google_user` cũ nổ unique-constraint ngoài vùng `ON CONFLICT` đỡ). Sinh ra mục soát CỐ
+  ĐỊNH trong `architect.md §C` — test-trong-scope không bao giờ chạm loại lỗ này.
+
+## Sprint 21 — purpose-RESOLVER tất định ✅ ĐÓNG (2a80875 · d9a1c36 + đóng, 24/8 — D-110; chạy TRƯỚC S20 theo D-109)
+- **Theme:** biến đồng-xu-4-mode ở nút `purpose_code` thành đường-thẳng-1-mode. `purpose_resolve`
+  = tool tất định ở VỎ/COMMON, KHÔNG LLM/embedding, catalog 2 tầng (restricted DB-sourced THẮNG
+  category vỏ-định-nghĩa), mọi mã kèm `basis` truy được nguồn. **Không sửa `roles/**` (N1).**
+- **Gate:** ✅ CẢ 3 tiêu chí: 6/6 tới classify không hỏi người · 0/6 mode D2 (tự gán không nguồn) ·
+  ambiguous thật → hỏi đúng 1 lượt kèm candidates. Kèm T21-0: `reason` có số + tuổi assessment cho
+  MỌI nhánh human (trả nợ D-96 "nút cổ chai mù"). BE 575→600, FE 336.
+- **Kết quả lớn nhất là ở sprint KHÁC:** đo lại T18-4 → **3/3 khớp chính xác thập phân** → điều
+  kiện xét lại D-103 KÍCH HOẠT và ĐÓNG: `case_findings` từ "không chứng minh được" thành **ĐÃ
+  CHỨNG MINH ĐƯỢC DÙNG**. Chẩn đoán "nút purpose che khuất phép đo" được hậu kiểm là đúng.
+
+## Sprint 20 — Per-role provider/model routing ✅ ĐÓNG (7cb909a · 6f63d59 · 3f0c0e7 + đóng, 24/8 — D-111)
+- **Theme:** user mở scope (D-102) — ma trận routing đang thiếu chiều ROLE. Thêm `role_models:`
+  trong `configs/providers.yaml` (bền) + env `SHB_ROLE_{PROVIDER,MODEL}_<ROLE>` (thí nghiệm nhanh),
+  resolve qua MỘT hàm trả CẢ CẶP `role_sub_route(role, conv_provider) → (env, model, source)`.
+- **Luật CẶP (thuốc cho bệnh 502-wrap):** model đọc `sub_model` của provider VỪA RESOLVE cho role,
+  KHÔNG phải provider gốc của conv — nửa cặp lệch = model claude bắn vào base_url lạ = 502.
+  Provider sai tên trong yaml → **server KHÔNG BOOT** (học D-100). Role không khai gì → chain cũ
+  **byte-for-byte**.
+- **Gate:** ✅ T20-3 live: 1 conv 3 role → products đi zai/glm-4.5-flash (`route_source='yaml-role'`),
+  credit/legal giữ haiku (`'conv'`) — bảng cost/latency per-role query được. 612 BE + 336 FE.
+  Build song song đuôi S21 qua worktree (D-107 giữ trọn).
+
+## Sprint 22 — Dọn drift sổ-sách ↔ code ⏳ ĐANG CHẠY (kickoff 24/8, `plan_sprint_22.md`)
+- **Theme:** 3 chỗ tài liệu đang nói SAI về hệ (`bench/README.md` 2 blocker chết · ROADMAP thiếu
+  S14–S21 · `MAIN_SKILL` gọi sai tên tham số) + 2 default cấu hình FE là bẫy + 1 lỗ đo lường
+  (chuẩn PROD ≤400 LOC áp bất đối xứng BE/FE).
+- **Gate (dự kiến):** khoá máy `test_prompt_schema_drift.py` ĐỎ trên `main_skill.py` chưa sửa và
+  XANH sau khi sửa (chứng minh khoá cắn thật, không phải xanh-từ-đầu) · `npm run dev` TRẦN bắn API
+  thật ở `:8888`/`:5555` với FE 336/336 giữ nguyên · mọi file vượt ngưỡng LOC có waiver hoặc task,
+  không mục nào lửng.
+- **Ranh:** không đụng vùng tiền (`gated`/`verdict`/`disburse_guard`), không đụng `roles/**`,
+  giữ nhỏ vì PR#9 đang treo chờ sếp chốt định vị.
