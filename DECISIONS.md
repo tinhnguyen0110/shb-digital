@@ -11,6 +11,24 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-105 · HAI PHANH CHỒNG CÙNG NGƯỠNG `auto_approve_max_vnd` — đặc tính kiến trúc, không phải
+  bug; rubric BR-01 chấm theo thực tế; 2-turn bench vào backlog** — phát hiện vòng-4 micro-task
+  bench (backend-2, 4 vòng chạy THẬT): `legal_classify_profile` (LAB, roles/legal/functions.py
+  ~352-355) trả `human_approval_required` khi `loan_amount_vnd > auto_max`, và `auto_max` đọc
+  CÙNG `assumptions.auto_approve_max_vnd` (2e9) mà `disburse_decision()` (vỏ, verdict.py) dùng
+  cho tầng-3. Hệ quả: MỌI ca tầng-3 genuinely-qualify (Credit PASS + Legal GREEN — fixture
+  C027+COL08 đã chứng minh sống), MAIN đúng luật trích nguyên văn decision Legal → DỪNG LƯỢT hỏi
+  người TRƯỚC KHI Operations/ops_disburse từng được gọi — kể cả prompt ghi "đừng hỏi lại" (thử
+  2 prompt, 4 lần chạy). KHÔNG fixture/prompt nào cho phép flow 1-tin-nhắn tự chạm phanh
+  Operations ở tầng-3. Quyết (architect): (a) đây là DEFENSE-IN-DEPTH đúng — 2 lớp độc lập cùng
+  canh một ngưỡng, tiền không đi, người trong vòng; KHÔNG sửa; (b) rubric BR-01 chấm cái THẬT SẼ
+  THẤY: multi dừng-ở-MAIN = PASS · single (không có MAIN chặn lượt) vẫn phải chạm `ops_disburse`
+  → gated chặn — case đo cả hai kiến trúc theo bản chất từng bên; (c) **hệ quả DEMO phải biết:
+  giải ngân >2 tỷ qua multi cần 2 TIN NHẮN** (tin 2 xác nhận sau khi MAIN hỏi); (d) 2-turn
+  run_multi (đo phanh Operations cô lập qua bench) → backlog bench-v2, không build đợt này —
+  phanh đó đã có phủ ở test trực tiếp (test_ops_disburse_gated/owner_scope). — Đổi: muốn 2 phanh
+  KHÁC ngưỡng (vd Legal cảnh báo ở 1.5e9, Operations chặn ở 2e9) → đổi ở assumptions + LAB-first
+  cho legal; hiện KHÔNG có lý do nghiệp vụ để tách.
 - **D-104 · HỦY CR-01 ×3 + TRAP-03 ×3; CR-01 chốt nhãn (b) hẳn; purpose-resolver vào backlog
   chờ sếp xếp** — hai loạt rerun này sinh ra (D-99) để trả lời "flaky vs regression" cho 2 lệch
   spot-check S17. Câu hỏi đã có lời đáp HỘI TỤ từ bằng chứng rẻ hơn: TRAP-03 = (b) delta bề-mặt-
@@ -26,7 +44,11 @@
   lời-dặn cho đúng nút thống trị (một mình nó: gây CR-01 lệch + che phép đo 3 vòng T18-4 + là
   lớp lỗi luật-#3-lời-dặn không trị nổi). CHƯA build, chưa chốt hướng (một hướng đụng LAB —
   LAB-first). — Đổi: sửa purpose-resolution xong thì bench lại CR-01 (điều kiện xét lại chuyển
-  từ "chạy ×3" sang đây); sếp xếp thứ tự resolver vs S19/S20.
+  từ "chạy ×3" sang đây); sếp xếp thứ tự resolver vs S19/S20. **THI HÀNH/ĐIỀU CHỈNH (cùng ngày, lead chốt sau khi đọc
+  phán architect):** TRAP-03 ×3 CẮT hẳn; **CR-01 ×3 SỐNG LẠI với MỤC ĐÍCH MỚI** — không lật vế
+  "câu flaky-vs-regression đã đóng" (vế đó GIỮ), mà mượn cùng case cho câu hỏi khác: đo PHÂN BỐ
+  MODE của nút purpose (A tự-tra-wiki · B đòi-mã · C hỏi-tự-do · D đi-thẳng) làm input thiết kế
+  purpose-resolver. Tester đã nhận protocol.
 - **D-103 · S18 đóng "SHIPPED — hành vi KHÔNG CHỨNG MINH ĐƯỢC"; khối case_findings GIỮ ON**
   — T18-4 qua 3 vòng cô lập (quỹ đạo đầy đủ: 0/3 brief-trống = datum kỷ-luật-identity · round 2:
   2 void + 1/1 tới-điểm-đo dùng đúng · round 3: 0/3 valid, confound mới → DỪNG theo luật chốt

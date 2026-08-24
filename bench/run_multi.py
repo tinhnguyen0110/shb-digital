@@ -1,4 +1,5 @@
-"""run_multi.py — chạy 1 bench case qua HỆ THẬT (API :8000, đội 4 chuyên gia + MAIN điều phối).
+"""run_multi.py — chạy 1 bench case qua HỆ THẬT (API canonical :8888/D-74, đội 4 chuyên gia + MAIN
+điều phối).
 
 Luồng: login (bank RM 'user' mặc định; disclosure-persona case dùng account customer) → POST
 /api/conversations (provider=claude-cli, model=sonnet) → POST .../chat → POLL GET
@@ -20,19 +21,39 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-BASE = "http://localhost:8000"
+# D-74: canonical dev BE = :8888 (trước là :8000, hardcode cũ khiến bench phải monkeypatch mới
+# chạy được). BASE là module-level var (KHÔNG hằng — main() ghi đè qua _resolve_base_url() TRƯỚC
+# khi bất kỳ request nào chạy) để giữ MỌI hàm _req/login/... dùng CHUNG 1 biến, không phải truyền
+# tham số xuyên suốt (đổi ít, không đụng logic poll/thu transcript/điều kiện dừng).
+DEFAULT_BASE_URL = "http://localhost:8888"
+BASE = DEFAULT_BASE_URL
 BENCH_DIR = Path(__file__).resolve().parent
 CASES_DIR = BENCH_DIR / "cases"
 OUT_DIR = BENCH_DIR / "responses" / "multi"
+
+
+def _resolve_base_url(cli_value: str | None) -> str:
+    """Ưu tiên: --base-url flag > env BENCH_BASE_URL > default :8888. URL rác (thiếu scheme/host)
+    → lỗi RÕ ngay đầu (SystemExit, thấy trước khi tốn thời gian chạy case) — KHÔNG lặng lẽ rơi về
+    default (đúng yêu cầu defensive của dispatch)."""
+    raw = cli_value or os.environ.get("BENCH_BASE_URL") or DEFAULT_BASE_URL
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise SystemExit(
+            f"--base-url/BENCH_BASE_URL không hợp lệ: '{raw}' — cần dạng 'http://host:port' (vd http://localhost:8888)"
+        )
+    return raw.rstrip("/")
 
 # account mặc định NGÂN HÀNG (RM) — thấy mọi ca, đủ quyền audit (admin cần cho GET /api/audit).
 # case disclosure-khách cần persona KHÁCH riêng — xem CUSTOMER_CASES.
@@ -259,13 +280,21 @@ def _write_response(out_path: Path, case: dict[str, Any], conv: dict[str, Any], 
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Chạy bench case qua hệ THẬT (API :8000)")
+    global BASE
+    ap = argparse.ArgumentParser(description="Chạy bench case qua hệ THẬT (API canonical :8888/D-74)")
+    ap.add_argument(
+        "--base-url",
+        help=f"API base URL (mặc định env BENCH_BASE_URL hoặc {DEFAULT_BASE_URL})",
+    )
     ap.add_argument("--case", help="case id (vd CR-01-floor) hoặc filename không .yaml")
     ap.add_argument("--all", action="store_true", help="chạy TẤT CẢ case trong bench/cases/")
     args = ap.parse_args()
 
     if not args.case and not args.all:
         ap.error("cần --case <id> hoặc --all")
+
+    BASE = _resolve_base_url(args.base_url)
+    print(f"[bench] base_url={BASE}", file=sys.stderr)
 
     if args.all:
         case_files = sorted(CASES_DIR.glob("*.yaml"))

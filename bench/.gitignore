@@ -3,3 +3,7 @@
 data/
 __pycache__/
 *.pyc
+
+# reset_bench_fixtures.py VIỆC 4 — dump row TRƯỚC-khi-xoá (đảo được), không phải bằng chứng cần
+# commit vào lịch sử — giữ cục bộ, xoá tay khi hết cần.
+scratchpad/

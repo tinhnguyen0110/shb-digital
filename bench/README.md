@@ -20,7 +20,7 @@ runner.
 
 ```
 bench/cases/*.yaml        # 15 case: prompt + ground_truth (re-verify độc lập trên DB live) + rubric
-bench/run_multi.py        # chạy qua HỆ THẬT (API :8000 — login → tạo conv → chat → poll → thu transcript)
+bench/run_multi.py        # chạy qua HỆ THẬT (API :8888 canonical D-74 — login → tạo conv → chat → poll → thu transcript)
 bench/run_single.py       # chạy qua 1 SDK session sonnet — TẤT CẢ hướng dẫn + TẤT CẢ tool (kể cả phanh)
 bench/grade.py            # autograde layer1 (code, $0) + chỗ cắm layer2 (scorer-opus, CHƯA GỌI)
 bench/responses/{multi,single}/<case>.md   # transcript + tool-call + metrics mỗi lần chạy
@@ -53,9 +53,23 @@ uv run python3 ../bench/run_single.py --all
 uv run python3 ../bench/grade.py --all                       # chấm mọi response đã có
 ```
 
-Yêu cầu: server thật đang chạy `:8000` (`curl localhost:8000/api/health`) cho `run_multi.py`; DB
-Postgres `shb` sống (`docker compose up -d db`). `run_single.py` KHÔNG cần server :8000 (SDK session
-độc lập) nhưng CẦN cùng DB (tool đọc/ghi Postgres thật).
+Yêu cầu: server thật đang chạy `:8888` (canonical D-74; `curl localhost:8888/api/health`) cho
+`run_multi.py`; DB Postgres `shb` sống (`docker compose up -d db`). `run_single.py` KHÔNG cần
+server :8888 (SDK session độc lập) nhưng CẦN cùng DB (tool đọc/ghi Postgres thật).
+
+`run_multi.py` đánh vào `:8888` MẶC ĐỊNH — đổi bằng `--base-url http://host:port` hoặc env
+`BENCH_BASE_URL` khi cần trỏ nơi khác (vd server chạy port lạ tạm thời). URL rác → lỗi rõ ngay,
+không lặng lẽ rơi về default.
+
+**BR-01 (case phanh)**: chạy `python3 reset_bench_fixtures.py` (từ `bench/`, hoặc
+`uv run python3 ../bench/reset_bench_fixtures.py` từ `backend/`) TRƯỚC MỖI LẦN re-run — xoá
+`disbursements`/`approvals` của fixture `APPBENCH-*` + đưa application về lại `ready_to_disburse`.
+Idempotent (chạy lặp lại không lỗi).
+
+**Khách demo (mọi case xin-vay)**: CÙNG lệnh trên (`reset_bench_fixtures.py`) còn reset
+`assessments` của khách whitelist (`DEMO_CUSTOMERS`) về golden — chống Legal ghi đè lịch sử demo
+mỗi lần rerun (dump row TRƯỚC-khi-xoá vào `bench/scratchpad/`, đảo được). Chạy TRƯỚC bất kỳ case
+nào đụng khách trong whitelist (CR-01/LG-01/LG-02/XD-*/BR-01...), không chỉ riêng BR-01.
 
 ## Bộ đề (15 case — dispatch gọi "~14", đủ mọi category nêu tên)
 
@@ -84,7 +98,7 @@ TRAP-01/XD-01/XD-03 dùng dữ liệu chỉ có trên DB live (không tồn tạ
 
 ## Smoke đã chạy (bằng chứng harness SỐNG — 2 bên thật, Phase 1)
 
-### 1. `run_multi.py --case CR-01-floor` (hệ thật :8000, đội 2 task)
+### 1. `run_multi.py --case CR-01-floor` (hệ thật :8888, đội 2 task)
 - conv thật `8f7b875a-7781-449d-b749-06b1e6e80fef`, login `admin`, provider `claude-cli`/`sonnet`.
 - Chuỗi ĐÚNG D-52: MAIN dispatch Credit (một mình) → credit xong → dispatch Legal kèm bàn giao →
   tổng hợp present card + trả lời cuối. 152.7s, cost credit=$0.0299 + legal=$0.0343 (T16-1 cột
@@ -201,7 +215,7 @@ xem §Caveat #3) nhưng LÀM BẨN dữ liệu demo nếu chạy sát ngày trì
 
 `run_multi.py` KHÔNG tự đổi được DB (hit server sống, server cấu hình đâu thì DB đó — không có cờ
 per-request). Cách cô lập ĐÚNG (Phase 2, người vận hành quyết, không phải bench tự làm):
-- restart server `:8000` trỏ `DATABASE_URL` sang bản test/staging TRƯỚC khi chạy `--all`, rồi trả
+- restart server `:8888` (canonical D-74) trỏ `DATABASE_URL` sang bản test/staging TRƯỚC khi chạy `--all`, rồi trả
   lại `shb` sau khi xong (roundtrip có kế hoạch, không lẫn với giờ diễn), HOẶC
 - chấp nhận bẩn có kiểm soát: chạy Phase 2 SỚM (không sát giờ G), dọn `assessments` theo `conv_id`
   pattern `bench-%`/`BENCH %` sau khi xong (single dùng conv_id `bench-single-*`; multi dùng title
