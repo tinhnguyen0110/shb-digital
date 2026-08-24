@@ -749,10 +749,15 @@ def test_t24_1_unreadable_config_is_not_treated_as_bounds_invalid():
     `bounds_invalid` bản KHÁCH hứa mạnh hơn — "có nhân viên ngân hàng xem xét và phê duyệt", tức có
     NGƯỜI thật sự nhìn — và điều đó SAI ngay khi tầng-1 auto đang sống. DB chớp một nhịp mà cửa
     khách phát câu đó ra là hứa một điều ngân hàng không làm."""
+    # T25-3: `_live_policy` giờ ĐỊNH NGHĨA ở `customer_wording` và `build_customer_surface` gọi
+    # bản CỦA MODULE ĐÓ. `agent_surface` re-export nên `import` cũ vẫn chạy, nhưng **gán đè lên
+    # agent_surface KHÔNG còn tác dụng** — re-export giữ được đường IMPORT, không giữ được điểm
+    # MONKEYPATCH. Phải vá đúng nơi hàm được GỌI. (Assert bên dưới giữ nguyên 100%.)
     import app.mount.agent_surface as surf
+    import app.mount.customer_wording as cw
 
-    orig = surf._live_policy
-    surf._live_policy = lambda: None
+    orig = cw._live_policy
+    cw._live_policy = lambda: None
     try:
         out = build_customer_surface()
         first = out["guarantees"][0]["claim_vi"]
@@ -763,7 +768,7 @@ def test_t24_1_unreadable_config_is_not_treated_as_bounds_invalid():
         assert "luôn cần người duyệt" not in first, "placeholder tự phát ra đúng lời hứa vừa từ chối phát"
         assert out["wording_status"] == "pending_approval"
     finally:
-        surf._live_policy = orig
+        cw._live_policy = orig
 
 
 def test_t24_1_pending_state_text_exists_for_every_variant():
