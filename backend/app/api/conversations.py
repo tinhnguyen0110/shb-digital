@@ -24,6 +24,7 @@ class CreateConvBody(BaseModel):
     title: str = "Ca mới"
     provider: str | None = None  # D-45b (c) — tên provider (providers.yaml). null = server-default.
     model: str | None = None  # model string ("sonnet"/"glm-4.6"...). null = default.
+    surface: str | None = None  # T25-5: "full" (mặc định) | "embed" (widget nhúng). Xem _validate_surface.
 
 
 class ChatBody(BaseModel):
@@ -36,6 +37,10 @@ class PatchConvBody(BaseModel):
     title: str | None = None
     provider: str | None = None
     model: str | None = None
+    # T25-5: KHAI ra để TỪ CHỐI TƯỜNG MINH. Không khai thì pydantic lặng lẽ bỏ qua field lạ, và
+    # `{"surface":"embed"}` sẽ rơi vào nhánh `empty_patch` — client đọc "không có field nào để cập
+    # nhật" trong khi nó vừa gửi một field, rồi đi tìm bug ở chỗ khác.
+    surface: str | None = None
 
 
 def _validate_provider_model(provider: str | None, model: str | None, current_provider: str | None) -> None:
@@ -63,6 +68,37 @@ def _validate_provider_model(provider: str | None, model: str | None, current_pr
                 f"Model hợp lệ: {sorted(allowed)}." if allowed else "Xem GET /api/models.",
                 retryable=False,
             )
+
+
+# ── T25-5: BỀ MẶT ca ────────────────────────────────────────────────────────────────────────────
+# ⚠️ LUẬT PRESENTATION-ONLY (frontend nêu, lead chốt — ghi ở đây vì đây là nơi field ĐI VÀO hệ):
+# `surface` CHỈ điều khiển TRÌNH BÀY (system-prompt variant, câu chữ). **CẤM dùng nó để gate
+# quyền / chọn tool / bỏ qua check.** Lý do: field này do CLIENT khai — bất kỳ ai gọi API đều tự
+# đặt được. Cái gì lồng nhau về quyền thì server phải TỰ SUY từ role/token/scope, không bao giờ
+# từ một chuỗi client gửi lên. Ghi luật lúc này rẻ; ghi sau khi có người trót dùng nó làm cổng
+# quyền thì đắt.
+SURFACE_FULL = "full"
+SURFACE_EMBED = "embed"
+_SURFACES = {SURFACE_FULL, SURFACE_EMBED}
+
+
+def _validate_surface(surface: str | None) -> str:
+    """None → 'full' (mặc định, 0 đổi hành vi cho client cũ). Giá trị lạ → 400 4-field.
+
+    TỪ ĐIỂN HỮU HẠN, không phải "chuỗi gì cũng lưu": nhận bừa rồi lưu thì DB có giá trị rác và
+    lượt sau mới lộ — đúng lỗi POST-nhận-model-rác vừa vá ở T25-1, không lặp lại ngay trong cùng
+    một file."""
+    if surface is None:
+        return SURFACE_FULL
+    if surface not in _SURFACES:
+        raise ApiError(
+            400,
+            "bad_surface",
+            f"surface '{surface}' không hợp lệ.",
+            f"Dùng một trong: {sorted(_SURFACES)}.",
+            retryable=False,
+        )
+    return surface
 
 
 def _conv_is_running(conv: dict[str, Any]) -> bool:
@@ -98,19 +134,16 @@ async def create_conversation(body: CreateConvBody, claims: dict = Depends(requi
     """Create a conversation → 201. (Vietnamese detail below.)
 
     Tạo ca → Conversation (201). user_id từ JWT claims. provider/model optional (D-45b c)."""
-    # validate provider nếu truyền — fail LOUD (4-field) thay vì lưu provider sai → hang lúc chạy.
-    if body.provider:
-        from app.orch.providers import providers as _providers
-
-        if body.provider not in {p["name"] for p in _providers.public_view()}:
-            raise ApiError(
-                400,
-                "bad_provider",
-                f"provider '{body.provider}' không có trong cấu hình.",
-                "Xem GET /api/models để lấy tên provider hợp lệ.",
-                retryable=False,
-            )
-    conv = await store.create_conversation(claims["username"], body.title, body.provider, body.model)
+    # T25-1: CÙNG MỘT đường kiểm với PATCH — `_validate_provider_model`. Trước đây POST tự viết tay
+    # một bản kiểm CHỈ `provider` và BỎ QUÊN `model`, nên model rác lọt vào DB rồi mới chết ở lượt
+    # sau (~4s, lỗi hiện ra xa chỗ gây) trong khi PATCH cùng model đó trả 400 ngay — tạo lọt / sửa
+    # chặn, hai cửa nói hai luật. Cách chữa KHÔNG phải chép thêm vế `model` sang đây (thành 2 bản
+    # copy trôi khỏi nhau lần sau), mà là gọi chung một hàm.
+    # `current_provider=None` vì ca CHƯA tồn tại: model-only sẽ được kiểm theo `effective_default()`
+    # — đúng provider mà ca này thật sự sẽ chạy.
+    _validate_provider_model(body.provider, body.model, None)
+    surface = _validate_surface(body.surface)
+    conv = await store.create_conversation(claims["username"], body.title, body.provider, body.model, surface)
     return JSONResponse(status_code=201, content=conv)
 
 
@@ -149,6 +182,18 @@ async def patch_conversation(conv_id: str, body: PatchConvBody, claims: dict = D
     conv = await store.get_conversation(conv_id)
     if conv is None or not can_access_conv(conv, claims):
         raise ApiError(404, "not_found", f"Không có ca '{conv_id}'.", "Kiểm lại id ca.", retryable=False)
+    if body.surface is not None:
+        # Bề mặt là thuộc tính LÚC SINH của ca, không phải cấu hình đổi được giữa chừng: prompt đã
+        # dựng theo bề mặt cũ, lịch sử lượt trước đã nói theo bề mặt cũ. Cho đổi thì phải định nghĩa
+        # "ca nửa full nửa embed" nghĩa là gì — cấm thì không ai phải trả lời câu đó. FE không cần
+        # (widget luôn TẠO ca mới với surface='embed').
+        raise ApiError(
+            400,
+            "surface_immutable",
+            "Không đổi được bề mặt của ca đã tạo.",
+            "Tạo ca mới với surface mong muốn (widget nhúng tự làm việc này).",
+            retryable=False,
+        )
     if body.title is None and body.provider is None and body.model is None:
         raise ApiError(
             400, "empty_patch", "Không có field nào để cập nhật.", "Truyền title, provider hoặc model.", retryable=False

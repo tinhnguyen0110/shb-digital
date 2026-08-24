@@ -213,17 +213,17 @@ def _cleanup_orphans_sync(boot_time: datetime | None = None) -> int:
 
 # ── Conversation + Message (T1-3: render + persist) ─────────────────────────
 def _create_conversation_sync(
-    user_id: str, title: str, provider: str | None = None, model: str | None = None
+    user_id: str, title: str, provider: str | None = None, model: str | None = None, surface: str = "full"
 ) -> dict[str, Any]:
     """D-45b (c): lưu provider/model per-conv (null → server-default lúc chạy). Resume-consistency."""
     conn = psycopg2.connect(DATABASE_URL)
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
-                "INSERT INTO conversations (user_id, title, status, provider, model, created_at) "
-                "VALUES (%s, %s, 'idle', %s, %s, now()) "
-                "RETURNING id, user_id, title, status, sdk_session_id, provider, model, created_at",
-                (user_id, title, provider or None, model or None),
+                "INSERT INTO conversations (user_id, title, status, provider, model, surface, created_at) "
+                "VALUES (%s, %s, 'idle', %s, %s, %s, now()) "
+                "RETURNING id, user_id, title, status, sdk_session_id, provider, model, surface, created_at",
+                (user_id, title, provider or None, model or None, surface),
             )
             row = cur.fetchone()
         conn.commit()
@@ -241,6 +241,9 @@ def _conv_to_dict(row: dict[str, Any]) -> dict[str, Any]:
         "sdk_session_id": row.get("sdk_session_id"),
         "provider": row.get("provider"),  # D-45b (c) — null = server-default
         "model": row.get("model"),
+        # T25-5: bề mặt ca (full|embed). Cột NOT NULL DEFAULT 'full' nên KHÔNG cần `?? 'full'` ở
+        # bất kỳ đâu — chính là lý do chọn NOT NULL (xem migration e1a7f3c95d24).
+        "surface": row.get("surface"),
         "created_at": row["created_at"].isoformat() if row.get("created_at") else None,
     }
 
@@ -250,7 +253,7 @@ def _get_conversation_sync(conv_id: str) -> dict[str, Any] | None:
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
-                "SELECT id, user_id, title, status, sdk_session_id, provider, model, created_at "
+                "SELECT id, user_id, title, status, sdk_session_id, provider, model, surface, created_at "
                 "FROM conversations WHERE id::text=%s",
                 (conv_id,),
             )
@@ -265,7 +268,7 @@ def _list_conversations_sync(user_id: str) -> list[dict[str, Any]]:
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
-                "SELECT id, user_id, title, status, sdk_session_id, provider, model, created_at "
+                "SELECT id, user_id, title, status, sdk_session_id, provider, model, surface, created_at "
                 "FROM conversations WHERE user_id=%s ORDER BY created_at DESC",
                 (user_id,),
             )
@@ -280,7 +283,7 @@ def _list_all_conversations_sync() -> list[dict[str, Any]]:
     try:
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
-                "SELECT id, user_id, title, status, sdk_session_id, provider, model, created_at "
+                "SELECT id, user_id, title, status, sdk_session_id, provider, model, surface, created_at "
                 "FROM conversations ORDER BY created_at DESC"
             )
             return [_conv_to_dict(dict(r)) for r in cur.fetchall()]
@@ -322,7 +325,7 @@ def _update_conversation_sync(
         with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
             cur.execute(
                 f"UPDATE conversations SET {', '.join(sets)} WHERE id::text=%s "  # noqa: S608 — sets là literal cột, không phải input
-                "RETURNING id, user_id, title, status, sdk_session_id, provider, model, created_at",
+                "RETURNING id, user_id, title, status, sdk_session_id, provider, model, surface, created_at",
                 (*vals, conv_id),
             )
             row = cur.fetchone()
@@ -471,9 +474,9 @@ async def create_task(conv_id: str, role: str, title: str, brief: str) -> Task:
 
 
 async def create_conversation(
-    user_id: str, title: str, provider: str | None = None, model: str | None = None
+    user_id: str, title: str, provider: str | None = None, model: str | None = None, surface: str = "full"
 ) -> dict[str, Any]:
-    return await asyncio.to_thread(_create_conversation_sync, user_id, title, provider, model)
+    return await asyncio.to_thread(_create_conversation_sync, user_id, title, provider, model, surface)
 
 
 async def get_conversation(conv_id: str) -> dict[str, Any] | None:

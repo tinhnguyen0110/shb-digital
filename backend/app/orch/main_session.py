@@ -399,6 +399,34 @@ async def _resume_dispatch_guard(conv_id: str, event: str, data: dict) -> bool:
     return False
 
 
+# T25-8 — CHOKE POINT của mọi lỗi lượt đi ra client. Câu DUY NHẤT khách được đọc khi lượt hỏng.
+# Cùng khuôn `_component()` (app/api/ready.py): `detail` LUÔN là câu trung tính DO TA VIẾT, không
+# bao giờ là `str(exception)`.
+_TURN_ERROR_USER_MESSAGE = "Hệ thống gặp lỗi khi xử lý, anh/chị gửi lại tin nhắn để tiếp tục."
+
+
+def _safe_turn_error(detail: str | None, *, conv_id: str, where: str) -> str:
+    """Chuỗi kỹ thuật → LOG SERVER; client chỉ nhận câu trung tính.
+
+    Vì sao phải là một CHOKE POINT chứ không vá từng chỗ ném lỗi (tester T25-8): chuỗi lỗi ở đây
+    do TẦNG DƯỚI viết cho NGƯỜI VẬN HÀNH, không phải cho khách. Ca đo thật: bật ca
+    `local/qwen3:8b` → `providers.py` raise `"provider 'local' thiếu biến LOCAL_KEY trong
+    /home/<user>/.../.env — điền key rồi gọi lại (server reload .env mỗi lần spawn)"`. Trước T25-8
+    nguyên câu đó được bọc vào message `sender='system'` và trả qua API cho **khách** đọc: rò
+    đường dẫn tuyệt đối trên máy chủ, tên biến môi trường, và cả hướng dẫn vận hành. Nặng hơn rò
+    log vì đây là bề mặt KHÁCH.
+
+    Nó đi ngược đúng chuẩn hệ này đã tự đặt ở chỗ khác — `ready.py::_component` (detail trung
+    tính), `runtime_security` (không in giá trị bí mật), `providers.public_view` (chỉ `has_key`
+    true/false). Chuẩn đã có, chỉ đường này chưa theo.
+
+    Mọi lỗi lượt PHẢI đi qua đây: thêm nhánh lỗi mới mà quên gọi hàm này thì
+    `test_system_message_never_leaks_server_internals` sẽ không bắt được — nên khi thêm nhánh,
+    thêm luôn ca vào test đó."""
+    log.error("lượt main lỗi (%s) conv=%s: %s", where, conv_id, detail)
+    return _TURN_ERROR_USER_MESSAGE
+
+
 async def _turn_runner(conv_id: str, event: str, data: dict) -> None:
     """Nối handle_room_event → run_main_turn + SSE stream (T1-3). Vỏ đưa dữ kiện, não quyết (N1).
 
@@ -428,9 +456,11 @@ async def _turn_runner(conv_id: str, event: str, data: dict) -> None:
         result = await run_main_turn(conv_id, prompt, on_text=on_text)
         text = result["text"]
         if result["is_error"]:
-            # lỗi main trong lượt (is_error) — Gap2: message system + status failed
-            await store.add_message(conv_id, "system", text or "Lượt xử lý gặp lỗi.")
-            emit_chat_done(conv_id, turn_id, text)
+            # lỗi main trong lượt (is_error) — Gap2: message system + status failed.
+            # T25-8: chuỗi lỗi (SDK/provider) KHÔNG được ra client — xem `_safe_turn_error`.
+            safe = _safe_turn_error(text, conv_id=conv_id, where="is_error")
+            await store.add_message(conv_id, "system", safe)
+            emit_chat_done(conv_id, turn_id, safe)
             await store.set_conv_status(conv_id, "failed")
             emit_conversation_status(conv_id, "failed")
         else:
@@ -442,12 +472,11 @@ async def _turn_runner(conv_id: str, event: str, data: dict) -> None:
             await store.set_conv_status(conv_id, "idle")
             emit_conversation_status(conv_id, "idle")
     except Exception as e:  # noqa: BLE001 — lượt main nổ (SDK/provider): Gap1+Gap2, không chết im
-        import logging
-
-        logging.getLogger("orch.session").error("lượt main lỗi conv %s: %s", conv_id, e)
-        msg = f"Hệ thống gặp lỗi khi xử lý: {str(e)[:200]}. Anh/chị gửi lại tin nhắn để tiếp tục."
+        # T25-8: TRƯỚC đây dòng này nhét `str(e)[:200]` thẳng vào message khách đọc — chuỗi đó là
+        # lời nhắn viết cho NGƯỜI VẬN HÀNH (đường dẫn tuyệt đối `.env`, tên biến, cách sửa server).
+        msg = _safe_turn_error(str(e), conv_id=conv_id, where="exception")
         await store.add_message(conv_id, "system", msg)
-        emit_chat_done(conv_id, turn_id, "")  # Gap1: done dù rỗng → bubble FE không treo
+        emit_chat_done(conv_id, turn_id, msg)  # Gap1: luôn bắn done → bubble FE không treo
         await store.set_conv_status(conv_id, "failed")
         emit_conversation_status(conv_id, "failed")
 

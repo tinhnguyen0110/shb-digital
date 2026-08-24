@@ -62,6 +62,13 @@ _TIER2_AUTO_ENABLED_FALLBACK = False  # BẪY ③ — fail-closed tuyệt đối
 # import cũ không gãy (tests/bench), nhưng nó CHỈ còn là DEFAULT, không phải ngưỡng đang áp dụng.
 AUTO_APPROVE_THRESHOLD = 500_000_000  # VND — default cho `auto_approve_min_vnd`
 
+# T25-6b (D): điều kiện LOẠI VAY có được áp hay không — giá trị máy-đọc, đi kèm mọi verdict.
+# `skipped_no_source` KHÔNG phải lỗi: nó là sự thật về dữ liệu (đường `loan_id` không có nguồn
+# loại vay). Nhưng nó phải HIỆN HÌNH và ĐẾM ĐƯỢC, không được im lặng — xem
+# `sprints/proposal_loan_type_t25_6.md`.
+TYPE_CHECK_ENFORCED = "enforced"
+TYPE_CHECK_SKIPPED = "skipped_no_source"
+
 _TRUE_WORDS = {"true", "1", "yes", "y", "on", "t"}
 _FALSE_WORDS = {"false", "0", "no", "n", "off", "f", ""}
 
@@ -193,11 +200,17 @@ def latest_verdict(loan_id: str | None = None, application_id: str | None = None
                 cur.execute("SELECT owner_id FROM loans WHERE loan_id=%s", (loan_id,))
                 lrow = cur.fetchone()
                 owner_id = lrow["owner_id"] if lrow else None
-            if not owner_id and application_id:
+            # T25-6b phương án E: tra `applications` khi CÓ `application_id` — KHÔNG phụ thuộc việc
+            # `loan_id` đã resolve owner hay chưa. Trước đây điều kiện là `if not owner_id and
+            # application_id`, nên khi caller đưa CẢ HAI id thì `disburse_loan_type` vẫn None **dù
+            # loại vay đang nằm sẵn trong tầm tay** → điều kiện type bị bỏ qua trong khi mọi người
+            # tưởng đã kiểm. Hôm nay 0 phiếu thật gửi cả hai id (đo 24/8: 61 chỉ loan_id, 12 chỉ
+            # application_id) nên đây là THẮT CHẶT thuần, 0 đổi hành vi hiện hữu — vá lúc rẻ.
+            if application_id:
                 cur.execute("SELECT owner_id, loan_type FROM applications WHERE id=%s", (application_id,))
                 arow = cur.fetchone()
                 if arow:
-                    owner_id = arow["owner_id"]
+                    owner_id = owner_id or arow["owner_id"]
                     disburse_loan_type = arow["loan_type"]
             if not owner_id:
                 return None
@@ -211,6 +224,14 @@ def latest_verdict(loan_id: str | None = None, application_id: str | None = None
                 return None
             result = dict(arow)
             result["disburse_loan_type"] = disburse_loan_type
+            # T25-6b phương án D (proposal_loan_type_t25_6.md): điều kiện loại vay CÓ được áp hay
+            # KHÔNG phải hiện hình, không để người đọc suy ra từ việc ca này đi đường id nào.
+            # `enforced` ⟺ đúng điều kiện `_verdict_covers_amount` thật sự so type (cả hai phía xác
+            # định). Vì sao cần: đường `loan_id` (84% phiếu thật) KHÔNG có nguồn loại vay — `loans`
+            # thiếu cột và LAB seed cũng không có dữ liệu đó, nên bịa cột ra chỉ phủ 27% mà nhìn
+            # như phủ hết. Chưa siết được thì ít nhất phải NÓI RA là chưa siết, và đếm được.
+            both_sides_known = bool(arow.get("loan_type")) and bool(disburse_loan_type)
+            result["type_check"] = TYPE_CHECK_ENFORCED if both_sides_known else TYPE_CHECK_SKIPPED
             return result
     except psycopg2.Error as e:
         log.warning("đọc verdict assessment lỗi loan=%s app=%s (coi như không verdict): %s", loan_id, application_id, e)
@@ -291,10 +312,22 @@ def _tier2_auto_reason(verdict: dict[str, Any]) -> str:
     là chấp nhận rủi ro đã biết, nên mỗi lần nó THẬT SỰ mở cổng phải để lại VẾT trong
     `approvals.reason`: nói rõ auto tầng-2 đang BẬT THEO CẤU HÌNH (không phải hành vi mặc định) +
     id assessment đã dùng. Người đọc audit sau này thấy được chính sách lúc đó mở tới đâu, không
-    phải tự suy từ ngày tháng."""
+    phải tự suy từ ngày tháng.
+
+    T25-6b (D): câu cũ nói "phủ đủ số tiền/**loại vay** đang giải ngân" cho MỌI ca — nhưng điều
+    kiện loại vay chỉ được áp khi cả hai phía xác định, và đường `loan_id` (84% phiếu thật) KHÔNG
+    có nguồn loại vay. Tức phiếu tự khẳng định đã đối chiếu một thứ nó KHÔNG đối chiếu — đúng họ
+    lỗi H1 đã sửa ở tờ khai khách (D-129) và tờ khai admin (D-139), lần này nằm trong VẾT KIỂM
+    TOÁN, chỗ nặng nhất. Giờ câu chữ bám `type_check` thật."""
+    if verdict.get("type_check") == TYPE_CHECK_ENFORCED:
+        covers = "phủ đủ số tiền VÀ đúng loại vay đang giải ngân"
+    else:
+        covers = (
+            "phủ đủ số tiền đang giải ngân; KHÔNG đối chiếu được loại vay (đường giải ngân này không có nguồn loại vay)"
+        )
     return (
-        f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible, phủ đủ số "
-        f"tiền/loại vay đang giải ngân). TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình "
+        f"Hồ sơ XANH — assessment #{verdict['id']} (lane green, auto_approve_eligible, {covers}). "
+        f"TỰ ĐỘNG TẦNG-2 ĐANG BẬT theo cấu hình "
         f"(assumptions.tier2_auto_enabled=true){_age_suffix(verdict)}"
     )
 

@@ -106,6 +106,11 @@ def _machine_view(payload: dict[str, Any]) -> dict[str, Any]:
         "machine_amount_vnd": amount_vnd,
         # LUẬT 3 — phạm vi khớp verdict, ghi thẳng vào dữ liệu.
         "verdict_scope": "owner" if verdict else None,
+        # T25-6b (D): điều kiện LOẠI VAY có được áp cho ca này không. `skipped_no_source` không
+        # phải lỗi — là sự thật về dữ liệu (đường `loan_id` không có nguồn loại vay). Ghi vào sổ
+        # để ĐẾM ĐƯỢC tỉ lệ bị bỏ qua; con số đó mới là căn cứ phán "có đáng thêm cột loans.
+        # loan_type không" (xem sprints/proposal_loan_type_t25_6.md — backfill chỉ phủ 27%).
+        "type_check": (verdict or {}).get("type_check"),
     }
 
 
@@ -118,11 +123,12 @@ def _insert(row: dict[str, Any]) -> str | None:
             cur.execute(
                 "INSERT INTO shadow_reviews ("
                 "approval_id, conv_id, action, application_id, loan_id, subject_kind, "
-                "machine_lane, machine_verdict_id, machine_amount_vnd, machine_reason, verdict_scope, "
+                "machine_lane, machine_verdict_id, machine_amount_vnd, machine_reason, verdict_scope, type_check, "
                 "human_decision, decided_by, source"
                 ") VALUES (%(approval_id)s, %(conv_id)s, %(action)s, %(application_id)s, %(loan_id)s, "
                 "%(subject_kind)s, %(machine_lane)s, %(machine_verdict_id)s, %(machine_amount_vnd)s, "
-                "%(machine_reason)s, %(verdict_scope)s, %(human_decision)s, %(decided_by)s, %(source)s) "
+                "%(machine_reason)s, %(verdict_scope)s, %(type_check)s, %(human_decision)s, "
+                "%(decided_by)s, %(source)s) "
                 "RETURNING id",
                 row,
             )

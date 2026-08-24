@@ -113,6 +113,59 @@ def _turn_signal(conv_id: str) -> tuple[int, int]:
         return (0, 0)
 
 
+# ── T25-5: BỀ MẶT ca → MỘT đoạn điều kiện trong prompt ─────────────────────────────────────────
+# Quan sát S24: trợ lý trong widget nhúng mời khách "xem tờ trình trên canvas" — bề mặt đó KHÔNG
+# CÓ canvas. Hứa thứ không tồn tại (họ D-128), và nguồn là PROMPT chứ không phải code, nên chữa
+# cũng phải ở prompt.
+#
+# ⚠️ CHỈ THÊM khi surface='embed'. Ca 'full' giữ prompt **byte-for-byte như cũ** — bench/đối chứng
+# không được lệch vì một tính năng chỉ liên quan tới widget. Cùng kỷ luật `_case_findings_block`
+# (conv chưa có gì → trả "" → skill nguyên vẹn): khối tự lo việc im lặng, KHÔNG thêm cờ bật/tắt.
+#
+# ⚠️ Và nhắc lại luật ở `app/api/conversations.py`: `surface` CHỈ đổi CÁCH TRÌNH BÀY. Không bao giờ
+# được dùng để mở/khoá quyền hay tool — nó là chuỗi CLIENT khai.
+SURFACE_EMBED = "embed"
+
+_EMBED_SURFACE_CLAUSE = (
+    "bề mặt: widget nhúng — KHÔNG có canvas, KHÔNG có bảng việc, khách chỉ thấy khung chat này. "
+    "Trình bày TRỌN VẸN kết quả ngay trong lời nhắn (số liệu, các bước, kết luận). TUYỆT ĐỐI "
+    "không mời khách 'xem trên canvas'/'xem bảng việc'/'xem tab bên cạnh' — những thứ đó không "
+    "tồn tại ở đây, mời xem là chỉ khách tới chỗ trống."
+)
+
+
+def surface_prompt_suffix(surface: str | None) -> str:
+    """Đoạn điều kiện cho bề mặt. `full`/None/giá trị lạ → `""` (prompt cũ nguyên vẹn).
+
+    Giá trị lạ cũng về "" chứ không nổ: `surface` đã được validate ở cửa API (`_validate_surface`,
+    từ điển hữu hạn), nên tới đây mà lạ nghĩa là dữ liệu cũ/ca ngoại lệ — im lặng giữ hành vi mặc
+    định là đúng, làm sập lượt chat của khách vì một chuỗi lạ thì không."""
+    return f"\n{_EMBED_SURFACE_CLAUSE}" if surface == SURFACE_EMBED else ""
+
+
+def _conv_surface(conv_id: str) -> str | None:
+    """Bề mặt của ca — đọc DB MỖI LẦN dựng prompt (cùng khuôn D-86 `_runtime_context_block`: dữ
+    kiện phiên đọc tươi, KHÔNG cache). DB lỗi/ca lạ → `None` → coi như 'full' → prompt cũ nguyên
+    vẹn: một lượt chat KHÔNG được chết vì không tra nổi một chuỗi trình bày."""
+    import psycopg2
+
+    from app.db.config import DATABASE_URL
+
+    try:
+        conn = psycopg2.connect(DATABASE_URL)
+    except psycopg2.Error:
+        return None
+    try:
+        with conn.cursor() as cur:
+            cur.execute("SELECT surface FROM conversations WHERE id::text=%s", (conv_id,))
+            row = cur.fetchone()
+            return row[0] if row else None
+    except psycopg2.Error:
+        return None
+    finally:
+        conn.close()
+
+
 def _runtime_context_block(conv_id: str, resume: str | None) -> str:
     """D-86 (adapt fulfill-app/backend-v3 `<runtime_context>`): bọc DỮ KIỆN PHIÊN NÀY trong thẻ
     riêng, tách khỏi LUẬT CHUNG (MAIN_SKILL trần) — model phân biệt "áp cho lượt này" vs "áp mọi
@@ -138,6 +191,7 @@ def _runtime_context_block(conv_id: str, resume: str | None) -> str:
         )
     if customer:
         body += "\n" + customer.strip()
+    body += surface_prompt_suffix(_conv_surface(conv_id))  # T25-5 — "" cho ca 'full' (mặc định)
     return f"\n\n<runtime_context>\n{body}\n</runtime_context>"
 
 
