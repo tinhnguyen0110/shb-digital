@@ -1,5 +1,10 @@
 # Sprint hiện hành
 
+**Sprint 27 — ĐANG CHẠY** (kickoff 25/8 ~02:25, cron). Embed trưởng thành + demo-sẵn-sàng: tách
+types.ts · per-root config (phase 3a) · cảnh báo ca-lệch-surface · demo_preflight.py (runbook A
+thành 1 lệnh) · tổng duyệt 2 trạng thái. Plan: plan_sprint_27.md.
+
+
 **Sprint 26 — ĐÓNG** (25/8 ~02:10). Chuông cửa không ống dẫn: doorbell 5-field-không-PII e2e 5/5
 (D-152) · Tower ô shadow (3 nhánh không gộp) · agent_surface 4 module ≤400 WAIVER GỠ (D-153) ·
 redact hướng-fail-đảo sau 1 vòng FAIL-FIXED trong gate (D-154/155). **BE 833/16/0 · FE 440.**
