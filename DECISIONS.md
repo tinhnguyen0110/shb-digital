@@ -11,6 +11,30 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-107 · SERVER-LEASE cho `:8888` — mở rộng single-writer D-106 sang tài nguyên server;
+  án run3-CR-01 chết vì reload** — Sự cố (24/8, tester phát hiện + báo ĐÚNG luật D-74 "ai đang
+  sửa → HỎI, không tự suy"): run3 CR-01 mất 602s, MAIN follow-up turn bị `--reload` CẮT GIỮA
+  CHỪNG khi backend-2 save `app/auth/otp.py` (T19-1) — task chết câm, 0 lỗi phía model, conv
+  "settled giả". GIẢI ÁN: không có intruder — backend-2 làm ĐÚNG dispatch. **Gốc là LỖI ĐIỀU PHỐI
+  CỦA ARCHITECT**: kickoff S19 + dispatch T19-1 (code trên server --reload) TRONG KHI biết tester
+  chưa nộp CR-01×3 — lần thứ 2 trong ngày architect vi phạm họ luật "đừng đổi nền dưới chân người
+  đang đo" (lần 1: idempotent-check trên shb). Câu "server rảnh" của tester trước đó là rảnh-cho-
+  việc-BENCH, bị hiểu thành rảnh-hẳn — lời-dặn mơ hồ đúng kiểu bệnh cũ. LUẬT MỚI (lead đề,
+  backend-2/tester đồng thuận, architect chốt dạng cuối): **trạng thái "ai đang cầm :8888" nằm ở
+  MỘT chỗ = architect** (cùng chỗ với hàng đợi lệnh D-106). (1) Phép đo sống trên server (tester
+  khai báo trước khi chạy — kênh D-106 sẵn) ⟺ implementer KHÔNG save file vào `backend/app/**`
+  hay `roles/**` (các path --reload watch) — làm nháp ngoài cây hoặc chờ; (2) chiều ngược: đo
+  lường không bắt đầu khi implementer đang phiên sửa nóng; (3) mọi câu "rảnh" phải nói RÕ
+  rảnh-cho-việc-gì; (4) đường khẩn: cần save gấp khi có phép đo sống → hỏi architect, architect
+  hoãn một trong hai — không ai tự phán "chắc không sao". Kết quả vận hành: run3 INVALID (không
+  vào mode-data) · run2 phụ chứng 1 card encode lỗi ("ʈ/ʇ" giữa tiếng Việt) cùng khung giờ
+  reload-storm — ghi nhận, chưa điều tra · **CR-01×3 ĐÓNG với n=2 valid, KHÔNG chạy bù**
+  (mục đích "dữ liệu thêm" D-104/D-106 đã đủ, caveat n-nhỏ bắt buộc kèm) · debris #224 (C012) —
+  reset_bench_fixtures xử ở lần chạy trước phép đo kế, không chạy giữa chừng. **Finding nghiệp
+  vụ kèm (run2, cho hồ sơ resolver): sub-mode D2 "tự-GÁN default purpose_code='consumer' không
+  tra wiki không hỏi"** — khác D1 đi-thẳng-có-căn-cứ; lead đánh giá D2 là kiểu NGUY NHẤT về tuân
+  thủ (tự quyết không nguồn); resolver design phải phân biệt D1/D2. — Đổi: lease làm chậm quá →
+  xét lịch xen kẽ cố định (giờ đo / giờ code) hoặc server đo riêng — chưa cần bây giờ.
 - **D-106 · SINGLE-WRITER cho hàng đợi tester — lệnh đo/việc chỉ đi qua MỘT kênh (architect)**
   — 4 vụ lệnh-chéo trong 1 ngày (24/8: thứ tự CR-01-trước/sau T18-3 · hủy/giữ CR-01×3 ×2 vòng ·
   hoãn/rút-hoãn) cùng MỘT gốc: 2 nguồn lệnh (lead + architect) ghi vào 1 hàng đợi (tester) —
