@@ -91,6 +91,8 @@ APP09 gaps=0 thật và verify trên UI. Sổ không phình.)
    Chốt TRƯỚC vòng đo cuối (sửa verdict.py làm trôi số).
 3. **SẾP QUYẾT backup LAB** (62MB lịch sử train, 1 ổ đĩa, 0 remote) + 3 file untracked
    (`demo/*.mp4`, `frontend/vercel.json`) giữ hay bỏ.
-4. Backlog kỹ thuật: tách `types.ts` (457 LOC, sau khi hết đợt) · đa dạng hoá seed
+4. Backlog kỹ thuật (bổ sung hậu-gate 24/8 tối): làm sạch hiển thị khi phần tử
+   `roles_failed_names` không phải string (ca (e) tester — wart dấu-phẩy-cụt, sai về phía BÁO
+   ĐỘNG nên chấp nhận được, ưu tiên THẤP NHẤT) · tách `types.ts` (457 LOC, sau khi hết đợt) · đa dạng hoá seed
    `interaction_notes` (76 mẫu lặp/2215) · shadow_reviews (TÁCH tx duyệt) · Embed SDK
    (ưu tiên cao của sếp — cần kickoff S24) · vá Canvas.tsx jsdom.
