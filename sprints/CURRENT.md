@@ -1,5 +1,11 @@
 # Sprint hiện hành
 
+**Sprint 28 — ĐANG CHẠY** (kickoff 25/8, lệnh sếp: polish UI/UX · gap PR-9 · audit hệ thống ·
+performance). Phase 1 khảo sát song song (UIUX-FINDINGS / AUDIT-GAPS / PERF-BASELINE) → phase 2
+fix theo findings. Gap PR-9 đã rà: còn de-jargon (gộp quét UI) · case-phút (gộp perf) ·
+prompt-catalog-GATED (chờ sếp gật design-first). Plan: plan_sprint_28.md.
+
+
 **Sprint 27 — ĐÓNG** (25/8 ~04:15). Embed trưởng thành: per-root config (nợ S25 trả) + types.ts
 (nợ S23 trả) + cảnh báo lệch-surface + demo_preflight 13 mục + xử blocker OTP-env (D-157: chụp
 /proc trước kill). **BE 835/16/0 · FE 445.** Commit 29916dd→{{docs}}. **HẾT backlog tự-quyết —
