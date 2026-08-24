@@ -9,7 +9,11 @@ import os
 
 # JWT: HS256, secret từ env. Default CHỈ cho dev/demo on-premise (1 lệnh compose) — PROD thật
 # đặt JWT_SECRET qua env. Không commit secret thật (D-12 .env gitignored).
-JWT_SECRET = os.environ.get("JWT_SECRET", "shb-digital-dev-secret-change-in-prod")
+# `_DEFAULT_JWT_SECRET` tách hằng riêng để `app/runtime_security.py` so được "secret có còn là
+# default không" mà KHÔNG chép lại chuỗi lần hai (chép = mai đổi default ở đây thì boot-check
+# lặng lẽ hết tác dụng — đúng lớp lỗi 2-nguồn-sự-thật).
+_DEFAULT_JWT_SECRET = "shb-digital-dev-secret-change-in-prod"
+JWT_SECRET = os.environ.get("JWT_SECRET", _DEFAULT_JWT_SECRET)
 JWT_ALG = "HS256"
 JWT_TTL_SECONDS = int(os.environ.get("JWT_TTL_SECONDS", str(12 * 3600)))  # 12h ca làm việc
 
