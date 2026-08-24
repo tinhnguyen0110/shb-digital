@@ -4,6 +4,51 @@ Dựng model chạy **ngay trên hạ tầng ngân hàng** để phục vụ lu�
 hội thoại khách hàng, dư nợ, hồ sơ tín dụng **không rời máy** — không gọi ra API bên ngoài.
 Đây là đường demo phụ bên cạnh các provider cloud (D-45), không phải đường chính.
 
+---
+
+## 🚨 SAU KHI REBOOT MÁY M1 — CHẠY ĐÚNG LỆNH NÀY
+
+**Triệu chứng hỏng câm:** Ollama vẫn chạy, healthcheck vẫn xanh, model vẫn trả lời — nhưng
+context rơi về mặc định 4096, prompt dài bị **cắt lặng không báo lỗi**. Agent nhận tool schema
+rỗng, trả lời rỗng hoặc lan man. **Model trả rỗng / agent nói thiếu thông tin → nghi ctx TRƯỚC,
+đừng nghi model.** Đây không phải giả thuyết — đã gây fail thật 3/3 smoke SDK ngày 24/08/2026
+(input_tokens báo 2050 dù prompt 34KB), mất nửa buổi mới root-cause ra (D-112).
+
+### 1. Lệnh dựng lại (copy nguyên văn)
+
+```bash
+pkill -f "ollama serve" 2>/dev/null; sleep 2
+OLLAMA_HOST=0.0.0.0:11434 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_CONTEXT_LENGTH=65536 OLLAMA_KEEP_ALIVE=30m nohup ollama serve > /tmp/ollama-shb.log 2>&1 &
+```
+
+### 2. Kiểm tra 5 giây — ctx đã ăn chưa
+
+```bash
+# Xem model đã ghim per-model chưa (num_ctx phải xuất hiện trong "parameters")
+curl -s localhost:11434/api/show -d '{"model":"ornith-9b-shb"}' | grep -A2 parameters
+curl -s localhost:11434/api/show -d '{"model":"qwen3.8-27b-shb"}' | grep -A2 parameters
+
+# Bắn prompt lớn thật, đọc prompt_eval_count ngược lại — PHẢI khớp độ dài prompt thật,
+# KHÔNG được là một con số nhỏ cố định (dấu hiệu cắt lặng). Dùng Python cho chắc quote:
+python3 -c '
+import json, subprocess
+prompt = ("x " * 5000) + "nhắc lại: OK"
+payload = json.dumps({"model":"ornith-9b-shb","stream":False,"think":False,
+                       "messages":[{"role":"user","content":prompt}]})
+r = subprocess.run(["curl","-s","localhost:11434/api/chat","-d",payload],capture_output=True,text=True,timeout=120)
+d = json.loads(r.stdout)
+print("prompt_eval_count:", d.get("prompt_eval_count"))
+'
+# ĐÃ VERIFY 24/08/2026: máy đúng cấu hình trả prompt_eval_count=5074 (khớp ~5000 từ gửi vào).
+# Nếu chỉ vài trăm/vài nghìn bất thường thấp → context ĐANG bị cắt, quay lại bước 1.
+```
+
+⚠️ Lệnh trên KHÔNG sống qua reboot tiếp theo — đây là vá tạm bằng tay. LaunchAgent tự khởi động
+đúng cấu hình đang chờ duyệt (xem mục cuối README) — khi có rồi, mục này chỉ còn giá trị dạy
+cách nhận diện triệu chứng, không cần chạy lệnh tay nữa.
+
+---
+
 ## Vì sao KHÔNG cần gateway dịch
 
 SDK của hệ nói giọng Anthropic. Ollama (≥0.12) phục vụ sẵn `/v1/messages` **đúng giọng
