@@ -60,7 +60,7 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
         <span className="ws__brand">Digital Expert Guild</span>
         <span className="ws__subtitle">Workspace · BANK Digital</span>
         <div className="ws__spacer" />
-        {USE_MOCK_API && <span className="ws__mockflag" title="VITE_USE_MOCK_API != false — dữ liệu mock, chưa nối backend thật">● MOCK API</span>}
+        {USE_MOCK_API && <span className="ws__mockflag" title="VITE_USE_MOCK_API=true (hoặc mặc định lúc chạy test) — dữ liệu mock, chưa nối backend thật">● MOCK API</span>}
         <span className="ws__user">{user.username} · {ROLE_LABEL_USER[user.role]}</span>
         <ThemeToggle />
         <NotificationBell enabled={user.role === 'customer'} onOpenConv={openConversation} />

@@ -1,8 +1,10 @@
-// api/mock.ts — mock server-shape đúng contract T1-3 Exports, TẮT ĐƯỢC bằng env
-// VITE_USE_MOCK_API=false (mặc định true khi backend chưa sẵn — mọi báo cáo khai trạng thái cờ).
+// api/mock.ts — mock server-shape đúng contract T1-3 Exports, BẬT/TẮT bằng env
+// VITE_USE_MOCK_API (T22-4: env tường minh thắng; không set → theo MODE — `test` mặc định
+// mock BẬT, `development`/`production` mặc định TẮT — mọi báo cáo khai trạng thái cờ).
 // Mô phỏng: tạo ca → gõ câu hỏi chứa "C001"/"DSCR" → main "dispatch" task credit → task done
 // kèm DSCR=3.709 có nguồn → main stream câu trả lời tổng hợp qua chat.delta.
-// Đây LÀ đường dây thay cho backend thật — swap: đổi VITE_USE_MOCK_API=false, không đụng UI.
+// Đây LÀ đường dây thay cho backend thật — swap: đổi VITE_USE_MOCK_API=true để bật mock lúc dev
+// (mặc định giờ là API thật), không đụng UI.
 
 import type {
   ApprovalRow,

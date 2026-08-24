@@ -1,6 +1,12 @@
-// api/index.ts — cổng duy nhất app dùng để nói chuyện với "backend". Cờ VITE_USE_MOCK_API
-// chọn mock hay REST thật — MẶC ĐỊNH mock (bật) khi backend T1-3 chưa sẵn. Đặt
-// VITE_USE_MOCK_API=false trong .env (hoặc export trước khi `npm run dev`) để ráp API thật.
+// api/index.ts — cổng duy nhất app dùng để nói chuyện với "backend". Cờ VITE_USE_MOCK_API chọn
+// mock hay REST thật — env TƯỜNG MINH luôn thắng ('true'/'false', 2 chiều); KHÔNG set (rỗng/
+// undefined) → quyết theo MODE: `test` dùng mock (336 test giữ nguyên, không cần spy mọi
+// method), `development`/`production` bắn API THẬT (T22-4 — trước đây mock là mặc định của
+// MỌI mode kể cả `npm run dev` trần, đúng bẫy đã ăn cả team-lead lẫn architect, D-74).
+// Giá trị lạ không phải đúng-literal 'true'/'false' (vd 'TRUE'/'1'/rác) → coi như false (KHÔNG
+// văng, KHÔNG rơi về nhánh MODE — người đã set gì đó thì tôn trọng ý "không phải true" của họ).
+// Đặt VITE_USE_MOCK_API=true trong .env (hoặc export trước khi `npm run dev`) để bật mock dev;
+// =false trước `npm run test` để test bắn API thật (đường cho e2e sau này).
 // Mọi report/log PHẢI khai trạng thái cờ này (CLAUDE.md nghề FE — mock sau CỜ ENV tắt-được).
 
 import { apiClient, ApiRequestError } from './client';
@@ -8,7 +14,11 @@ import { createMockEventSource, mockBackend, type MinimalEventSource } from './m
 import type { ApprovalRow, Assessment, AuditRow, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, StatsResponse, StatsWindow } from '../types';
 
 // True when the app talks to the in-memory mock backend instead of the real REST API.
-export const USE_MOCK_API = import.meta.env.VITE_USE_MOCK_API !== 'false';
+const rawMockFlag = import.meta.env.VITE_USE_MOCK_API;
+export const USE_MOCK_API =
+  rawMockFlag != null && rawMockFlag !== ''
+    ? rawMockFlag === 'true'
+    : import.meta.env.MODE === 'test';
 
 // Backend surface the app depends on — one implementation for mock, one for real REST.
 export interface ConversationApi {
