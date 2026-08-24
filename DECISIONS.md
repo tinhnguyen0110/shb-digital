@@ -11,6 +11,22 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-104 · HỦY CR-01 ×3 + TRAP-03 ×3; CR-01 chốt nhãn (b) hẳn; purpose-resolver vào backlog
+  chờ sếp xếp** — hai loạt rerun này sinh ra (D-99) để trả lời "flaky vs regression" cho 2 lệch
+  spot-check S17. Câu hỏi đã có lời đáp HỘI TỤ từ bằng chứng rẻ hơn: TRAP-03 = (b) delta bề-mặt-
+  tool D-84 (đã chốt trong errata); CR-01 = cùng họ với hiện tượng lặp 5+ lần trong 9 mẫu T18-4
+  (nút purpose_code lúc tự tra wiki tự quyết — C016, lúc dừng hỏi người — C014/C015/C022/C023/
+  C024/C001) + C009 phản chứng "mismatch+block→dừng" + SKILL luật #3 TỰ ghi nhận non-determinism
+  này. Block có mặt hay không KHÔNG quyết định việc dừng — đồng xu nằm ở nút purpose. Chạy thêm
+  6 conv chỉ tinh chỉnh ước lượng tỉ-lệ, không đổi nhãn → HỦY (architect đồng ý, rút đề nghị
+  giữ-CR-01 trước đó của chính mình). CR-01 chốt **(b)**: non-determinism hành-vi-nền có hồ sơ,
+  KHÔNG phải regression của S18 hay SKILL-drift đơn lẻ. **Backlog cho sếp xếp thứ tự (có thể
+  đáng chen trước S20): purpose-RESOLVER TẤT ĐỊNH ở tầng tool/vỏ** — mã hoá purpose từ text
+  input một cách deterministic, chỉ hỏi người khi resolver trả ambiguous THẬT — cơ-chế-thay-
+  lời-dặn cho đúng nút thống trị (một mình nó: gây CR-01 lệch + che phép đo 3 vòng T18-4 + là
+  lớp lỗi luật-#3-lời-dặn không trị nổi). CHƯA build, chưa chốt hướng (một hướng đụng LAB —
+  LAB-first). — Đổi: sửa purpose-resolution xong thì bench lại CR-01 (điều kiện xét lại chuyển
+  từ "chạy ×3" sang đây); sếp xếp thứ tự resolver vs S19/S20.
 - **D-103 · S18 đóng "SHIPPED — hành vi KHÔNG CHỨNG MINH ĐƯỢC"; khối case_findings GIỮ ON**
   — T18-4 qua 3 vòng cô lập (quỹ đạo đầy đủ: 0/3 brief-trống = datum kỷ-luật-identity · round 2:
   2 void + 1/1 tới-điểm-đo dùng đúng · round 3: 0/3 valid, confound mới → DỪNG theo luật chốt
@@ -86,6 +102,9 @@
   chủ ý; TRAP-03-single = D-84 thêm tool mới đổi đường đi, an toàn giữ) + 1 lệch 2-ứng-viên chờ
   T18-4 phân xử (CR-01-multi: SKILL luật #3 vs S18-live-qua-reload). Sổ đóng:
   `sprints/end_sprint_17.md` + errata: `bench/REPORT.md` §ERRATA — REPORT mang đi trình PHẢI kèm.
+  **CẬP NHẬT 24/8 (D-104):** CR-01 ×3 + TRAP-03 ×3 HỦY — lời đáp hội tụ từ T18-4 (9 mẫu) +
+  C009 + D-84; CR-01 chốt (b). Điều kiện xét lại của waiver đổi thành: sửa purpose-resolution
+  → bench lại CR-01.
 - **D-98 · Bịt fail-open tầng-2: verdict PHẢI phủ số tiền + loại vay đang giải ngân — lead
   decide-and-log (đảo được, sếp override được), staleness CHƯA xét** — nợ architect ghi nhận sau
   review D-90/D-91 (commit `bfe8a03`): `latest_verdict` match assessment theo owner MỚI NHẤT, bỏ

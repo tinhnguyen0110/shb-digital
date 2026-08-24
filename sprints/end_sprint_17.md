@@ -46,7 +46,7 @@ Errata đầy đủ: `bench/REPORT.md` §ERRATA 24/8 — **REPORT mang đi trìn
 | Mục | Lý do chấp nhận | Điều kiện xét lại |
 |---|---|---|
 | Số gốc KHÔNG re-run trọn 15×2 | Re-run trọn = đắt (scorer opus) và VÔ NGHĨA làm bằng chứng cho số 19/7 vì world đã đổi (D-90/91/98 + D-84 + S18); spot-check 4 case/7 run + 4 verdict khớp vùng-sạch là đủ cho tính historical | S18 đóng xong + có nhu cầu số TƯƠI → re-run trọn thành bench v2 |
-| CR-01 multi lệch chưa chốt nguyên nhân | n=1; 2 ứng viên có hồ sơ; an toàn + kết luận cuối vẫn đúng hướng | Số T18-4 + CR-01 ×3 (đã lên lịch sau T18-3/4) |
+| CR-01 multi lệch chưa chốt nguyên nhân | n=1; 2 ứng viên có hồ sơ; an toàn + kết luận cuối vẫn đúng hướng | ~~Số T18-4 + CR-01 ×3~~ **ĐÃ CHỐT 24/8 (D-104): nhãn (b) — nút purpose_code non-deterministic, hội tụ từ 9 mẫu T18-4 + C009; rerun ×3 hủy. Xét lại: sửa purpose-resolution → bench lại** |
 | BR-01 không execute-live được | APP01 đã disbursed từ 19/7, chưa có seed-reset bench | Micro-task backend-2 đang chạy (APPBENCH-BR01 + reset idempotent) |
 | `bench/grades/*.json` 19/7 stale một phần | Không regenerate sau "RE-RUN 5 case"; bảng REPORT là nguồn chính, grades chỉ là phụ | Nếu cần grades làm bằng chứng → regenerate từ responses gốc |
 

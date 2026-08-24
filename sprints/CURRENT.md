@@ -92,8 +92,7 @@ không cắn ổn định → backlog cơ-chế-thay-lời-dặn. Sổ: `end_spr
 
 **Hàng đợi:** **S19 auth OTP** (kickoff khi backend-2 xong micro-task bench) · micro-task bench
 backend-2 (4 việc: base-url · APPBENCH-BR01 · seed-reset · reset-assessments quy-tắc C0xx, đang
-chạy — lần chạy thật đầu = test cơ chế trên mìn #217/#220) · CR-01 ×3 (cam kết D-99, khung đọc
-mới: cùng họ purpose-gate) + TRAP-03 ×3 (đề nghị cắt — đã giải thích bằng D-84, chờ lead) ·
+chạy — lần chạy thật đầu = test cơ chế trên mìn #217/#220) · ~~CR-01/TRAP-03 ×3~~ HỦY (D-104 — lời đáp hội tụ; CR-01 chốt (b)) · **purpose-RESOLVER tất định** (backlog nóng, sếp xếp — có thể chen trước S20) ·
 **backlog S18**: purpose_code cơ-chế + cách trình bày khối + đo lại T18-4 1-round · S20 per-role
 routing (plan DRAFT, D-102) · staleness + `reason` nhánh human (D-96/D-98) · hai sổ (D-97) ·
 "MAIN trả thẳng ca đơn-phòng?" (chờ người) · rebuild chót panel-phải · B-05 + t9go1 chờ gu user.
