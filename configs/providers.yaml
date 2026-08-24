@@ -51,6 +51,22 @@ providers:
     sub_model: qwen3:8b   # sub KHÔNG dùng alias haiku (Ollama không map tên claude)
     note: "model local qua Ollama — on-prem/chủ quyền dữ liệu; cost_usd KHÔNG TIN"
 
+  - name: m1
+    # Ollama on-prem trên máy m1 QUA TAILNET (user cấp 24/8) — architect tự test cùng ngày:
+    # /v1/messages giọng Anthropic PASS (thinking+text+usage) · TOOL-USE PASS (stop_reason=
+    # tool_use, args đúng schema) · ornith:9b warm ~4s/câu · qwen3.8-27b-shb warm ~21s/147tok
+    # (~7 tok/s), cold-swap model 15GB ~110s → GHIM 1 model/phiên demo, đừng mix model trên
+    # cùng box. Model NGHĨ TRƯỚC (thinking) → max_tokens hẹp = content rỗng trông-như-hỏng;
+    # SDK để max_tokens rộng sẵn, không cần chỉnh. Không xác thực (tailnet tin cậy) — M1_KEY
+    # trong .env là chuỗi bất kỳ (Ollama không kiểm, registry đòi biến tồn tại).
+    base_url: http://100.101.124.18:11434
+    api_key: ${M1_KEY}
+    # models[0] = FE pre-select: ornith 9B nhanh nhất (~4s) hợp demo tương tác;
+    # qwen3.8-27b-shb = bản fine-tune SHB, chất hơn nhưng ~7 tok/s — chọn chỗ cần chất.
+    models: ["ornith:9b-q8_0", qwen3.8-27b-shb, "qwen3.8:27b", "qwen3:8b"]
+    sub_model: ornith:9b-q8_0   # sub KHÔNG dùng alias haiku (Ollama không map tên claude)
+    note: "Ollama on-prem m1 (tailnet) — chủ quyền dữ liệu, có fine-tune SHB; cost_usd KHÔNG TIN"
+
 # Per-ROLE routing (S20 T20-1): role nào KHÔNG khai = đi chain cũ (conv provider → sub_model →
 # haiku) — 0 đổi hành vi mặc định. provider PHẢI tồn tại trong `providers:` trên — sai tên → server
 # KHÔNG BOOT (validate lúc reload/startup). KHUYẾN NGHỊ khai CẢ CẶP provider+model — khai provider

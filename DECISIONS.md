@@ -11,6 +11,15 @@
 > rà soát máy. `backend/tests/test_decisions_no_duplicate_ids.py` fail cứng nếu có 2 entry
 > cùng số bare (không hậu tố chữ).
 
+- **D-112 · Provider `m1` — Ollama on-prem qua tailnet (user cấp 24/8), entry INERT mặc định**
+  — user đưa endpoint `http://100.101.124.18:11434` (4 model, có fine-tune `qwen3.8-27b-shb`)
+  + lệnh "test thử". Architect test raw: giọng Anthropic PASS, **tool-use PASS** (điều kiện
+  sống còn cho sub role), ornith:9b ~4s warm, 27b-shb ~7 tok/s + cold-swap 15GB ~110s. Thi
+  hành: entry `m1` trong providers.yaml (pattern `local`, `M1_KEY` chuỗi bất kỳ trong .env —
+  Ollama không kiểm) + `sub_model: ornith:9b-q8_0`. KHÔNG bật `role_models` mặc định (bench
+  baseline giữ so sánh được; picker FE có m1 cho ai chọn per-conv). Quy tắc vận hành ghi tại
+  yaml: ghim 1 model/phiên demo (swap 15GB đắt), demo tương tác dùng ornith, 27b-shb để chỗ
+  cần chất. — Đổi: bật per-role = mở comment `role_models` 1 dòng; bỏ provider = xoá entry.
 - **D-111 · S20 ĐÓNG (per-role routing sống live) + `route_source` gộp jsonb `cost`, không
   migration** — T20-3 chứng minh live: conv 1 ca 3 role → products đi zai/glm-4.5-flash
   (`route_source='yaml-role'`), credit/legal giữ haiku (`'conv'`) — đúng "0 đổi hành vi role
