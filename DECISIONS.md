@@ -29,6 +29,62 @@
   đúng hướng. — Cần user trên máy m1: `OLLAMA_CONTEXT_LENGTH=32768` (env của `ollama serve`)
   hoặc Modelfile `num_ctx` rồi smoke lại; entry m1 GIỮ (routing đã chứng minh đúng,
   `route_source='yaml-role'` cả 3 lần).
+  **CẬP NHẬT 24/8 (backend-2, lệnh trực tiếp team-lead — architect chết API 529 lúc này) — VÁ
+  ĐÃ ÁP + REPRO ĐỘC LẬP XÁC NHẬN:** phiên khác (Mac psa-19) đã Modelfile `num_ctx` cho 2 biến
+  thể mới trên CÙNG box m1 (bản gốc chưa xoá — Ollama giữ song song): `ornith-9b-shb`
+  (num_ctx=262144) và `qwen3.8-27b-shb` (num_ctx=49152, 27B đo GÃY ở khoảng 57344→59392 nên
+  ghim dưới trần đó). Tự verify `/api/show` khớp: `ornith:9b-q8_0` KHÔNG có `num_ctx` (rơi
+  default). Sửa `providers.yaml` entry m1: `models[0]`/`sub_model` → `ornith-9b-shb`;
+  `qwen3.8-27b-shb` giữ nguyên vị trí; `ornith:9b-q8_0` GIỮ CUỐI danh sách (tương thích ngược —
+  conv cũ có thể đã ghi tên này) kèm comment cấm dùng lại.
+  Verify LẦN 1 (curl đơn `/v1/messages` 58KB không system-prompt/tool) **KHÔNG phân biệt được**
+  old/new — cả 2 báo `input_tokens` bằng nhau VÀ đều recall đúng marker đầu prompt (usage field
+  = tokenize(text), không phản ánh cắt ngữ cảnh thật; single-turn không có system+tool cũng
+  không tái hiện được tải THẬT của 1 lượt sub). Verify LẦN 2 — **repro ĐÚNG kịch bản M1-1 THẬT**
+  (`run_sub_turn` role=legal, conv `3f1dc792-…` C910, prompt gốc, `role_models` qua env
+  `SHB_ROLE_PROVIDER_LEGAL=m1`): model CŨ (`ornith:9b-q8_0`) **TIMEOUT 305s, KHÔNG SẢN XUẤT
+  ĐƯỢC GÌ** — khớp CHÍNH XÁC 3 fail cũ (degenerate/rỗng). Model MỚI (`ornith-9b-shb`) **PASS
+  sạch 193.7s — 5 tool_calls thật** (legal_verify_employment → legal_check_docs →
+  purpose_resolve → legal_check_compliance → legal_classify_profile) + văn bản kết luận đầy đủ.
+  Root cause num_ctx CHÍNH THỨC xác nhận bằng A/B THẬT, không phải suy luận từ 1 chỉ số usage.
+  Tác dụng phụ: repro tạo 2 task row + 1 assessment row (#234, owner C910) trên conv smoke của
+  tester — KHÔNG xoá (audit append-only, conv này vốn đã là smoke/test). `:8888` đã RESTART
+  (coordinate qua tester — không ai đang chạy) để áp file mới; gặp 1 worker mồ côi kẹt port sau
+  `pkill -9 -f uvicorn` (multiprocessing-spawn con không còn "uvicorn" trong cmdline → lọt pattern
+  — không phải bí ẩn, kill thêm theo PID cụ thể là xong), health OK sau khi lên lại. `role_models`
+  VẪN INERT mặc định — chỉ sửa entry, chưa bật ai. — Đổi: xoá hẳn `ornith:9b-q8_0` khỏi `models`
+  khi chắc không còn conv nào tham chiếu tên này (audit `tasks.cost`/`conversations.model` trước).
+  **CẬP NHẬT 24/8 (team-lead) — SỬA LẠI NGUYÊN NHÂN: fix THẬT ở TẦNG SERVER, không phải
+  per-model.** Team-lead dựng lại đúng HÌNH DẠNG prompt M1-1 (system 77KB + 8 tool, marker Ở
+  ĐẦU SYSTEM — khác test backend-2 nhồi marker vào user message): CẢ HAI model (`ornith:9b-q8_0`
+  LẪN `ornith-9b-shb`) cùng ăn `input_tokens=19450`, KHÔNG cắt ở 4096 — kể cả bản KHÔNG có
+  per-model `num_ctx`. Kết luận: trần 4096 gốc đến từ **`OLLAMA_CONTEXT_LENGTH` (biến env của
+  tiến trình `ollama serve`, áp CHO MỌI MODEL)** — phiên Mac psa-19 xác nhận "commit 1" của họ
+  vá đúng biến này (trước "commit 2" mới là ghim per-model num_ctx qua Modelfile). Nghĩa là bug
+  M1-1 gốc đã được vá NGOÀI REPO (thay đổi hạ tầng máy m1), không phải bởi việc đổi tên model
+  trong `providers.yaml` ở note trên.
+  **ĐỐI CHIẾU XONG (team-lead, cùng ngày) — mâu thuẫn với A/B của backend-2 (model cũ timeout
+  305s vs model mới PASS 193.7s) KHÔNG phải timing server-env, mà là CONFOUND MODEL-RESIDENCY:**
+  `/api/ps` lúc đối chiếu chỉ show ĐÚNG 1 model resident trên m1 (`ornith-9b-shb:latest`,
+  13.4GB, ctx 262144) — nghĩa là 2 model KHÔNG cùng nằm sẵn trong RAM; khi A/B của backend-2 gọi
+  model cũ, Ollama phải NẠP LẠI TỪ ĐĨA + ĐẨY model kia ra (swap ~9.5-13GB, comment yaml đã ghi
+  cold-swap 15GB ~110s). 305s timeout trên model NGUỘI+PHẢI-SWAP giải thích được HOÀN TOÀN mà
+  KHÔNG cần viện tới cắt-prompt. **KẾT LUẬN: A/B của backend-2 KHÔNG chứng minh được (và cũng
+  không bác bỏ được) per-model num_ctx là thứ trị bug — chênh lệch 305s/194s nhiều khả năng là
+  chi phí nạp/swap model, không phải chất lượng/context của model.** Giữ nguyên bộ số A/B gốc
+  bên trên (không xoá — dữ liệu thật, chỉ diễn giải lại): KHÔNG đọc thành "đã chứng minh per-model
+  pin trị bug M1-1" — root cause THẬT (theo bằng chứng `input_tokens=19450` cả 2 model + `/api/ps`)
+  là `OLLAMA_CONTEXT_LENGTH` tầng server, đã vá ngoài repo.
+  **VẬN HÀNH (đắt giá cho demo, ghi riêng dòng):** m1 chỉ giữ được **1 model resident tại 1 thời
+  điểm** — đổi model = trả giá nạp/swap hàng trăm giây (đã 2 lần đo thật: A/B backend-2 + comment
+  gốc architect). Demo BẮT BUỘC ghim ĐÚNG MỘT model m1 + làm nóng (warm) TRƯỚC — TUYỆT ĐỐI không
+  cấu hình 2 role cùng lúc trỏ 2 model m1 khác nhau (sẽ swap qua lại liên tục, trông như treo).
+  **Quyết định thực thi (không đổi lại):** GIỮ per-model pin trong `providers.yaml` (đã sửa ở
+  note trên) — nhưng đổi LÝ DO từ "trị root cause M1-1" sang (a) tường minh thắng ngầm-định-server
+  (phòng ai đó quên set `OLLAMA_CONTEXT_LENGTH` sau lần restart `ollama serve` sau này — bug gốc
+  sẽ tái phát cho MỌI model nếu chỉ dựa vào env server) (b) `qwen3.8-27b-shb` bắt buộc pin riêng
+  49152 — lý do NÀY độc lập, KHÔNG liên quan bug 4096 (27B đo thật gãy CPU/OOM ở 57344→59392,
+  Mac đo trực tiếp).
 - **D-111 · S20 ĐÓNG (per-role routing sống live) + `route_source` gộp jsonb `cost`, không
   migration** — T20-3 chứng minh live: conv 1 ca 3 role → products đi zai/glm-4.5-flash
   (`route_source='yaml-role'`), credit/legal giữ haiku (`'conv'`) — đúng "0 đổi hành vi role

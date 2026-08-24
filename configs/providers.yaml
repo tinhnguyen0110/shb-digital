@@ -59,13 +59,42 @@ providers:
     # cùng box. Model NGHĨ TRƯỚC (thinking) → max_tokens hẹp = content rỗng trông-như-hỏng;
     # SDK để max_tokens rộng sẵn, không cần chỉnh. Không xác thực (tailnet tin cậy) — M1_KEY
     # trong .env là chuỗi bất kỳ (Ollama không kiểm, registry đòi biến tồn tại).
+    #
+    # ⚠️ D-112 (24/8, CẬP NHẬT nhiều lần cùng ngày trong DECISIONS.md — đọc đủ trước khi sửa tiếp):
+    # registry PIN sang model đã Modelfile `num_ctx` tường minh (`ornith-9b-shb`=262144,
+    # `qwen3.8-27b-shb`=49152 — verify `/api/show` 24/8) THAY VÌ bản gốc `ornith:9b-q8_0`
+    # (không có num_ctx per-model). PHÂN BIỆT 2 THÌ (đọc kỹ — nhầm thì tưởng bản gốc VẪN hỏng):
+    #   QUÁ KHỨ (lúc M1-1 chạy, 3/3 fail): server `ollama serve` còn ctx mặc định 4096 → MỌI
+    #   model (kể cả bản gốc) bị cắt prompt thật, không sản xuất được tool_use — đây LÀ nguyên
+    #   nhân fail lúc đó.
+    #   HIỆN TẠI (sau khi phiên Mac psa-19 vá `OLLAMA_CONTEXT_LENGTH` — biến MÔI TRƯỜNG của
+    #   `ollama serve`, áp CHO MỌI model): bản gốc `ornith:9b-q8_0` KHÔNG còn bị cắt nữa — đo lại
+    #   ăn đủ input_tokens=19450 (system 77KB+8 tool), recall đúng marker đầu prompt. NHƯNG nó
+    #   chỉ "hết bệnh" vì MƯỢN ctx từ biến env server CHẠY TAY — Mac xác nhận KHÔNG có
+    #   LaunchAgent/brew service ghim biến này, **MẤT KHI MÁY M1 REBOOT**. Model có `num_ctx`
+    #   ghim SẴN trong Modelfile (2 bản đã pin ở registry) thì SỐNG SÓT qua reboot bất kể server
+    #   env còn hay mất — đây MỚI LÀ lý do giữ pin ("tường minh thắng ngầm định" có bằng chứng cụ
+    #   thể, không phải khẩu hiệu), CHỨ KHÔNG PHẢI để "trị" bản gốc (bản gốc hiện KHÔNG hỏng).
+    #   `qwen3.8-27b-shb` còn có trần riêng BẮT BUỘC 49152 — 27B đo thật GÃY CPU/OOM ở khoảng
+    #   57344→59392, lý do NÀY độc lập hoàn toàn, không liên quan bug 4096/reboot.
+    # ⚠️ VẬN HÀNH: (1) SAU MỖI LẦN m1 reboot, kiểm `num_ctx` còn sống trước khi demo — model đã
+    # pin (Modelfile) không cần lo, nhưng nếu buộc phải dùng bản KHÁC (vd bản gốc/model mới chưa
+    # pin), chạy `curl <base_url>/api/show -d '{"name":"<model>"}'` soát field `parameters` có
+    # dòng `num_ctx` không (`local-llm/healthcheck.sh <model>` cho 3 bài sàn chung, KHÔNG tự kiểm
+    # num_ctx). (2) m1 chỉ giữ 1 model RESIDENT tại 1 thời điểm — đổi model = cold-swap 15GB
+    # ~110s+ (đo thật 2 lần). Demo GHIM ĐÚNG 1 model + warm trước; CẤM 2 role cùng lúc trỏ 2
+    # model m1 khác nhau (swap qua lại liên tục, trông như treo).
+    # models[0] = FE pre-select: ornith-9b-shb (nhanh ~4s) hợp demo tương tác;
+    # qwen3.8-27b-shb = bản fine-tune SHB, chất hơn nhưng ~7 tok/s — chọn chỗ cần chất.
     base_url: http://100.101.124.18:11434
     api_key: ${M1_KEY}
-    # models[0] = FE pre-select: ornith 9B nhanh nhất (~4s) hợp demo tương tác;
-    # qwen3.8-27b-shb = bản fine-tune SHB, chất hơn nhưng ~7 tok/s — chọn chỗ cần chất.
-    models: ["ornith:9b-q8_0", qwen3.8-27b-shb, "qwen3.8:27b", "qwen3:8b"]
-    sub_model: ornith:9b-q8_0   # sub KHÔNG dùng alias haiku (Ollama không map tên claude)
-    note: "Ollama on-prem m1 (tailnet) — chủ quyền dữ liệu, có fine-tune SHB; cost_usd KHÔNG TIN"
+    models: [ornith-9b-shb, qwen3.8-27b-shb, "qwen3.8:27b", "qwen3:8b", "ornith:9b-q8_0"]
+    # "ornith:9b-q8_0" GIỮ trong danh sách (tương thích ngược — conv cũ resume/model string đã
+    # ghi có thể tham chiếu tên này) nhưng ĐẶT CUỐI + KHÔNG BAO GIỜ set models[0]/sub_model:
+    # bản này KHÔNG có num_ctx per-model tường minh (chỉ dựa server-env OLLAMA_CONTEXT_LENGTH —
+    # xem D-112) — ĐỪNG chọn tay/đừng route role_models vào nó, dùng bản đã pin ở trên.
+    sub_model: ornith-9b-shb   # sub KHÔNG dùng alias haiku (Ollama không map tên claude) — VÁ, không phải bản gốc
+    note: "Ollama on-prem m1 (tailnet) — chủ quyền dữ liệu, có fine-tune SHB (num_ctx đã vá 24/8); cost_usd KHÔNG TIN"
 
 # Per-ROLE routing (S20 T20-1): role nào KHÔNG khai = đi chain cũ (conv provider → sub_model →
 # haiku) — 0 đổi hành vi mặc định. provider PHẢI tồn tại trong `providers:` trên — sai tên → server
