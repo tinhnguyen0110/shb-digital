@@ -112,10 +112,12 @@ def test_tier1_no_verdict_auto():
 
 
 def test_tier3_above_max_always_human():
-    """Tầng 3 (amount > 2e9) → luôn người, bất kể (không loan → no verdict)."""
+    """Tầng 3 (amount > 2e9) → luôn người, bất kể (không loan → no verdict).
+
+    T21-0 (D-96): reason KHÔNG còn None — mang số tiền + trần auto."""
     d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 2_000_000_001})
     assert d == "human"
-    assert reason is None
+    assert reason is not None and "Tầng 3" in reason and "2,000,000,001" in reason and "2,000,000,000" in reason
 
 
 def test_tier2_no_verdict_human():
@@ -143,9 +145,9 @@ def test_boundary_2e9_is_tier2_not_tier3():
 
 
 def test_boundary_2e9_plus_1_is_tier3():
-    """amount == 2e9+1 → tầng 3 → người."""
+    """amount == 2e9+1 → tầng 3 → người. T21-0: reason không còn None."""
     d, r = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 2_000_000_001})
-    assert d == "human" and r is None
+    assert d == "human" and r is not None and "Tầng 3" in r
 
 
 # ── 2. verdict-aware trên loan THẬT (requires_db) ────────────────────────────
@@ -257,19 +259,23 @@ def test_ops_disburse_shape_tier1_no_verdict_auto():
 
 @requires_db
 def test_ops_disburse_shape_tier3_above_max_human():
-    """(b) amount_vnd=3 tỷ (tầng 3) → luôn human, key amount_vnd (KHÔNG phải amount)."""
+    """(b) amount_vnd=3 tỷ (tầng 3) → luôn human, key amount_vnd (KHÔNG phải amount).
+
+    T21-0: reason không còn None — mang số tiền + trần auto."""
     d, reason = disburse_decision(_FakeConn(), {"application_id": "NOEXIST_APP_T89", "amount_vnd": 3_000_000_000})
     assert d == "human"
-    assert reason is None
+    assert reason is not None and "Tầng 3" in reason
 
 
 def test_ops_disburse_shape_amount_missing_entirely_human():
     """(c) args KHÔNG có cả amount lẫn amount_vnd → human (chống regress fail-closed, log.warning
     bắn ra — trước đây câm hoàn toàn, đây chính là lý do bug sống 1 tháng không ai biết). KHÔNG
-    chạm DB (amount parse fail → return sớm, trước khi gọi latest_verdict) → không cần @requires_db."""
+    chạm DB (amount parse fail → return sớm, trước khi gọi latest_verdict) → không cần @requires_db.
+
+    T21-0: reason không còn None — MỌI nhánh human đều có reason, kể cả amount-không-parse-được."""
     d, reason = disburse_decision(_FakeConn(), {"application_id": "NOEXIST_APP_T89"})
     assert d == "human"
-    assert reason is None
+    assert reason is not None and len(reason) > 0
 
 
 @requires_db
@@ -437,6 +443,78 @@ def test_disburse_decision_db_error_tier1_still_auto(monkeypatch):
     monkeypatch.setattr(v, "DATABASE_URL", "postgresql://bad:bad@localhost:1/nope")
     d, _ = v.disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 300_000_000})
     assert d == "auto"  # verdict None (DB lỗi) → tầng 1 không bad → auto
+
+
+# ── 3.5 T21-0 — reason NGẮN CÓ SỐ cho MỌI nhánh human (D-96 "nút cổ chai mù") ────────────────────
+
+
+def test_t21_0_auto_reasons_unchanged_by_this_change():
+    """T21-0 CHỈ đổi reason nhánh HUMAN — auto (tầng 1 không verdict) giữ NGUYÊN câu cũ y hệt."""
+    d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 300_000_000})
+    assert d == "auto"
+    assert reason == "Tự động duyệt theo rule: số tiền dưới ngưỡng 500,000,000 VND"
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_t21_0_tier1_red_reason_has_id_lane_and_age():
+    """Nhánh tầng-1 bị verdict RED chặn → reason mang #id + lane=red + tuổi hiển thị."""
+    owner = _owner_of("L006")
+    aid = _seed_assessment(owner, "red")
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L006", "amount": 300_000_000})
+        assert d == "human"
+        assert f"#{aid}" in reason
+        assert "lane=red" in reason
+        assert "ngày trước" in reason  # tuổi CHỈ hiển thị, không chặn (T21-0 decide-and-log nhẹ)
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_t21_0_tier2_yellow_reason_has_id_and_lane():
+    """Nhánh tầng-2 verdict lane≠green (yellow) → reason mang #id + lane thật (không hardcode 'red')."""
+    owner = _owner_of("L007")
+    aid = _seed_assessment(owner, "yellow")
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
+        assert d == "human"
+        assert f"#{aid}" in reason
+        assert "lane=yellow" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+@requires_test_db  # GHI assessments → chỉ test-db (siết architect)
+def test_t21_0_tier2_green_not_covering_reason_says_khong_phu_du():
+    """Nhánh tầng-2 verdict GREEN nhưng KHÔNG phủ đủ ca (300tr cho ca 700tr, D-98) → reason
+    "Verdict không phủ đủ" kèm CẢ 2 số tiền (verdict vs ca đang giải ngân)."""
+    owner = _owner_of("L007")
+    aid = _seed_assessment(owner, "green", loan_amount_vnd=300_000_000)
+    try:
+        d, reason = disburse_decision(_FakeConn(), {"loan_id": "L007", "amount": 700_000_000})
+        assert d == "human"
+        assert "Verdict không phủ đủ" in reason
+        assert f"#{aid}" in reason
+        assert "300,000,000" in reason
+        assert "700,000,000" in reason
+    finally:
+        _rm_assessments(owner)
+
+
+def test_t21_0_tier2_no_verdict_reason_is_chua_co_tham_dinh():
+    """Nhánh tầng-2 KHÔNG có assessment nào → reason đúng NGUYÊN VĂN 'Chưa có thẩm định'."""
+    d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 700_000_000})
+    assert d == "human"
+    assert reason == "Chưa có thẩm định"
+
+
+def test_t21_0_tier3_reason_has_amount_and_cap():
+    """Nhánh tầng-3 → reason 'Tầng 3' kèm số tiền đang giải ngân + trần auto (không cần verdict)."""
+    d, reason = disburse_decision(_FakeConn(), {"loan_id": "NOEXIST_LOAN_T73", "amount": 2_200_000_000})
+    assert d == "human"
+    assert "Tầng 3" in reason
+    assert "2,200,000,000" in reason
+    assert "2,000,000,000" in reason
 
 
 # ── 4. Rider — reset_demo wipe conversation dirs ─────────────────────────────

@@ -243,13 +243,19 @@ def _branch_auto(conn: ConnLike, cur: Any, ctx: dict[str, Any], reason: str) -> 
     return _GatedResult(out, emit={"card": card_row, "conv_id": conv_id, "auto": True}, fresh_disburse=True)
 
 
-def _branch_human(conn: ConnLike, cur: Any, ctx: dict[str, Any]) -> _GatedResult:
-    """4b. CHỜ NGƯỜI (path S3 nguyên): tạo phiếu pending + card approval + waiting_approval. Terminal."""
+def _branch_human(conn: ConnLike, cur: Any, ctx: dict[str, Any], reason: str | None = None) -> _GatedResult:
+    """4b. CHỜ NGƯỜI (path S3 nguyên): tạo phiếu pending + card approval + waiting_approval. Terminal.
+
+    T21-0 (D-96 "nút cổ chai mù"): `reason` (từ disburse_decision — string NGẮN CÓ SỐ, xem
+    verdict.py) ghi vào cột `reason` CÓ SẴN của approvals (_branch_auto đã dùng cột này cho phiếu
+    auto-rule — pending giờ CŨNG dùng, không migration mới). CHỈ hiển thị cho người duyệt qua
+    GET /api/approvals (store_approvals.list_pending đã trả field này) — KHÔNG đổi bất kỳ điều
+    kiện auto/human nào. reason=None (default, caller khác disburse KHÔNG truyền) → cột NULL y cũ."""
     conv_id, action, task_id, args, ph = ctx["conv_id"], ctx["action"], ctx["task_id"], ctx["args"], ctx["ph"]
     cur.execute(
-        "INSERT INTO approvals (conv_id, task_id, action, payload, payload_hash, status) "
-        "VALUES (%s, %s, %s, %s, %s, 'pending') RETURNING id",
-        (conv_id, task_id or None, action, json.dumps(args), ph),
+        "INSERT INTO approvals (conv_id, task_id, action, payload, payload_hash, status, reason) "
+        "VALUES (%s, %s, %s, %s, %s, 'pending', %s) RETURNING id",
+        (conv_id, task_id or None, action, json.dumps(args), ph, reason),
     )
     approval_id = str(cur.fetchone()["id"])
     # card approval — approval_id VỎ-inject (FE decide dùng approval_id ≠ card.id). §15 VỎ-owned.
@@ -319,7 +325,7 @@ def _gated_txn(action: str, conv_id: str, task_id: str | None, args: dict[str, A
             decision, reason = disburse_decision(conn, args)
             if decision == "auto":
                 return _branch_auto(conn, cur, ctx, reason)
-            return _branch_human(conn, cur, ctx)
+            return _branch_human(conn, cur, ctx, reason)
     except Exception:
         conn.rollback()  # inner throw / bất kỳ lỗi → rollback: claim undone, phiếu về approved (retry sạch)
         raise

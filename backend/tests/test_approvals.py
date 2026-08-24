@@ -158,6 +158,26 @@ async def test_list_pending():
 
 @requires_db
 @pytest.mark.asyncio
+async def test_t21_0_pending_reason_readable_via_get_api_approvals():
+    """T21-0 (D-96 "nút cổ chai mù"): phiếu pending giờ mang `reason` NGẮN CÓ SỐ — đọc được qua
+    chính API admin dùng (GET /api/approvals), không chỉ query DB tay. `_make_pending` dùng
+    amount=5 tỷ (tầng-3, KHÔNG cần verdict/assessment nào) → reason PHẢI luôn là dòng "Tầng 3" +
+    2 số tiền, bất kể dữ liệu assessment nào tồn tại từ test khác chạy trước — deterministic."""
+    conv = f"appr-t210-{uuid4()}"
+    aid = await _make_pending(conv)
+    cookies = _admin_cookie()
+    r = client.get("/api/approvals?status=pending", cookies=cookies)
+    assert r.status_code == 200
+    row = next((x for x in r.json() if x["id"] == aid), None)
+    assert row is not None, "phiếu vừa tạo phải xuất hiện trong GET /api/approvals"
+    assert row["reason"], "reason KHÔNG được rỗng/None cho nhánh human (T21-0)"
+    assert "Tầng 3" in row["reason"]
+    assert "2,000,000,000" in row["reason"]  # trần auto
+    assert "5,000,000,000" in row["reason"]  # amount đang giải ngân
+
+
+@requires_db
+@pytest.mark.asyncio
 async def test_approval_exists():
     conv = f"appr-exist-{uuid4()}"
     aid = await _make_pending(conv)
