@@ -14,7 +14,7 @@ FROM /Users/psa/PSA/models-gguf/mmproj-F16.gguf
 
 # ctx 24576: đủ cho hội thoại nhiều lượt + kết quả tool dài. Cao hơn thì KV cache ăn hết
 # phần RAM còn lại và model bị đẩy ra CPU — mất nhiều hơn được.
-PARAMETER num_ctx 24576
+PARAMETER num_ctx 49152
 
 # Tham số lấy theo khuyến nghị CHÍNH CHỦ (unsloth.ai/docs/models/qwen3.8) cho chế độ
 # instruct/non-thinking. KHÔNG tự chế: sai bộ sampling làm model lặp hoặc lan man.

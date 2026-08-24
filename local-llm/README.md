@@ -136,7 +136,7 @@ Ba bài, **fail bài 2 là loại**:
 
 | Model | Giọng Anthropic | Tool-call | Tiếng Việt | Tốc độ đo |
 |---|---|---|---|---|
-| `qwen3.8-27b-shb` (IQ4_XS, tải tay) | ✅ | ✅ `get_loan` | ✅ | **7,45 tok/s** @ctx 24k, 100% GPU |
+| `qwen3.8-27b-shb` (IQ4_XS, tải tay) | ✅ | ✅ `get_loan` | ✅ | **7,45 tok/s** @ctx 24k, 100% GPU · trần đo được 57k (49k = mức đang set, có biên an toàn) |
 | `qwen3.8:27b` (registry, 17 GB) | ✅ | ✅ `get_loan` | ✅ | 3,7 tok/s @ctx 16k — tràn 20% CPU |
 | `ornith:9b-q8_0` | ✅ | ✅ `get_loan` | ✅ | (đo lại khi máy sạch) |
 | `qwen3:8b` | ✅ | ✅ `get_loan` | ✅ | — |
@@ -197,3 +197,23 @@ curl http://<ip-máy-chạy-model>:11434/v1/messages \
   chi phí bằng 0) — đọc số đó là sai.
 - Tốc độ token/s chưa đo trong điều kiện chuẩn (số đo thử nghiệm đầu tiên bị nhiễu do máy
   chạy pin) — sẽ bổ sung khi có phép đo sạch.
+
+
+## Context tối đa đo được (máy sạch, không app khác, 24/08/2026)
+
+Mỗi model set context RIÊNG — độc lập nhau, vì máy chỉ giữ 1 model/lần
+(`OLLAMA_MAX_LOADED_MODELS=1`) nên không có chuyện 2 context cộng dồn RAM.
+
+| Model | Trần 100% GPU đo được | Đang set | Cách set |
+|---|---:|---:|---|
+| `ornith-9b-shb` | **262.144** (= trần thiết kế của chính model, chưa chạm giới hạn máy) | **262.144** | ghim trong `Modelfile.ornith` — 100% GPU xác nhận |
+| `qwen3.8-27b-shb` | 57.344 (tràn CPU từ 59.392) | **49.152** | ghim riêng trong `Modelfile.qwen27b` (`PARAMETER num_ctx`) — đè mặc định server |
+
+Set riêng từng model bằng `PARAMETER num_ctx` trong Modelfile của model đó; model nào không
+ghim thì dùng mặc định server. Đổi context: sửa Modelfile → `ollama create <tên> -f <file>`.
+
+**Tên model dùng trong provider (đã ghim context riêng):**
+```
+ollama create ornith-9b-shb    -f local-llm/Modelfile.ornith
+ollama create qwen3.8-27b-shb  -f local-llm/Modelfile.qwen27b
+```
