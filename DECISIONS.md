@@ -2199,3 +2199,28 @@
   lần đo, không phải một phép đo lặp lại nhiều lô. **Cách đổi:** revert 1 lời gọi ở router (hàm cũ
   còn nguyên). SQL trong hàm mới copy NGUYÊN VĂN 4 câu cũ + dùng lại đúng các hàm `_*_to_dict`, nên
   đây là đổi SỐ CONNECTION chứ không đổi dữ liệu trả ra — test cũ của 4 đường kia pass nguyên vẹn.
+
+- **D-161 · Màn khách ẨN số liệu vận hành AI (model/chi phí/token/tool-rank/nút chọn model) — lớp
+  TRÌNH BÀY, không phải bảo mật** (T28-7, 25/8; từ quét T28-1 P1-2) — **quyết gì:** một cờ
+  `showOpsTelemetry(role) = role !== 'customer'` (`surfaceVisibility.ts`), default true ở mọi prop
+  → admin/RM + call-site cũ không đổi; ẩn ở Workspace/MessageBubble/Canvas/SubAgentView/EmbedChat
+  (embed = cửa khách theo định nghĩa). Khách mất nút model → BE dùng model mặc định (đã kiểm:
+  khách vẫn tạo ca + gửi được); câu draft-header của khách đổi thành "Gõ câu hỏi đầu tiên để bắt
+  đầu" (câu cũ trỏ vào nút không còn). **Vì sao:** khách đi vay không dùng được số vận hành, và
+  "câu trả lời của tôi tốn $0.02" gợi lời tư vấn đo bằng tiền token; admin/RM là người vận hành —
+  giữ nguyên. **Ranh giới khai tường minh:** BE vẫn trả metrics trong response (DevTools thấy) —
+  muốn cấm thật phải cắt server theo role, ghi BACKLOG chưa làm. **Cách đổi:** sửa 1 dòng trong
+  `surfaceVisibility.ts`; tách cờ riêng khỏi `personaOf` để đổi cách dịch thuật ngữ không vô tình
+  bật/tắt bảng chi phí.
+
+- **D-162 · Giữa lượt: ô nhập MỞ khi sub chạy nền, và header chỉ HỨA khi ô nhập mở THẬT** (T28-8,
+  25/8; từ quét T28-1 P2-4) — **quyết gì:** giữ ô nhập mở giữa lượt (hỏi bồi là hành vi chat đúng,
+  cùng khuôn Claude Code), sửa phía CHỮ: khi `teamWorking` mà ô nhập mở → header thêm "— anh/chị
+  vẫn có thể nhắn thêm". Luật neo: `inputOpen` bám ĐÚNG điều kiện `disabled` của Composer (một
+  nguồn) — không bao giờ hứa khi ô nhập khoá; hứa suông tệ hơn im lặng. **Kèm đính chính P3-2
+  (frontend tự rút):** "header trễ 12s" là MAIN lượt-2 tổng hợp chạy THẬT (message assistant cuối
+  ghi DB đúng mốc 53s, tester xác nhận độc lập bằng timestamp Postgres) — đề xuất cũ "header bám
+  tasks terminal" là ĐỘC: sẽ báo xong khi MAIN còn viết. Bài học đo: đại lượng dao động
+  (running↔idle nhiều lần trong 1 câu hỏi) phải đo LIÊN TỤC, lát cắt không phải dữ liệu.
+  **Cách đổi:** đổi label trong Workspace.tsx; muốn khoá ô nhập giữa lượt thì lật tại chỗ tính
+  `inputOpen` — nhưng đọc lại lý do trước.

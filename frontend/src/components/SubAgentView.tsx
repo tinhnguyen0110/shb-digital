@@ -55,9 +55,13 @@ interface Props {
   liveTrace: TraceItem[]; // trace items live (SSE) đã filter theo task_id ở Workspace
   convId: string;
   onBack: () => void;
+  // S28 T28-7 (mở rộng có chủ đích so với dispatch — đã khai trong báo cáo): khách BẤM ĐƯỢC vào
+  // hàng việc ở bảng việc/lobby → mở đúng màn này, và ở đây cũng có 💰/🔢 y hệt khối đã bị ẩn ở
+  // tab Công việc. Ẩn chỗ kia mà để lộ chỗ này thì việc ẩn chỉ là nửa vời. Mặc định true.
+  showOpsTelemetry?: boolean;
 }
 
-export function SubAgentView({ task, liveTrace, convId, onBack }: Props) {
+export function SubAgentView({ task, liveTrace, convId, onBack, showOpsTelemetry = true }: Props) {
   const [audit, setAudit] = useState<AuditRow[]>([]);
   const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,12 +114,13 @@ export function SubAgentView({ task, liveTrace, convId, onBack }: Props) {
           <div className="sav__label">NHIỆM VỤ</div>
           <div className="sav__brief">{task.title}</div>
           {task.input && <pre className="sav__input">{summarizeInput(task.input)}</pre>}
-          {/* T16-4: chip metrics per task (model·duration·cost·token) — null → không hiện (backward) */}
-          <TaskMetricsChips task={task} />
+          {/* T16-4: chip metrics per task (model·duration·cost·token) — null → không hiện (backward).
+              T28-7: cửa khách ẩn hẳn. */}
+          {showOpsTelemetry && <TaskMetricsChips task={task} />}
         </div>
 
         {/* T16-4: token breakdown per task (TÁI DÙNG component chung) — chỉ khi task CÓ metrics */}
-        {hasTaskMetrics(task) && (
+        {showOpsTelemetry && hasTaskMetrics(task) && (
           <div className="sav__section">
             <div className="sav__label">TOKEN CỦA SUB NÀY</div>
             <TokenBreakdownBar breakdown={taskBreakdown(task)} />

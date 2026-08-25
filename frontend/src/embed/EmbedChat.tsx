@@ -230,7 +230,9 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
         {messages.length === 0 && !streaming && (
           <div className="shb-embed__hint">Hỏi một câu để bắt đầu — ví dụ “Tôi muốn vay mua nhà, cần gì?”.</div>
         )}
-        {messages.map((m) => <MessageBubble key={m.id} msg={m} />)}
+        {/* T28-7: widget nhúng là cửa KHÁCH theo định nghĩa (nhúng lên web công khai của ngân
+            hàng) → không phơi ⚙model/⏱/💰/🔢 y như màn khách trong app. Cùng một luật, hai cửa. */}
+        {messages.map((m) => <MessageBubble key={m.id} msg={m} showMetrics={false} />)}
         {streaming && <StreamingMessageBubble bubble={streaming} />}
         {busy && !streaming && <div className="shb-embed__state" data-testid="embed-thinking">Trợ lý đang xử lý…</div>}
       </div>

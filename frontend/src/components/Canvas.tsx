@@ -33,6 +33,9 @@ interface Props {
   formDrafts?: Record<string, Record<string, string>>; // DF-A-04 — form values sống qua đổi tab
   onFormDraftChange?: (cardId: string, values: Record<string, string>) => void;
   onSelectSub?: (taskId: string) => void; // click sub (live map/bảng việc) → mở SubAgentView (F2a)
+  // S28 T28-7: cửa khách KHÔNG thấy khối "Chi phí & token cả ca" (+ Token theo loại + Tool-call
+  // nhiều nhất). Mặc định true → admin/RM y nguyên. Lý do ở `surfaceVisibility.ts`.
+  showOpsTelemetry?: boolean;
 }
 
 // trạng thái sub từ task mới nhất của role đó (running/done/failed) → dot màu.
@@ -46,7 +49,7 @@ function latestTaskOfRole(tasks: OrchTask[], role: string): OrchTask | undefined
   return tasks.filter((t) => t.role === role).at(-1);
 }
 
-export function Canvas({ cards, tasks, convId = '', persona = 'bank', cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub }: Props) {
+export function Canvas({ cards, tasks, convId = '', persona = 'bank', cardsEpoch = 0, teamWorking = false, messages = [], trace = [], onDecide, canDecide, onFormSubmit, formDrafts, onFormDraftChange, onSelectSub, showOpsTelemetry = true }: Props) {
   const [tab, setTab] = useState<'lobby' | 'work'>('lobby');
   // citation chip bấm (T-cite, EVAL-Q02): tra ngược audit thật qua CiteTrace, KHÔNG còn banner tĩnh.
   const [cited, setCited] = useState<{ taskId: string | null; source: string } | null>(null);
@@ -193,8 +196,9 @@ export function Canvas({ cards, tasks, convId = '', persona = 'bank', cardsEpoch
 
           {/* S16 T16-4 (polish, user chốt): metrics TỔNG cả ca — dời khỏi cột chat sang đây (cột phải),
               CUỐI tab Công việc, dưới cards, cùng dòng cuộn → không chiếm chỗ hội thoại, không che card.
-              has_any=false (ca cũ) → panel tự ẩn (backward). */}
-          <ConvMetricsPanel tasks={tasks} messages={messages} trace={trace} />
+              has_any=false (ca cũ) → panel tự ẩn (backward).
+              S28 T28-7: cửa khách ẩn HẲN khối này (số vận hành, không phải việc của khách). */}
+          {showOpsTelemetry && <ConvMetricsPanel tasks={tasks} messages={messages} trace={trace} />}
         </div>
       )}
     </section>

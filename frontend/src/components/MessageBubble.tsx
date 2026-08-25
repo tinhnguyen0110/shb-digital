@@ -26,7 +26,9 @@ export interface StreamingBubble {
   text: string;
 }
 
-export function MessageBubble({ msg }: { msg: Message }) {
+// showMetrics: mặc định TRUE (admin/RM giữ nguyên hành vi cũ). Cửa khách truyền false — S28 T28-7,
+// xem `surfaceVisibility.ts` để biết vì sao. Đặt default true để mọi call-site cũ không đổi nghĩa.
+export function MessageBubble({ msg, showMetrics = true }: { msg: Message; showMetrics?: boolean }) {
   if (msg.sender === 'user') {
     return <div className="msg-bubble msg-bubble--user deg-fadein">{msg.content}</div>;
   }
@@ -43,7 +45,7 @@ export function MessageBubble({ msg }: { msg: Message }) {
   return (
     <div className="msg-bubble msg-bubble--assistant deg-fadein">
       <Markdown text={msg.content} />
-      <MainMetricsLine msg={msg} />
+      {showMetrics && <MainMetricsLine msg={msg} />}
     </div>
   );
 }
