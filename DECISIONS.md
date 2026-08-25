@@ -2300,3 +2300,28 @@
   "mọi truy cập đều có vết" — phiên cấp TRƯỚC khi bảng tồn tại vẫn dùng cookie cũ mà không sinh
   dòng nào, và bảng không tự bảo vệ trước `UPDATE/DELETE` bởi user có quyền PG.
   **Cách đổi:** `downgrade` 1 bước + gỡ 3 lời gọi. Neo máy: `tests/test_auth_events_t292.py` (7 test).
+  — *Ghi thêm (bài học từ 2 lỗ chính test file này tự bắt):* **"CÓ DÒNG VẾT" ≠ "DÒNG VẾT DÙNG
+  ĐƯỢC".** `test_password_login_leaves_an_event` XANH suốt trong khi `user_id` luôn `NULL` — sổ nói
+  *"có người đăng nhập"* mà không nói *AI*, tức hụt đúng thứ cả cái bảng sinh ra để trả lời; chỉ đo
+  LIVE mới lộ. Loại test chỉ ĐẾM DÒNG sẽ xanh cả khi cột quan trọng nhất rỗng. → Với mọi sổ vết:
+  test phải khoá **NỘI DUNG** cột then chốt, không chỉ sự tồn tại của dòng.
+- **D-167 · Chỉ số vận hành CẮT TẠI NGUỒN theo role — xoá khoá, không đặt `None`** (T29-3, 25/8;
+  nâng D-161) — **quyết gì:** `app/api/metrics_scope.py` cắt `messages[].meta.metrics` (model ·
+  cost_usd · duration_ms · tokens) và `tasks[].cost` khỏi response conversation-detail **khi
+  `role == 'customer'`**; `admin`/`user`/role lạ/`None` giữ NGUYÊN shape (D-149 shape-lock).
+  **Vì sao:** D-161 mới chỉ **ẩn khi trình bày** — FE giấu nhưng server VẪN gửi, **mở DevTools là
+  thấy**. Ẩn ở tầng trình bày không phải là không tiết lộ. Đây là **chi phí vận hành nội bộ của
+  ngân hàng**, khách không có lý do nghiệp vụ nào để đọc "câu này tốn 0.037 USD / chạy model nào".
+  **XOÁ KHOÁ chứ không đặt `None`:** đặt `None` thì field-set 2 role y hệt nhau — "có gửi nhưng
+  rỗng" — và lời hứa *"không mang từ server"* trở thành thứ **không đo được**. Xoá khoá làm nó đo
+  được bằng đúng phép so field-set mà dispatch yêu cầu.
+  **Cắt CẢ CỤM `metrics`** thay vì liệt từng field con: field mới thêm vào `metrics` đời sau sẽ tự
+  động bị cắt, không cần ai nhớ cập nhật danh sách — ngược với whitelist vốn để lọt cái thứ N.
+  **Mặc định là GIỮ:** chỉ cắt khi biết CHẮC người đọc là khách; role lạ/`None` → giữ nguyên. Fail
+  về phía "admin thấy đủ số" chứ không về phía "cắt nhầm của người cần nó" — cắt nhầm thì Control
+  Tower mất số mà không ai biết vì sao.
+  **LỜI HỨA DỪNG Ở ĐÂU (D-159):** hàm này cắt ở **response REST của conversation-detail**. KHÔNG
+  phải bằng chứng "khách không bao giờ thấy chỉ số ở bất kỳ đâu" — SSE và endpoint khác là đường
+  RIÊNG, phải soát riêng nếu muốn phát biểu câu đó. **Cách đổi:** gỡ 1 lời gọi ở router (cờ FE
+  D-161 vẫn còn làm lớp phòng thủ thứ 2). Neo máy: `tests/test_metrics_scope_t293.py` (7 test,
+  gồm shape-lock admin byte-identical + so field-set 2 role trên CÙNG ca).

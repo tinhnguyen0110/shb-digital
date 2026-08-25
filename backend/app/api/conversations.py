@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from app.api.metrics_scope import scope_conversation_detail
 from app.api.redact import redact_messages
 from app.auth.deps import can_access_conv, require_user
 from app.errors import ApiError
@@ -171,7 +172,11 @@ async def get_conversation(conv_id: str, claims: dict = Depends(require_user)) -
     # T26-4b: ẩn chuỗi nội bộ máy chủ trong tin nhắn CŨ (sinh trước cú vá T25-8) — lọc ở đường
     # ĐỌC, KHÔNG viết lại data: lịch sử hội thoại là dấu vết, và lọc-khi-đọc còn che được cả dòng
     # chưa ai lường tới. Xem `app/api/redact.py`.
-    return {**detail, "messages": redact_messages(detail["messages"])}
+    # T29-3: CẮT chỉ số vận hành TẠI NGUỒN cho role `customer` (nâng D-161 từ ẩn-khi-trình-bày
+    # lên không-gửi-đi — trước đây mở DevTools là thấy cost/token/model). admin/RM giữ NGUYÊN
+    # shape (D-149 shape-lock). Xem `app/api/metrics_scope.py`.
+    scoped = scope_conversation_detail(detail, claims.get("role"))
+    return {**scoped, "messages": redact_messages(scoped["messages"])}
 
 
 @router.patch("/{conv_id}")
