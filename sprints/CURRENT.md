@@ -1,9 +1,17 @@
 # Sprint hiện hành
 
-**Sprint 28 — ĐANG CHẠY** (kickoff 25/8, lệnh sếp: polish UI/UX · gap PR-9 · audit hệ thống ·
-performance). Phase 1 khảo sát song song (UIUX-FINDINGS / AUDIT-GAPS / PERF-BASELINE) → phase 2
-fix theo findings. Gap PR-9 đã rà: còn de-jargon (gộp quét UI) · case-phút (gộp perf) ·
-prompt-catalog-GATED (chờ sếp gật design-first). Plan: plan_sprint_28.md.
+**Sprint 29 — ĐANG CHẠY** (kickoff 25/8 ~08:30, tự-kickoff theo backlog S28 trong trục audit sếp
+đã giao). Lô nhỏ: 2 lỗ audit phụ (xoá-conv không ghi ai · login không vết) + server-side trim
+metrics theo role (nâng D-161 từ trình-bày lên cắt-tại-nguồn). Plan: plan_sprint_29.md.
+
+**Sprint 28 — ĐÓNG** (25/8 ~08:25). Quét 3 trục → fix theo findings + lệnh sếp giữa sprint:
+build-vỡ-5-sprint fix (lớp "thứ-không-lệnh-nào-chạy" → preflight FE-build) · trigger PG vết knob
+FAIL-CLOSED (D-159, kèm luật H1 lần 6: tính-từ-tuyệt-đối cần phép đo) · conv-detail p50 ~65→~10ms
+không pool (D-160) · màn khách sạch số vận hành + header hứa-đúng-lúc (D-161/162) · cam kết khách
+endpoint riêng + dòng-nhỏ-dưới-ô-nhập theo lệnh sếp (D-163, kèm vá backdrop tràn trang host) ·
+theme + thước data-scene-bg (D-164) · P3-2 rút-lại-có-bằng-chứng. **BE 840/16/0 · FE 475 ·
+preflight 8+7.** Commit 69d9f67→c388cf8 + docs, push private. D-159→D-164. Chi tiết:
+end_sprint_28.md (backlog nảy sinh ở §Backlog).
 
 
 **Sprint 27 — ĐÓNG** (25/8 ~04:15). Embed trưởng thành: per-root config (nợ S25 trả) + types.ts
