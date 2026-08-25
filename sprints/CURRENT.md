@@ -1,6 +1,8 @@
 # Sprint hiện hành
 
-**KHÔNG có sprint đang chạy — HẾT backlog tự-quyết (25/8 ~10:35), đội chờ sếp theo §7.**
+**Sprint 30 — ĐANG CHẠY** (kickoff 25/8 ~11:25, LỆNH SẾP: "e2e ui/ux đánh giá giao diện performance, output — toàn diện, chia plan rõ, test TỪNG PHẦN MỘT"). 7 phần TUẦN TỰ: khách → embed → admin/tiền → perf → output-quality → polish → lô-fix-cuối. Plan: plan_sprint_30.md.
+
+**Hàng CHỜ SẾP còn lại (ngoài lệnh này):**
 Hàng CHỜ SẾP: ngày demo (→ demo-hardening + dọn 67+ ca rác) · đúc đề luồng khách + dựng CORE
 (certify operations 0/22 ca chạm luồng khách — D-172) · loan_type ×2 · seed-notes ×2 · backup LAB
 · prompt-catalog-GATED · caveat "5 skill certified" trên deck (architect cầm) · LAB repo cần chủ
