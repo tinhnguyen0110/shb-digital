@@ -2421,7 +2421,7 @@
   giữ nguyên nội dung nghiệp vụ · **fixture pass-through TỪ GIỜ BẮT BUỘC mang `cost`** · 2 tích hợp
   frame thật `toolcall` 2 vai. Kiểm ngược: gỡ dòng cắt → 3 test ĐỎ đúng chỗ.
 
-- **D-?? · Khoá sync LAB↔roles phủ thêm phần LỌT-VÀO-CONTEXT: SKILL.md + SCHEMAS (T29-4b).**
+- **D-171 · Khoá sync LAB↔roles phủ thêm phần LỌT-VÀO-CONTEXT: SKILL.md + SCHEMAS (T29-4b).**
   **Quyết gì:** mở rộng `tests/test_lab_sync_lock_legal_retrieval.py` khoá thêm (1) `SKILL.md` từng
   role vs LAB `skills/<r>/SKILL.md`, (2) `SCHEMAS` từng labpack vs LAB `tools/server.py`, (3)
   `SCHEMAS_RETRIEVAL` vs LAB `functions/retrieval.py`. Trước đó khoá **cố ý** bỏ qua cả khối
@@ -2459,3 +2459,25 @@
   **Waiver tự canh:** `test_schema_waiver_is_still_really_deviating` bắt XOÁ waiver ngay khi mục đó
   hết lệch — allowlist thừa nguy hiểm hơn allowlist thiếu, vì nó XANH.
   **Cách đổi:** sửa `_SKILL_ROLES`/`_ALLOWED_SKILL_COMMENTS`/`_SCHEMA_WAIVER` trong file test.
+
+- **D-172 · `ops_my_applications` nối vào LAB — waiver ĐÓNG bằng DỌN, và lòi ra lỗ BỘ ĐỀ (T29-4c).**
+  **Quyết gì:** architect chọn hướng (a) — nối `ops_my_applications` vào LAB `tools/server.py` đủ
+  **3 chỗ** (import + REGISTRY + ANNOTATIONS + SCHEMAS), mô tả lấy **NGUYÊN VĂN** bản `roles` (một
+  sự thật duy nhất, không tự chế lời lần hai). Khoá sync xanh → **XOÁ waiver**; `_SCHEMA_WAIVER` để
+  RỖNG có ý: ghi lại rằng đường đóng waiver đúng là *dọn cho hết lệch*, không phải *nới khoá cho qua*.
+  **PHÁT HIỆN LỚN HƠN CẢ CÁI TOOL — trả lời câu hỏi ngược trước khi nối (đúng thứ tự architect ra):**
+  quét **22 ca** bộ đề vai operations (`keys/operations-test-locked-de.json` 7 ca +
+  `operations-train-de.json` 15 ca): **0 ca chạm luồng "khách tự xem hồ sơ mình"**.
+  · 7/7 ca khoá đều **đã biết sẵn `application_id`** — tức đã bỏ qua đúng cái tiền đề khiến
+    `ops_my_applications` tồn tại (khách KHÔNG biết mã hồ sơ);
+  · 7/7 giọng **nhân viên ngân hàng** ("em", "chị", "sếp em"), **0 ca persona khách**;
+  · tool xuất hiện trong đề: chỉ `ops_app_get`/`ops_disburse`/`ops_plan` — **`ops_my_applications`
+    không xuất hiện lần nào ở cả 2 bộ**;
+  · 2 ca train không có `application_id` (OP-T09/T10) là ca **tra wiki**, vẫn giọng nhân viên.
+  → Kết luận theo đúng nhánh architect nêu: **bộ đề KHÔNG PHỦ luồng khách**, và cái này **đắt hơn
+  thiếu-tool** — "operations certified" bấy lâu **không nói gì** về luồng khách tự tra hồ sơ.
+  **HỆ QUẢ CHO BƯỚC ĐO LẠI (nói TRƯỚC khi chạy, không phải sau):** thêm tool mà **0 ca chạm tới nó**
+  thì chạy lại bộ đề khoá gần như chắc chắn ra **kết quả y hệt** — và nếu pass 100% thì đó **KHÔNG
+  phải bằng chứng tool ổn**, mà là bằng chứng đề không với tới nó (đúng cảnh báo "pass 100% ngay →
+  NGỜ ĐỀ"). Muốn đo THẬT phải **đúc ca MỚI** cho luồng khách (đề cũ đã cháy vì từng làm trọng tài).
+  **Cách đổi:** gỡ 4 chỗ `ops_my_applications` khỏi LAB `server.py` (khoá sẽ ĐỎ đúng chỗ).
