@@ -51,7 +51,11 @@ LOCK_FILES = (  # nguồn: handoff/01-trang-thai-hien-tai.md (số 20 cũ đã s
     "tests/test_products_ops_port_t123.py",
     "tests/test_lab_sync_lock_legal_retrieval.py",
 )
-LOCK_EXPECTED = 17
+# NGƯỠNG SÀN, không phải đẳng thức (team-lead duyệt 25/8): rủi ro cần canh là ai đó XOÁ khoá —
+# sàn bắt được. Đẳng thức thì kêu cả khi THÊM khoá hợp lệ → treadmill: T29-4b thêm 12 test khoá
+# làm mục này đỏ suốt nửa ngày mà không ai thấy (preflight KHÔNG nằm trong suite → chỉ đỏ khi
+# có người bấm). Số dưới là SÀN hiện tại; tụt xuống dưới = có khoá bị gỡ, phải soát.
+LOCK_EXPECTED = 29
 POLICY_KNOBS = ("auto_approve_min_vnd", "auto_approve_max_vnd", "tier2_auto_enabled")
 
 PASS, FAIL, MANUAL = "PASS", "FAIL", "MANUAL"
@@ -232,8 +236,8 @@ def check_lab_lock() -> None:
     n = int(m.group(1)) if m else 0
     m2 = re.search(r"(\d+) skipped", tail)
     skipped = int(m2.group(1)) if m2 else 0
-    if r.returncode == 0 and n == LOCK_EXPECTED:
-        record(PASS, "Khoá LAB", f"{n}/{LOCK_EXPECTED} khoá đồng bộ")
+    if r.returncode == 0 and n >= LOCK_EXPECTED:
+        record(PASS, "Khoá LAB", f"{n} khoá đồng bộ (sàn {LOCK_EXPECTED})")
     elif r.returncode == 0 and skipped:
         # KHÔNG nói "LAB lệch" ở đây: skip gần như luôn là DB chưa sẵn (2/3 file mang requires_db).
         record(
@@ -246,7 +250,7 @@ def check_lab_lock() -> None:
         record(
             FAIL,
             "Khoá LAB",
-            f"pass {n} nhưng kỳ vọng {LOCK_EXPECTED}, 0 skip — số test đã đổi thật",
+            f"pass {n} < SÀN {LOCK_EXPECTED}, 0 skip — nghi có khoá bị GỠ",
             "soát `handoff/01` xem con số chuẩn còn đúng không TRƯỚC khi kết luận LAB lệch",
         )
     else:
@@ -456,6 +460,70 @@ def check_semantic_warmup_reminder() -> None:
 # ── in kết quả ────────────────────────────────────────────────────────────────────────────────
 
 
+# ── so-script-vs-canonical (T30-3b) ───────────────────────────────────────────────────────────
+# Bắt đúng loại drift vừa sinh ra D-?? (T30-3): `restart-server.sh` còn dựng :8000 sau khi canonical
+# đã chuyển :8888 từ D-74 — script "chạy được" nên không ai thấy, mà nó dựng NHẦM CỬA: người restart
+# tin server mới đã lên, thật ra đang đo tiến trình cũ. Lớp lỗi "hệ tự nói sai về chính nó".
+# Đọc CANONICAL từ CLAUDE.md §1 (nguồn sự thật), so với script — KHÔNG gõ cứng 8888 ở đây, vì gõ
+# cứng thì chính mục check này thành chỗ drift thứ ba.
+
+_CANON_RE = re.compile(r"`(uv run uvicorn app\.main:app[^`]*)`", re.S)
+
+
+def canonical_drift(claude_md: str, script: str) -> list[str]:
+    """Chỗ lệch giữa lệnh CANONICAL (CLAUDE.md) và lệnh script thật chạy. Rỗng = khớp.
+
+    HÀM THUẦN để test được cả nhánh ĐỎ (T28-10: check phải tự chứng minh nó đỏ được, không thì nó
+    là đồ trang trí). Đọc khối backtick TRẢI NHIỀU DÒNG — lệnh canonical xuống dòng giữa chừng, kiểu
+    parser-theo-dòng sẽ trượt đúng chỗ đó."""
+    m = _CANON_RE.search(claude_md)
+    if not m:
+        return ["không tìm thấy lệnh canonical `uv run uvicorn app.main:app ...` trong CLAUDE.md"]
+    canon = " ".join(m.group(1).split())
+    out: list[str] = []
+
+    canon_port = re.search(r"--port\s+(\d+)", canon)
+    script_port = re.search(r"^PORT=(\d+)", script, re.M)
+    if not canon_port:
+        out.append("lệnh canonical không nêu --port")
+    elif not script_port:
+        out.append("script không khai PORT=<số>")
+    elif canon_port.group(1) != script_port.group(1):
+        out.append(f"PORT lệch: canonical :{canon_port.group(1)} vs script :{script_port.group(1)}")
+
+    # cờ start của script: gom cả dòng nối `\`
+    body = re.sub(r"\\\s*\n\s*", " ", script)
+    start = re.search(r"uv run uvicorn app\.main:app[^\n>]*", body)
+    if not start:
+        out.append("script không có lệnh `uv run uvicorn app.main:app`")
+        return out
+    script_flags = set(re.findall(r"--[a-z][a-z-]*", start.group(0)))
+    for flag in set(re.findall(r"--[a-z][a-z-]*", canon)) - {"--port"}:
+        if flag not in script_flags:
+            out.append(f"script THIẾU cờ canonical `{flag}`")
+    if "--reload" in script_flags:
+        m2 = re.search(r"--timeout-graceful-shutdown\s+(\S+)", start.group(0))
+        if not m2:
+            out.append("có --reload mà THIẾU --timeout-graceful-shutdown (D-74: reload chờ SSE → wedge server)")
+    return out
+
+
+def check_script_vs_canonical() -> None:
+    """Lệnh trong `restart-server.sh` có còn khớp CANONICAL ở CLAUDE.md §1 không."""
+    md = REPO / "CLAUDE.md"
+    sh = REPO / "scripts" / "restart-server.sh"
+    if not md.exists() or not sh.exists():
+        record(FAIL, "so-script-vs-canonical", f"thiếu file (CLAUDE.md={md.exists()} script={sh.exists()})",
+               "kiểm lại repo root")
+        return
+    drift = canonical_drift(md.read_text(encoding="utf-8"), sh.read_text(encoding="utf-8"))
+    if drift:
+        record(FAIL, "so-script-vs-canonical", "; ".join(drift),
+               "sửa scripts/restart-server.sh cho khớp CLAUDE.md §1 (hoặc ngược lại nếu canonical đã đổi)")
+    else:
+        record(PASS, "so-script-vs-canonical", "restart-server.sh khớp lệnh canonical CLAUDE.md §1")
+
+
 def main() -> int:
     print("\n" + "═" * 78)
     print("  PREFLIGHT NGÀY DIỄN — checklist A (handoff/07-runbook-demo.md)")
@@ -471,6 +539,7 @@ def main() -> int:
         check_frontend,
         check_doorbell,
         check_fixed_otp_env,
+        check_script_vs_canonical,
         check_frontend_build,
         check_junk_convs,
         check_otp_reminder,

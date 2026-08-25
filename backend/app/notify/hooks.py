@@ -25,8 +25,15 @@ _bg_tasks: set[asyncio.Task[Any]] = set()  # giữ ref (create_task không giữ
 
 
 def app_url() -> str:
-    """Link app cho CTA mail — env APP_URL (default localhost:5173; S10 → digital.tinhdev.com)."""
-    return os.environ.get("APP_URL", "http://localhost:5173")
+    """Link app cho CTA mail + `tower_url` của chuông cửa — env `APP_URL`.
+
+    Default = **canonical dev** `http://127.0.0.1:5555` (CLAUDE.md §1 + D-151), KHÔNG phải
+    `localhost:5173` như trước: FE canonical chạy `--port 5555`, và D-151 bắt dùng `127.0.0.1` vì
+    vite bind IPv4-only. Default cũ sai CẢ port LẪN host → link "bấm để duyệt" trong chuông cửa trỏ
+    vào cổng chết (tester bắt 25/8: `tower_url=http://localhost:5173/tower/...`). Không chặn giao
+    dịch — nhưng hỏng ĐÚNG tính năng mà chuông sinh ra để làm.
+    PROD set `APP_URL` tường minh (S10 → digital.tinhdev.com), nên đổi default chỉ chạm dev/test."""
+    return os.environ.get("APP_URL", "http://127.0.0.1:5555")
 
 
 def owner_greeting(conv_id: str) -> str:

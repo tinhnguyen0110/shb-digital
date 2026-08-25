@@ -2546,3 +2546,89 @@
   sơ" · purpose_resolve="Xác định mục đích vay" · ops_my_applications="Tra cứu hồ sơ vay của quý
   khách". **Cách đổi:** thêm nhãn = thêm dòng TOOL_LABEL (chữ qua team-lead); muốn khách thấy tên
   thô thì đọc lại FAIL T30-1 trước. Neo: glossary/TraceBlock/SubAgentView tests (sabotage 4 chiều).
+
+- **D-175 · `restart-server.sh` canonical-hoá: :8888, DEV_SKIP_AUTH không-bao-giờ-mặc-định, tự mang
+  env sống (T30-3).** **Quyết gì:** viết lại script restart theo đúng lệnh canonical CLAUDE.md §1
+  (D-38/D-74): `:8888` · `--reload` · `--timeout-graceful-shutdown 5`.
+  **Vì sao:** bản cũ là **DI TÍCH thời trước D-74** và **nói SAI về chính hệ** — đúng lớp lỗi
+  "hệ tự mô tả sai về mình". Chạy nó gây 3 hậu quả, cả 3 đều ÂM THẦM:
+  (1) dựng **:8000** trong khi cửa thật là **:8888** → "restart xong" mà server đang phục vụ vẫn là
+  bản cũ, người đo tin vào kết quả của một tiến trình khác; (2) **không mang `FIXED_OTP_ACCOUNTS`**
+  — biến này KHÔNG nằm trong `.env`, chỉ sống trong tiến trình, nên **kill là mất vĩnh viễn**, OTP
+  demo chết (đội đã ăn đúng blocker này một lần); (3) **mặc định `DEV_SKIP_AUTH=1`** → **mọi request
+  thành admin** (D-39) mà không ai bấm gì. Cái (3) nguy nhất: hệ vẫn "chạy", chỉ là **không còn auth**.
+  **3 luật bản mới:** (A) lệnh start lấy nguyên văn canonical — lệch là bug, không phải chi tiết;
+  (B) `DEV_SKIP_AUTH` **không bao giờ mặc định, không bao giờ được mang tự động** từ tiến trình cũ —
+  ai cần phải truyền tường minh, và script in cảnh báo đỏ + dừng 3s; (C) chụp `/proc/<pid>/environ`
+  **TRƯỚC** kill (D-157) rồi **mang lại** biến app đang sống.
+  **Mang env: derive từ SOURCE, không gõ tay** (gõ tay chính là nguồn drift kế tiếp). Ưu tiên giá
+  trị shell gọi > giá trị cũ (không đè bản mới bằng bản cũ).
+  ⚠️ **Giới hạn khai đúng mức (D-159):** phép derive bắt 3 khuôn — `os.environ.get("X")` ·
+  `os.getenv("X")` · `_env_bool("X")`. Biến đọc qua helper KHÁC sẽ **không** được mang; thêm helper
+  thì phải thêm khuôn. *(Bản đầu của chính task này chỉ grep 1 khuôn theo DÒNG → trượt
+  `GOOGLE_OAUTH_REDIRECT_URI` (khai xuống dòng) và **cả 4 biến đi qua `_env_bool`** gồm chính
+  `DEV_SKIP_AUTH`. Sửa bằng python quét cả file: 22 → **27** biến. Bài học: "tự cập nhật" là một
+  LỜI HỨA — phải đo xem nó phủ tới đâu trước khi viết ra.)*
+  **Kill: soát bằng `ss`, không tin `pkill`** — cmdline reload-worker KHÔNG chứa chữ "uvicorn" nên
+  pattern trượt nó; pkill báo sạch mà port vẫn bị giữ (án worker mồ côi). Còn giữ port sau kill -9 →
+  **DỪNG, không dựng chồng**.
+  **Soát ca live trước kill** (giữ từ bản cũ, nói rõ hậu quả hơn): restart giết subagent in-flight →
+  task `failed` reason `server restart`, người đang đo phải đo lại từ đầu.
+  **Đo:** `bash -n` sạch; khối derive chạy thật ra 27 biến; 3 tính chất an toàn test bằng snapshot
+  giả — `FIXED_OTP_ACCOUNTS` **được mang** · `DEV_SKIP_AUTH` **không bị mang** · biến shell mới
+  **không bị đè** bằng bản cũ. **Chưa chạy end-to-end** (sẽ giết server tester đang dùng) — cú chạy
+  thật đầu tiên là lần restart doorbell, có người trực.
+  **Cách đổi:** sửa `PORT`/lệnh start trong script.
+
+  **THÊM (T30-3b — mục preflight `so-script-vs-canonical`, team-lead duyệt):** đọc lệnh CANONICAL từ
+  **CLAUDE.md §1** (nguồn sự thật) rồi so với `restart-server.sh` — **không gõ cứng `8888`** trong
+  check, vì gõ cứng thì chính mục check thành chỗ drift thứ ba. Parser đọc khối backtick **trải
+  nhiều dòng** (lệnh canonical xuống dòng giữa chừng — parser-theo-dòng trượt đúng chỗ đó, đã dính
+  một lần trong cùng ngày). Bắt 4 kiểu lệch: PORT lệch · thiếu cờ canonical · `--reload` mà thiếu
+  `--timeout-graceful-shutdown` (D-74: cặp đi liền, tách ra là wedge server) · **không tìm thấy
+  canonical trong CLAUDE.md** — phải NÓI RÕ, vì im lặng nghĩa là xoá lệnh khỏi CLAUDE.md thì check
+  tự xanh vĩnh viễn.
+  **Chứng minh ĐỎ ĐƯỢC (T28-10):** 6 test `tests/test_preflight_canonical_drift_t303b.py` bơm drift
+  giả vào ĐÚNG hàm preflight gọi, gồm 1 test kiểm mục mới **đã được nối vào `main()`** (bẫy
+  `check_fixed_otp_env`: viết xong quên nối → bảng vẫn xanh). Đo: mục máy-kiểm 8 → **9**, bảng
+  `9/9 PASS`.
+  **Phát hiện kèm — do CHÍNH TAO gây, đã sửa:** mục `Khoá LAB` đang **ĐỎ** vì `LOCK_EXPECTED=17`
+  trong khi thực tế **29** test (tất cả đều PASS — khoá lành, chỉ con số ghim là cũ). Delta +12 khớp
+  **chính xác** phần T29-4b tao thêm vào `test_lab_sync_lock_legal_retrieval.py` (2 → 14 test).
+  Preflight đỏ từ lúc đó mà **không ai thấy, vì preflight KHÔNG nằm trong suite** → bài học: check
+  ngoài suite chỉ đỏ khi có người bấm; thêm test vào file khoá thì phải bấm preflight.
+  **ĐÃ ĐỔI (team-lead duyệt):** `LOCK_EXPECTED` thành **ngưỡng SÀN (`>=`)** — rủi ro cần canh là
+  *ai đó XOÁ khoá* (sàn vẫn bắt), còn đẳng thức kêu cả khi THÊM khoá hợp lệ → treadmill, đúng cái
+  vừa xảy ra. Thông điệp fail đổi theo: *"pass N < SÀN — nghi có khoá bị GỠ"*.
+  **Dòng cho runbook:** *thêm test vào file khoá thì BẤM PREFLIGHT* — preflight không nằm trong
+  suite nên nó là **check ngủ**: chỉ đỏ khi có người bấm.
+
+  **THÊM (T30-3c — 2 lỗi tester bắt khi soi cú restart thật):**
+  **(1) Máy quét env TRƯỢT `SHB_DOORBELL_URL`** — `doorbell.py` đọc qua **hằng số có tên**
+  (`_URL_ENV = "SHB_DOORBELL_URL"` rồi `os.environ.get(_URL_ENV)`), regex chỉ khớp literal ngay sau
+  `.get(` nên không thấy. Nghĩa là: lần restart sau chỉ gõ `scripts/restart-server.sh` trần thì
+  **chuông TẮT ÂM THẦM** — đúng lớp lỗi script này viết ra để triệt, và nó nằm trong vùng mù của
+  chính script. **Chọn sửa MÁY QUÉT, không sửa `doorbell.py`:** tester đề xuất đổi thành literal cho
+  khớp tiền lệ `SHB_EMBED_ORIGINS` (rẻ, đúng), nhưng `_URL_ENV` là hằng-số-có-tên = thực hành TỐT;
+  bắt codebase gõ literal cho vừa regex là **để đuôi vẫy chó**, và chỉ vá 1 biến chứ không vá lớp.
+  Đổi sang **AST**: resolve `Name` → hằng chuỗi module-level. Đo: **22 → 27 → 31** biến, và
+  `SHB_DOORBELL_URL` giờ bắt được. ⚠️ Giới hạn còn lại (khai đúng mức): tên biến dựng ĐỘNG lúc chạy
+  (nối chuỗi/f-string/đọc dict) vẫn không dò được — đừng khai báo env kiểu đó.
+  **(2) `tower_url` của chuông trỏ cổng chết** — `http://localhost:5173/tower/...`: sai CẢ port
+  (5173 ≠ **5555** canonical) LẪN host (`localhost` ≠ `127.0.0.1`, D-151 — vite bind IPv4-only).
+  Không chặn giao dịch, nhưng hỏng **đúng tính năng chuông sinh ra để làm**: bấm-link-đi-duyệt.
+  Sửa default `app_url()` **và** `FRONTEND_URL` (cùng họ, tìm ra khi sweep — `FRONTEND_URL` là URL
+  **redirect trình duyệt** sau callback Google, sai port là khách rơi vào cổng chết sau khi đăng
+  nhập xong; comment cũ *"cookie theo host, không phân biệt port → localhost OK"* đúng về cookie
+  nhưng đó không phải toàn bộ việc). PROD set env tường minh nên đổi default chỉ chạm dev/test.
+  **KHÔNG sửa `GOOGLE_OAUTH_REDIRECT_URI`** (default còn `localhost:**8000**`, cùng họ drift): nó là
+  **hợp đồng với hệ NGOÀI** (Google Console) — đổi phía mình mà Console đăng ký khác là gãy đăng
+  nhập. Cửa external/one-way → báo, không tự quyết.
+  **KHÔNG sửa `.env`**: nó đang có `APP_URL=<domain PROD>` — dùng chung file env prod cho phiên dev
+  local là vấn đề VẬN HÀNH, đề nghị tách `APP_URL` dev riêng; không phải việc của code.
+  **Neo máy:** 2 test trong `tests/test_preflight_canonical_drift_t303b.py` — port kỳ vọng **DERIVE
+  từ CLAUDE.md §1** (`--port 5555 --strictPort`), không gõ cứng, để chính test không thành chỗ drift kế.
+  **Bẫy gặp khi kiểm ngược (ghi để người sau đỡ mất 15 phút):** khôi phục file bằng `cp` làm mtime
+  source **trùng khít** mtime `.pyc` → Python tin **bytecode CŨ**, `inspect.getsource` in ra code MỚI
+  mà hàm chạy vẫn code CŨ. Test đỏ sau khi đã khôi phục đúng. Dùng `sed` sửa 2 chiều thay `cp`, hoặc
+  dọn `__pycache__` trước khi kết luận.

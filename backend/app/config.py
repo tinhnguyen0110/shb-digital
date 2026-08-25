@@ -46,8 +46,12 @@ GOOGLE_OAUTH_CLIENT_SECRET = os.environ.get("GOOGLE_OAUTH_CLIENT_SECRET", "")
 GOOGLE_OAUTH_REDIRECT_URI = os.environ.get(
     "GOOGLE_OAUTH_REDIRECT_URI", "http://localhost:8000/api/auth/google/callback"
 )
-# FE redirect về sau callback (cookie đã set; cookie theo host, không phân biệt port → localhost OK)
-FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://localhost:5173")
+# FE redirect về sau callback Google. Default = canonical dev `127.0.0.1:5555` (CLAUDE.md §1 +
+# D-151), KHÔNG phải `localhost:5173`. Comment cũ nói "cookie theo host, không phân biệt port →
+# localhost OK" — ĐÚNG về cookie nhưng đó không phải toàn bộ việc: đây là URL **redirect trình
+# duyệt**, sai port là khách rơi vào cổng chết sau khi đăng nhập Google xong. Cùng họ với default
+# sai của `app_url()` mà tester bắt 25/8. PROD set `FRONTEND_URL` tường minh.
+FRONTEND_URL = os.environ.get("FRONTEND_URL", "http://127.0.0.1:5555")
 
 # Secure flag cho MỌI cookie auth (login + google + oauth_state). Default OFF (dev http).
 # Deploy https (digital.tinhdev.com) → đặt COOKIE_SECURE=1: cookie không bao giờ đi qua http trần.
