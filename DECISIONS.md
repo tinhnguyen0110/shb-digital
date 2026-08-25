@@ -2242,3 +2242,17 @@
   mờ CẢ TRANG đối tác; DOM `closest()` vẫn true, chỉ hình học tràn — screenshot mới lộ. **Cách
   đổi:** wording hỏi team-lead, đừng sửa tại chỗ; muốn quay lại khối to thì đọc lại lệnh sếp 25/8
   trước. Neo máy: `CustomerGuarantees.test.tsx` 12 test (có ca bẫy chống rò + chứng dương approved).
+
+- **D-164 · Theme: host demo truyền `theme:'light'`; nền+fog Lobby3D bám token `--p1` (đồ trong
+  sảnh giữ nguyên — chủ ý sếp); nhãn `data-scene-bg` làm thước đo bền** (T28-9 + T28-9b, 25/8) —
+  **quyết gì:** widget mặc định `theme:'auto'` bám máy người xem nên trên trang host sáng vẫn có
+  thể ra widget tối → EMBED.md khuyến nghị host truyền theme khớp trang, demo làm mẫu. Nền scene
+  3D đọc token tại chính node canvas (fallback = màu tô cứng cũ, token hụt thì trông như trước).
+  **Giới hạn khai tường minh:** hiệu quả thị giác NHỎ — tường/sàn sảnh (cố ý giữ màu) che gần hết
+  khung, nền chỉ lộ dải mỏng; muốn dịu thật phải đổi màu cảnh = quyết định thẩm mỹ của sếp, chưa
+  đụng. **Thước đo:** pixel-diff trong tab automation MÙ (render đóng băng khi tab hidden — đối
+  chứng dương cũng 0) → nhãn `data-scene-bg` là lời khai DOM-đọc-được của code render, giữ vĩnh
+  viễn; nhãn chứng minh "màu đã bơm vào scene", KHÔNG chứng minh "đã vẽ ra pixel" — kiểm nhãn phải
+  kiểm kèm canvas tồn tại. Bài học kèm: bản đầu của nhãn bọc rAF → chính nó kẹt khi tab hidden
+  (thước hỏng im lặng); fix đọc-thẳng + test assert-NGAY-không-await. **Cách đổi:** đổi token trong
+  `LOBBY_BG_VAR`; muốn theme hoá cả cảnh thì hỏi sếp trước.

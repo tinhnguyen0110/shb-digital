@@ -62,8 +62,12 @@
     // apiBase: 'http://127.0.0.1:8888' (khác origin với localhost:5555) → widget báo rõ.
     // token: '<JWT>'  — nếu host tự cấp token thì widget bỏ qua bước đăng nhập.
     // convId: '<id ca>' — gắn vào ca có sẵn thay vì mở ca mới (S25).
-    // theme: 'light' | 'dark' — ép theo trang host; bỏ trống = 'auto' theo máy người xem (S25).
     title: 'Trợ lý SHB',
+    // S28 T28-9 — theme PHẢI khai theo trang host. Trang này tô cứng nền sáng (#eeeae2) trong
+    // <style> trên; bỏ trống thì widget chạy 'auto' = theo máy NGƯỜI XEM, nên máy đang để dark
+    // mode sẽ thấy một widget ĐEN dán giữa trang SÁNG. Không phải lỗi widget — là host quên khai.
+    // Trang demo mà quên thì đối tác copy y nguyên cũng quên theo, nên sửa ngay tại đây.
+    theme: 'light',
   });
 </script>
 </body>

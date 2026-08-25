@@ -18,7 +18,25 @@ sẵn bên trong, không cần thẻ `<link>`). Đem file này đặt ở chỗ 
 | `token` | không | JWT do host cấp → bỏ qua bước đăng nhập. Bỏ trống = dùng cookie phiên; chưa đăng nhập thì widget tự hiện form OTP. |
 | `title` | không | chữ trên đầu widget. |
 | `convId` | không | gắn vào **ca có sẵn** thay vì mở ca mới. Ca không tồn tại / không đủ quyền → widget **hiện lỗi nêu rõ mã ca** (host cấu hình sai thì phải thấy). |
-| `theme` | không | `'auto'` (mặc định, theo máy người xem) · `'light'` · `'dark'`. Giá trị khác → **ném lỗi** (không im lặng rơi về auto). |
+| `theme` | không | `'auto'` (mặc định, theo máy người xem) · `'light'` · `'dark'`. Giá trị khác → **ném lỗi** (không im lặng rơi về auto). **Nên khai tường minh — xem ngay dưới.** |
+
+### `theme`: trang của bạn tô cứng màu thì PHẢI khai
+
+Mặc định `'auto'` = widget theo **máy người xem**, không theo trang bạn. Nếu trang host tô cứng một
+tông (đa số trang ngân hàng để nền sáng cố định), thì khách đang bật dark mode sẽ thấy **một widget
+tối dán giữa trang sáng** — trông như lỗi hiển thị, dù không thành phần nào hỏng.
+
+- Trang tô cứng nền sáng → `theme: 'light'` · tô cứng nền tối → `theme: 'dark'`.
+- Trang **tự nó** đổi màu theo `prefers-color-scheme` → để trống (`'auto'`) là đúng, hai bên đổi cùng nhau.
+- Trang có nút bật/tắt tối-sáng riêng → **gọi lại `mount()` trên cùng thẻ `div`** với `theme` mới.
+  Không cần `unmount()` trước: mount lại đúng node sẽ tự thay instance cũ, và **ca đang trò chuyện
+  được nhớ lại** (widget lưu mã ca ở `localStorage`, hạn 30 phút kể từ lần chạm cuối) nên khách
+  không mất mạch hội thoại.
+
+```js
+ShbAssistant.mount({ el: '#tro-ly', title: 'Trợ lý SHB', theme: 'light' });
+```
+
 
 `mount()` trả về `{ unmount() }` để gỡ widget và xoá cấu hình runtime.
 

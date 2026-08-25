@@ -3,9 +3,10 @@
 // Scene/Mesh/Geometry/Material/Texture của three.js thì dựng bình thường, không cần WebGL).
 // Trước fix: cleanup chỉ gọi `renderer.dispose()` — bỏ sót geometry/material/texture, leak tích
 // luỹ qua các lần mount (logout/login Landing, đổi tab Workspace) → main-thread nặng dần/treo.
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import * as THREE from 'three';
-import { disposeSceneResources } from './Lobby3D';
+import { render, act } from '@testing-library/react';
+import { disposeSceneResources, readThemeColor, Lobby3D } from './Lobby3D';
 
 describe('disposeSceneResources — GPU-leak fix', () => {
   it('dispose geometry của mọi Mesh trong scene', () => {
@@ -103,5 +104,77 @@ describe('disposeSceneResources — GPU-leak fix', () => {
     scene.add(new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()));
     disposeSceneResources(scene);
     expect(scene.children.length).toBe(0);
+  });
+});
+
+// ── S28 T28-9: nền scene bám token theme ──────────────────────────────────────────────────────
+// Chỉ test được HÀM ĐỌC TOKEN (jsdom không có WebGL nên scene không dựng). Đủ để khoá thứ dễ vỡ
+// nhất: đọc hụt token thì PHẢI trả màu cũ, KHÔNG được trả chuỗi rỗng.
+// (Đã kiểm bằng tay: `new THREE.Color('')` KHÔNG ném — nó cảnh báo rồi trả TRẮNG `ffffff`. Nên
+// hậu quả của việc trả rỗng không phải crash mà là **nền trắng câm ở dark mode**, đúng cái bug
+// T28-9 sinh ra để dẹp. Ghi rõ vì đoán "chắc nó ném" là cách bịa hành vi thư viện.)
+describe('readThemeColor — nền lobby 3D theo theme (T28-9)', () => {
+  it('đọc được biến → trả đúng giá trị (đã trim)', () => {
+    const el = document.createElement('div');
+    el.style.setProperty('--p1', ' #211f1d ');
+    document.body.appendChild(el);
+    expect(readThemeColor(el, '--p1', '#f4f7fc')).toBe('#211f1d');
+    el.remove();
+  });
+
+  it('không có biến → trả FALLBACK (màu tô cứng cũ), không trả rỗng', () => {
+    const el = document.createElement('div');
+    document.body.appendChild(el);
+    const got = readThemeColor(el, '--khong-ton-tai', '#f4f7fc');
+    expect(got).toBe('#f4f7fc');
+    // và giá trị đó phải ra ĐÚNG màu cũ khi đưa vào THREE — không phải một màu mặc định nào khác
+    expect(new THREE.Color(got).getHexString()).toBe('f4f7fc');
+    el.remove();
+  });
+
+  it('getComputedStyle ném → vẫn trả fallback, không để lỗi thoát ra ngoài', () => {
+    const spy = vi.spyOn(window, 'getComputedStyle').mockImplementation(() => { throw new Error('no CSSOM'); });
+    expect(readThemeColor(document.createElement('div'), '--p1', '#f4f7fc')).toBe('#f4f7fc');
+    spy.mockRestore();
+  });
+});
+
+// ── T28-9b: nhãn DOM `data-scene-bg` ───────────────────────────────────────────────────────────
+// Đây là bằng chứng thay cho pixel: tester đọc attribute ở 2 theme thay vì `gl.readPixels()` (thứ
+// trả "không đổi" cho CẢ đối chứng dương khi render đóng băng trong tab automation).
+// Test chạy được trong jsdom vì nhãn cố tình nằm NGOÀI khối dựng WebGL.
+describe('data-scene-bg — nhãn DOM cho nền 3D (T28-9b)', () => {
+  const setToken = (hex: string | null) => {
+    if (hex) document.documentElement.style.setProperty('--p1', hex);
+    else document.documentElement.style.removeProperty('--p1');
+  };
+  afterEach(() => setToken(null));
+
+  it('mount → có nhãn ngay, đúng màu token đang áp', () => {
+    setToken('#ffffff');
+    const { container } = render(<Lobby3D agents={{}} />);
+    expect(container.querySelector('.lobby3d')).toHaveAttribute('data-scene-bg', '#ffffff');
+  });
+
+  it('đổi theme (token đổi + phát themechange) → nhãn ĐỔI theo', async () => {
+    setToken('#ffffff');
+    const { container } = render(<Lobby3D agents={{}} />);
+    const el = container.querySelector('.lobby3d')!;
+    expect(el).toHaveAttribute('data-scene-bg', '#ffffff');
+
+    setToken('#211f1d'); // giả lập :root[data-theme='dark']
+    // KHÔNG chờ nhịp nào: nhãn phải đổi ĐỒNG BỘ ngay trong handler. Đây là điều kiện SỐNG CÒN —
+    // bản đầu bọc `requestAnimationFrame` và đo được là rAF KHÔNG CHẠY trong tab automation
+    // (`visibilityState='hidden'`), đúng cái bệnh mà nhãn này sinh ra để chữa. Test await 20ms
+    // sẽ PASS cho cả bản hỏng đó, nên ở đây cố tình assert NGAY, không cho nợ một frame nào.
+    act(() => { window.dispatchEvent(new Event('themechange')); });
+    expect(el).toHaveAttribute('data-scene-bg', '#211f1d');
+  });
+
+  it('không đọc được token → nhãn về ĐÚNG màu fallback cũ, không rỗng/không đen', () => {
+    setToken(null);
+    const { container } = render(<Lobby3D agents={{}} />);
+    // #f4f7fc = màu tô cứng trước T28-9; nhãn phải nói thật thứ đang áp, kể cả khi là fallback
+    expect(container.querySelector('.lobby3d')).toHaveAttribute('data-scene-bg', '#f4f7fc');
   });
 });

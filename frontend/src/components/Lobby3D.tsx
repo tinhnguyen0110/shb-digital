@@ -39,6 +39,24 @@ export function disposeSceneResources(scene: THREE.Scene): void {
   scene.clear();
 }
 
+// ── S28 T28-9: nền scene 3D bám THEME ──────────────────────────────────────────────────────────
+// `--p1` = màu MẶT PANEL (trắng ở light, #211f1d ở dark) — cùng token mà bảng việc ngay dưới đang
+// dùng, nên khung 3D đọc ra như một mặt panel liền mạch thay vì một ô trắng dán vào.
+const LOBBY_BG_VAR = '--p1';
+const LOBBY_BG_FALLBACK = '#f4f7fc'; // đúng màu tô cứng cũ — token đọc hụt thì trông y như trước, không đen thui
+
+// Đọc CSS custom property đã TÍNH TOÁN tại chính node canvas (không đọc ở :root — node có thể nằm
+// trong vùng override token). Trả chuỗi màu CSS cho THREE.Color; rỗng/không đọc được → fallback.
+// jsdom trả '' cho custom property ⇒ test luôn đi nhánh fallback, không nổ.
+export function readThemeColor(el: Element, varName: string, fallback: string): string {
+  try {
+    const v = getComputedStyle(el).getPropertyValue(varName).trim();
+    return v !== '' ? v : fallback;
+  } catch {
+    return fallback; // môi trường không có getComputedStyle (test/SSR) → giữ màu cũ
+  }
+}
+
 const C = {
   navy: 0x1f2a78, orange: 0xf26a21, orangeLt: 0xff8a3d,
   wall: 0xfbfcfe, wall2: 0xf2f5f9, floor: 0xf3f6fb, floorLine: 0xdce1ea,
@@ -58,6 +76,8 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
   const live = useRef({ agents, focus, onSelect, onHeadPositions });
   live.current = { agents, focus, onSelect, onHeadPositions };
   const applyRef = useRef<(() => void) | null>(null);
+  // T28-9b: cách bơm màu nền vào scene. null = chưa/không dựng được scene (jsdom, máy không WebGL).
+  const paintBgRef = useRef<((c: THREE.Color) => void) | null>(null);
 
   useEffect(() => {
     const el = ref.current;
@@ -185,8 +205,12 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
     el.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0xf4f7fc);
-    scene.fog = new THREE.Fog(0xf4f7fc, 28, 55);
+    // S28 T28-9: NỀN scene bám token theme, không tô cứng nữa. Trước đây `0xf4f7fc` (trắng-xanh)
+    // đứng nguyên ở dark mode → một ô sáng chói giữa panel tối. Chỉ đổi NỀN + FOG; đồ trong sảnh
+    // (tường/sàn/nhân vật) giữ y nguyên — cảnh 3D là chủ ý của sếp, không đụng.
+    const bg = new THREE.Color(readThemeColor(el, LOBBY_BG_VAR, LOBBY_BG_FALLBACK));
+    scene.background = bg;
+    scene.fog = new THREE.Fog(bg.getHex(), 28, 55);
     const cam = new THREE.PerspectiveCamera(43, el.clientWidth / el.clientHeight, 0.1, 100);
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.78));
@@ -294,6 +318,14 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
     };
     applyRef.current = applyState;
 
+    // T28-9/T28-9b: cách SCENE nhận màu nền mới. Việc NGHE `themechange` nằm ở effect riêng bên
+    // dưới (ngoài khối WebGL) để nhãn `data-scene-bg` vẫn chạy khi không dựng được scene.
+    paintBgRef.current = (c: THREE.Color) => {
+      (scene.background as THREE.Color).copy(c);
+      if (scene.fog) (scene.fog as THREE.Fog).color.copy(c);
+      renderer.render(scene, cam);
+    };
+
     const ro = new ResizeObserver(() => {
       if (!el.clientWidth || !el.clientHeight) return;
       renderer.setSize(el.clientWidth, el.clientHeight); cam.aspect = el.clientWidth / el.clientHeight; cam.updateProjectionMatrix(); applyState();
@@ -305,7 +337,7 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
 
     return () => {
       if (blinkRaf !== null) cancelAnimationFrame(blinkRaf);
-      ro.disconnect(); applyRef.current = null;
+      ro.disconnect(); applyRef.current = null; paintBgRef.current = null;
       el.removeEventListener('click', onClick); el.removeEventListener('mousemove', onMove);
       // GPU-leak fix (architect 24/8): dispose CHỈ renderer.dispose() bỏ sót toàn bộ geometry/
       // material/texture (15+ mesh + 7 canvas-texture mỗi mount) — leak tích luỹ qua các lần
@@ -318,6 +350,42 @@ export function Lobby3D({ agents, focus, onSelect, onHeadPositions }: Props) {
       if (renderer.domElement.parentNode === el) el.removeChild(renderer.domElement);
     };
     } catch { return undefined; } // WebGL/canvas không khả dụng → không dựng scene
+  }, []);
+
+  // ── T28-9b: NHÃN DOM `data-scene-bg` ────────────────────────────────────────────────────────
+  // Vì sao có: nền 3D nằm trong canvas WebGL, mà `gl.readPixels()` trong tab automation trả
+  // "không đổi" cho CẢ ĐỐI CHỨNG DƯƠNG (render đóng băng khi tab không hiển thị — họ hàng vụ
+  // rAF/tab-hidden đã biết) ⇒ tester không phân biệt được "bug thật" với "đo không tới".
+  // Nhãn này là LỜI KHAI DOM-ĐỌC-ĐƯỢC của chính code render: đọc ở 2 theme là có chứng dương
+  // không phụ thuộc pixel. Giữ vĩnh viễn, không phải debug tạm.
+  //
+  // NÓI RÕ NHÃN NÀY CHỨNG MINH GÌ — và KHÔNG chứng minh gì:
+  //   CÓ  : màu mà code đọc-token tính ra và đã bơm vào scene tại thời điểm này.
+  //   KHÔNG: rằng WebGL đã VẼ xong ra pixel. Máy không dựng được scene thì nhãn vẫn có, nhưng
+  //          khi đó container KHÔNG có <canvas> — nên kiểm nhãn thì kiểm kèm sự tồn tại canvas.
+  // Đặt NGOÀI khối try WebGL có chủ ý: nhãn phải chạy cả ở jsdom thì mới khoá được bằng unit test.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const sync = () => {
+      const c = new THREE.Color(readThemeColor(el, LOBBY_BG_VAR, LOBBY_BG_FALLBACK));
+      el.setAttribute('data-scene-bg', `#${c.getHexString()}`);
+      paintBgRef.current?.(c); // có scene thì vẽ lại luôn; không có thì chỉ còn nhãn
+    };
+    sync();
+    // `themechange` do `useTheme.apply` phát (hooks/useTheme.ts) — dùng tín hiệu SẴN CÓ, không
+    // dựng MutationObserver mới.
+    //
+    // ĐỌC THẲNG, KHÔNG QUA requestAnimationFrame. Bản đầu tao bọc rAF cho "chắc ăn chờ style tính
+    // lại" và ĐO ĐƯỢC là nó HỎNG đúng chỗ cần nhất: trong tab automation
+    // `document.visibilityState === 'hidden'` ⇒ rAF KHÔNG BAO GIỜ CHẠY (đo tại chỗ: rafFired=false,
+    // token đã là #ffffff mà nhãn vẫn kẹt #211f1d). Tức nhãn sinh ra để cứu phép đo pixel lại mắc
+    // đúng bệnh của phép đo pixel.
+    // Không cần chờ frame nào cả: `useTheme.apply` set `documentElement.dataset.theme` TRƯỚC khi
+    // dispatch event, mà custom property tính lại đồng bộ theo attribute ⇒ đọc ngay là đã đúng.
+    const onThemeChange = () => sync();
+    window.addEventListener('themechange', onThemeChange);
+    return () => window.removeEventListener('themechange', onThemeChange);
   }, []);
 
   useEffect(() => { if (applyRef.current) applyRef.current(); }, [agents, focus]);
