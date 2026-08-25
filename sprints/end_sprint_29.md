@@ -67,3 +67,13 @@ findings mới: 3 task gốc → 8 task, mỗi task thêm đều sinh từ giớ
 chờ sếp. Hàng CHỜ SẾP: ngày demo (→ demo-hardening + dọn 67+ ca rác) · đúc đề luồng khách + CORE ·
 loan_type ×2 · seed-notes ×2 · backup LAB · prompt-catalog-GATED · caveat "5 skill certified" trên
 deck (architect đang cầm).
+
+## Bổ sung sau đóng sổ (tester nộp báo cáo gộp 4b+4c ~10:38 — PASS, 2 mục theo dõi)
+- **Flaky pre-existing (theo dõi riêng, KHÔNG gộp waiver D-171/172):** full-suite lần-1 ra 3 FAILED
+  (`auth_events` / `legal_datalayer` / `signup_intake` — ngoài scope lô chấm), cả 3 PASS khi chạy
+  đơn lẻ không sửa gì; lần 2+3 sạch 896/16/0 (luật 3-run §6b). Nghi ô nhiễm state DB chung
+  `shb_test` giữa các suite. Điều kiện xét lại: tái diễn ở sprint kế → mở task cô lập state
+  (fixture dọn theo suite), không nới test.
+- **Comment stale** `roles/operations/functions.py:~304` ("LAB chưa có, KHÔNG phải re-sync" — sai
+  từ khi T29-4c nối tool): dọn câu chữ ở cửa sổ sửa roles kế tiếp (đụng roles = nghi thức LAB-first,
+  không đáng mở riêng); không phải lỗi khoá vì không lọt-context.
