@@ -2277,3 +2277,26 @@
   khoá bằng 2 test riêng. **Cách đổi:** `downgrade` 1 bước + bỏ 1 lời gọi INSERT; nhưng đừng bỏ mà
   không thay bằng cơ chế khác — đây là lỗ P1 của bảng T28-2. Neo máy:
   `tests/test_conv_deletion_audit_t291.py` (4 test).
+- **D-166 · `auth_events` (login/logout): BEST-EFFORT — ngược hướng fail với D-159/T29-1, cố ý**
+  (T29-2, 25/8; lỗ từ quét T28-2 §4) — **quyết gì:** bảng `auth_events(user_id, event, source, at)`
+  (migration `c9e2a5f83b71`, thuần cộng) + `app/auth/events.py`, ghi ở 3 đường: login mật khẩu ·
+  login OTP · logout.
+  **Vì sao BEST-EFFORT trong khi 2 vết kia FAIL-CLOSED — phân biệt theo VAI TRÒ của hành động:**
+  knob = *nút điều khiển tiền tự động chảy* → thà không đổi được còn hơn đổi không vết (D-159);
+  xoá ca = *hành động huỷ dữ liệu*, vết là một phần của chính nó (T29-1); còn **login = CỬA VÀO
+  toàn hệ** → chặn nó vì một cuốn sổ PHỤ hỏng là **tự bắn vào chân**: mất luôn khả năng vào sửa
+  chính cái sổ đang hỏng, trong khi thiệt hại của việc thiếu một dòng vết nhỏ hơn nhiều.
+  **HAI LỚP CHẮN (bài học đo được, không phải phòng xa):** `events.record()` tự nuốt lỗi, VÀ router
+  bọc thêm `_safe_auth_event()`. Bản đầu chỉ có lớp trong → test
+  `test_login_still_works_when_the_trail_is_broken` **ĐỎ THẬT**: khi `record` tự nó hỏng, exception
+  thoát vào đường auth và **giết đăng nhập** — đúng thứ task này sinh ra để tránh. Cùng khuôn
+  `_record_shadow` (T24-3) / `_ring_doorbell` (T26-1); lần này tao quên và test bắt được.
+  **CHỈ GHI SỰ KIỆN:** không OTP/token/hash/mật khẩu/cookie; `source` là TÊN ĐƯỜNG
+  (`password|otp|google|logout`), không IP/user-agent — thêm dữ liệu cá nhân khi chưa có nhu cầu đo
+  là đi ngược đúng thứ chuông cửa D-152 đã cẩn thận tránh.
+  **Vết ghi việc ĐÃ XẢY RA:** đăng nhập HỎNG không sinh dòng `login` (cùng luật T29-1) — trộn
+  "đoán sai mật khẩu" với "đã vào được" làm hỏng chính câu hỏi sổ sinh ra để trả lời.
+  **LỜI HỨA DỪNG Ở ĐÂU (D-159):** ghi sự kiện đi qua **đường auth của app**; KHÔNG phải bằng chứng
+  "mọi truy cập đều có vết" — phiên cấp TRƯỚC khi bảng tồn tại vẫn dùng cookie cũ mà không sinh
+  dòng nào, và bảng không tự bảo vệ trước `UPDATE/DELETE` bởi user có quyền PG.
+  **Cách đổi:** `downgrade` 1 bước + gỡ 3 lời gọi. Neo máy: `tests/test_auth_events_t292.py` (7 test).

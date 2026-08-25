@@ -16,10 +16,11 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
 from app import config
+from app.auth import events as auth_events
 from app.auth import google as google_oauth
 from app.auth import otp as otp_service
 from app.auth.deps import require_user
-from app.auth.security import make_token
+from app.auth.security import decode_token, make_token
 from app.auth.service import UsernameTaken, authenticate, register
 from app.config import AUTH_COOKIE, JWT_TTL_SECONDS
 from app.errors import ApiError
@@ -64,6 +65,46 @@ def _set_auth_cookie(response: Response, token: str) -> None:
     )
 
 
+def _safe_auth_event(event: str, source: str, user_id: str | None) -> None:
+    """LỚP CHẮN THỨ HAI cho vết auth — cùng khuôn `_record_shadow` (T24-3) và `_ring_doorbell`
+    (T26-1).
+
+    `events.record()` đã tự nuốt lỗi bên trong, nhưng nếu CHÍNH NÓ hỏng (bug trong hàm, import
+    lỗi, chữ ký đổi) thì exception sẽ thoát thẳng vào đường auth và **giết đăng nhập**. Đó không
+    phải giả thuyết: test `test_login_still_works_when_the_trail_is_broken` đã bắt đúng ca này —
+    bản đầu của T29-2 thiếu lớp chắn này và login trả lỗi khi vết hỏng.
+
+    Login là CỬA VÀO toàn hệ: không có lỗi nào của một cuốn sổ PHỤ được phép khoá nó."""
+    try:
+        auth_events.record(event, source, user_id)
+    except Exception:  # noqa: BLE001 — cửa vào hệ > sổ vết, luôn luôn
+        import logging
+
+        logging.getLogger("auth.events").warning("auth_events: hook ghi vết lỗi — đăng nhập KHÔNG bị ảnh hưởng")
+
+
+def _uid_of(result: dict) -> str | None:
+    """`user_id` cho vết login mật khẩu.
+
+    ⚠️ `authenticate()` trả `{token, user:{username, role}}` — **KHÔNG có id** trong payload, nên
+    bản đầu của T29-2 moi theo khoá `id/user_id/sub` và luôn ra `None`: vết ghi được "có người
+    đăng nhập" nhưng **không ghi được AI**, tức hụt đúng thứ cả cái bảng sinh ra để trả lời. Đo
+    live mới lộ (`user=NULL`), test shape không bắt được vì nó chỉ assert "có dòng vết".
+
+    Lấy từ `sub` của CHÍNH token vừa phát (`make_token(user_id=...)`) — không cần thêm truy vấn DB,
+    và không đoán theo tên khoá. Giải mã lỗi → `None`: thiếu `user_id` vẫn hơn mất dòng vết, và
+    TUYỆT ĐỐI không được ném lỗi ở đường auth."""
+    token = result.get("token")
+    if not token:
+        return None
+    try:
+        claims = decode_token(str(token))
+    except Exception:  # noqa: BLE001 — đường auth: không bao giờ ném từ chỗ ghi vết
+        return None
+    sub = (claims or {}).get("sub")
+    return str(sub) if sub else None
+
+
 @router.post("/logout")
 def logout(response: Response) -> dict:
     """Log out — clear the httponly JWT cookie so reload does not re-auth.
@@ -78,6 +119,9 @@ def logout(response: Response) -> dict:
         secure=config.COOKIE_SECURE,
         httponly=True,
     )
+    # T29-2: logout KHÔNG đòi auth (idempotent) nên thường không biết user_id → ghi NULL. "Có người
+    # bấm thoát lúc này" tự nó đã là dữ kiện; bỏ dòng thì mất luôn cả dữ kiện đó.
+    _safe_auth_event(auth_events.EVENT_LOGOUT, auth_events.SOURCE_LOGOUT, None)
     return {"ok": True}
 
 
@@ -97,6 +141,8 @@ def login(body: LoginBody, response: Response) -> dict:
             retryable=True,
         )
     _set_auth_cookie(response, result["token"])  # helper đã kèm secure=COOKIE_SECURE (google flag)
+    # T29-2: vết vào/ra hệ — BEST-EFFORT, không bao giờ chặn login (xem app/auth/events.py LUẬT 1).
+    _safe_auth_event(auth_events.EVENT_LOGIN, auth_events.SOURCE_PASSWORD, _uid_of(result))
     # Success = resource trần (CONTRACT §0) — trả token (FE dùng nếu cần) + user
     return result
 
@@ -324,6 +370,7 @@ def otp_verify(body: OtpVerifyBody, response: Response) -> dict:
         raise ApiError(500, "internal_error", "Lỗi hệ thống khi tạo tài khoản.", "Thử lại sau.", retryable=True) from e
     token = make_token(user_id=str(user["id"]), username=user["username"], role=user["role"])
     _set_auth_cookie(response, token)
+    _safe_auth_event(auth_events.EVENT_LOGIN, auth_events.SOURCE_OTP, str(user["id"]))  # T29-2
     return {"token": token, "user": {"username": user["username"], "role": user["role"]}}
 
 
