@@ -10,8 +10,13 @@ in một trong ba trạng thái:
     FAIL    máy kiểm được và HỎNG → có dòng "→ làm gì" ngay dưới, chép-dán được
     MANUAL  máy KHÔNG kiểm được (cần mắt người / cần thao tác ngoài) → in điều phải tự soát
 
-⚠️ **THUẦN ĐỌC.** Không sửa file, không ghi DB (chỉ `SELECT`), không restart gì. Ngoại lệ duy
-nhất: chạy 3 file test khoá LAB.
+⚠️ **KHÔNG ghi DB (chỉ `SELECT`), không restart gì, không sửa mã nguồn.** Nhưng **KHÔNG còn
+"thuần đọc" tuyệt đối** — có ĐÚNG 2 ngoại lệ, khai ở đây thay vì để chữ "thuần đọc" hứa quá
+(bài học T28-4b: tính từ tuyệt đối là chỗ cần đo trước khi ship):
+  1. chạy 3 file test khoá LAB (pytest);
+  2. chạy `npm run build` của FE — **việc này GHI `frontend/dist/` + `tsbuildinfo`**. Chấp nhận vì
+     đó là output build tái tạo được, không phải mã nguồn/dữ liệu; và vì lớp lỗi nó bắt chỉ hiện
+     ra lúc bundle (xem `check_frontend_build`).
 
 ⚠️ **ĐÍNH CHÍNH (đo được, 25/8):** 3 file lock đó **CÓ đụng DB** — `test_hotfix_f2_f3.py` và
 `test_products_ops_port_t123.py` mang `requires_db`. Kế hoạch T27-4 (và cả tao lúc viết bản đầu)
@@ -358,6 +363,60 @@ def check_fixed_otp_env() -> None:
         )
 
 
+def check_frontend_build() -> None:
+    """`npm run build` app FE chính — MÁY-KIỂM, đỏ thì exit đỏ.
+
+    Vì sao mục này tồn tại (bài học S28): app chính **VỠ BUILD từ S23** (một comment CSS chứa
+    `*/`) và **sống 5 sprint** — vì không lệnh canonical nào chạy `npm run build`. `npm run dev`
+    không bundle nên không lộ; `npm run test`/`typecheck` cũng không. Đúng lớp
+    **"thứ-không-lệnh-nào-chạy"**: không ai sai, chỉ là không có phép đo nào chạm tới nó.
+
+    ⚠️ Mục này **KHÔNG thay** `npm run test`/`npm run typecheck` (đã có chỗ khác). Nó bắt một lớp
+    KHÁC: lỗi chỉ hiện lúc **bundle** — CSS parse, import chết, asset thiếu. Ba phép đo, ba lớp
+    lỗi khác nhau; bỏ cái nào cũng để lọt đúng lớp của cái đó.
+
+    ⚠️ Đây là mục DUY NHẤT của preflight có GHI đĩa (`frontend/dist/`) — xem docstring đầu file."""
+    fe = REPO / "frontend"
+    if not (fe / "package.json").exists():
+        record(FAIL, "FE build (npm run build)", f"không thấy {fe}/package.json", "kiểm lại layout repo")
+        return
+    try:
+        r = subprocess.run(["npm", "run", "build"], capture_output=True, text=True, cwd=fe, timeout=240)
+    except subprocess.TimeoutExpired:
+        record(
+            FAIL,
+            "FE build (npm run build)",
+            "quá 240s — treo hoặc máy quá tải",
+            "chạy tay `cd frontend && npm run build` xem nó dừng ở đâu",
+        )
+        return
+    except OSError as e:
+        record(FAIL, "FE build (npm run build)", f"không chạy được npm: {e}", "kiểm node/npm đã cài chưa")
+        return
+    if r.returncode == 0:
+        record(PASS, "FE build (npm run build)", "bundle được, exit 0")
+    else:
+        tail = [ln for ln in ((r.stderr or "") + (r.stdout or "")).strip().splitlines() if ln.strip()][-3:]
+        record(
+            FAIL,
+            "FE build (npm run build)",
+            " | ".join(tail) or f"exit {r.returncode}",
+            "cd frontend && npm run build  → sửa tới khi exit 0. KHÔNG diễn với app chính vỡ build.",
+        )
+
+
+def check_responsive_reminder() -> None:
+    """Không tự động hoá được ở môi trường này: browser-tool giữ viewport cố định 1272 và
+    `resize_window` là no-op, nên KHÔNG có phép đo thật cho breakpoint. Ghi thành MANUAL thay vì
+    giả vờ kiểm được — mục MANUAL không làm đỏ exit code (xem docstring đầu file)."""
+    record(
+        MANUAL,
+        "Responsive breakpoint",
+        "máy không đo được (viewport cố định, resize là no-op)",
+        "kéo cửa sổ qua các mốc ~1200 / ~900 / ~640 và nhìn 3 màn chính (chat · Tower · widget nhúng)",
+    )
+
+
 def check_junk_convs() -> None:
     rows = _pg("SELECT count(*) FROM conversations WHERE title ILIKE '%Ca nhúng%' OR title ILIKE '%T2_-%'")
     if rows is None:
@@ -412,9 +471,11 @@ def main() -> int:
         check_frontend,
         check_doorbell,
         check_fixed_otp_env,
+        check_frontend_build,
         check_junk_convs,
         check_otp_reminder,
         check_semantic_warmup_reminder,
+        check_responsive_reminder,
     ):
         try:
             fn()
