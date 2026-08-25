@@ -335,7 +335,7 @@ def _update_conversation_sync(
         conn.close()
 
 
-def _delete_conversation_sync(conv_id: str) -> str:
+def _delete_conversation_sync(conv_id: str, deleted_by: str) -> str:
     """HARD delete ca trong 1 TX: chặn nếu còn phiếu pending → 'pending'; chặn nếu đang chạy →
     'running'; ok → xoá messages+cards+tasks+conv (D-67: nội dung ca), GIỮ tool_calls + approvals
     ĐÃ QUYẾT (audit append-only) → 'deleted'. Ca không tồn tại → 'not_found'.
@@ -353,11 +353,29 @@ def _delete_conversation_sync(conv_id: str) -> str:
             if cur.fetchone():
                 conn.rollback()
                 return "pending"
+            # T29-1: ĐẾM TRƯỚC KHI XOÁ — đọc sổ sau này biết cú xoá cuốn đi bao nhiêu, không chỉ
+            # biết "có xoá". Đếm sau khi xoá thì luôn ra 0, vô nghĩa.
+            cur.execute(
+                "SELECT (SELECT count(*) FROM messages WHERE conv_id=%s), "
+                "(SELECT count(*) FROM cards WHERE conv_id=%s), "
+                "(SELECT count(*) FROM tasks WHERE conv_id=%s), "
+                "(SELECT user_id FROM conversations WHERE id::text=%s)",
+                (conv_id, conv_id, conv_id, conv_id),
+            )
+            n_msg, n_card, n_task, owner_id = cur.fetchone()
             # xoá NỘI DUNG ca (D-67). approvals ĐÃ QUYẾT + tool_calls KHÔNG xoá (audit append-only §11).
             cur.execute("DELETE FROM messages WHERE conv_id=%s", (conv_id,))
             cur.execute("DELETE FROM cards WHERE conv_id=%s", (conv_id,))
             cur.execute("DELETE FROM tasks WHERE conv_id=%s", (conv_id,))
             cur.execute("DELETE FROM conversations WHERE id::text=%s", (conv_id,))
+            # Vết xoá — CÙNG TX (fail-closed): ghi vết hỏng thì cú xoá hỏng theo, không có ca
+            # "xoá xong mà không ai biết". Xem migration b7c3d9e142a8.
+            cur.execute(
+                "INSERT INTO conversation_deletions"
+                "(conv_id, owner_id, deleted_by, n_messages, n_cards, n_tasks) "
+                "VALUES (%s, %s, %s, %s, %s, %s)",
+                (conv_id, owner_id, deleted_by, n_msg, n_card, n_task),
+            )
         conn.commit()
         return "deleted"
     except Exception:
@@ -605,9 +623,12 @@ async def update_conversation(
     return await asyncio.to_thread(_update_conversation_sync, conv_id, title, provider, model)
 
 
-async def delete_conversation(conv_id: str) -> str:
-    """T15-3 hard delete → 'deleted'|'pending'|'not_found' (running-check ở router qua registry)."""
-    return await asyncio.to_thread(_delete_conversation_sync, conv_id)
+async def delete_conversation(conv_id: str, deleted_by: str) -> str:
+    """T15-3 hard delete → 'deleted'|'pending'|'not_found' (running-check ở router qua registry).
+
+    `deleted_by` = TÀI KHOẢN bấm xoá (claims phiên) — BẮT BUỘC, không default: xoá mà không biết
+    ai bấm chính là lỗ T29-1 vừa bịt, nên không để ai gọi hàm này mà quên truyền (T29-1)."""
+    return await asyncio.to_thread(_delete_conversation_sync, conv_id, deleted_by)
 
 
 async def add_message(conv_id: str, sender: str, content: str, meta: dict | None = None) -> dict[str, Any]:

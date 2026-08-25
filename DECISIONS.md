@@ -2256,3 +2256,24 @@
   kiểm kèm canvas tồn tại. Bài học kèm: bản đầu của nhãn bọc rAF → chính nó kẹt khi tab hidden
   (thước hỏng im lặng); fix đọc-thẳng + test assert-NGAY-không-await. **Cách đổi:** đổi token trong
   `LOBBY_BG_VAR`; muốn theme hoá cả cảnh thì hỏi sếp trước.
+- **D-165 · Xoá conversation phải để vết AI XOÁ — và ở đây ĐƯỢC PHÉP nói "ai"** (T29-1, 25/8; lỗ từ
+  quét T28-2 §3) — **quyết gì:** bảng `conversation_deletions(conv_id, owner_id, deleted_by,
+  deleted_at, n_messages, n_cards, n_tasks)` (migration `b7c3d9e142a8`, thuần cộng), ghi **TRONG
+  CÙNG transaction** với các lệnh DELETE.
+  **Vì sao ĐƯỢC nói "ai" trong khi D-159 KHÔNG được:** hai vết có nguồn danh tính khác hẳn.
+  `assumption_changes.db_user` là user **PostgreSQL** dùng chung (`shb`) → D-159 phải tự giới hạn ở
+  *"đổi lúc nào / từ gì sang gì"*. Còn xoá ca đi qua **API có auth**, `deleted_by` lấy từ **claims
+  phiên đăng nhập** → app biết THẬT tài khoản nào bấm. Cùng luật "lời hứa chỉ nói điều cơ chế
+  KIỂM" (D-129/139/144/159), nhưng cơ chế ở đây kiểm được nhiều hơn nên lời hứa đi xa hơn được.
+  **Giới hạn vẫn phải khai (D-159, tính từ tuyệt đối):** ghi được **TÀI KHOẢN** nào thực hiện,
+  KHÔNG chứng minh được **người** ngồi sau tài khoản đó (quản lý phiên/thiết bị — ngoài scope); và
+  bảng KHÔNG tự bảo vệ trước `UPDATE/DELETE` bởi user có quyền PG. Cả hai ghi trong `COMMENT ON`.
+  **FAIL-CLOSED (như D-159, khác D-135/D-152):** vết cùng TX với cú xoá — ghi vết hỏng thì xoá hỏng
+  theo, **không có ca "xoá xong mà không ai biết"**. Sổ bóng/chuông cửa là quan sát BÊN LỀ nên
+  best-effort; vết này là **một phần của chính hành động huỷ dữ liệu**.
+  **Đếm TRƯỚC khi xoá** (`n_messages/n_cards/n_tasks`): đếm sau thì luôn ra 0 — một con số vô nghĩa
+  mà nhìn vẫn như có dữ liệu. **Vết chỉ ghi việc ĐÃ XẢY RA**, không ghi việc đã THỬ: cú xoá bị từ
+  chối (404-hide ca người khác / 409 đang chạy / 409 còn phiếu pending) **không** để lại dòng nào —
+  khoá bằng 2 test riêng. **Cách đổi:** `downgrade` 1 bước + bỏ 1 lời gọi INSERT; nhưng đừng bỏ mà
+  không thay bằng cơ chế khác — đây là lỗ P1 của bảng T28-2. Neo máy:
+  `tests/test_conv_deletion_audit_t291.py` (4 test).

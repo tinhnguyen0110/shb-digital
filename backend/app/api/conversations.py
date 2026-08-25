@@ -235,7 +235,8 @@ async def delete_conversation(conv_id: str, claims: dict = Depends(require_user)
             "Đợi ca chạy xong rồi xoá.",
             retryable=True,
         )
-    result = await store.delete_conversation(conv_id)
+    # T29-1: truyền TÀI KHOẢN bấm xoá vào vết (app biết thật "ai" — khác db_user PG của D-159).
+    result = await store.delete_conversation(conv_id, claims.get("username") or "(không rõ)")
     if result == "pending":
         raise ApiError(
             409,
