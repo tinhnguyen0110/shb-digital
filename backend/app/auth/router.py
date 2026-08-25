@@ -256,6 +256,12 @@ def google_callback(request: Request, code: str | None = None, state: str | None
         secure=config.COOKIE_SECURE,
     )
     resp.delete_cookie(_STATE_COOKIE)
+    # T29-2b — vết đăng nhập đường Google. Đặt SAU khi cookie JWT đã set + state cookie đã dọn:
+    # tới dòng này phiên coi như đã cấp xong, nên vết ghi đúng thứ ĐÃ xảy ra (đặt sớm hơn thì một
+    # lỗi phía dưới sẽ để lại vết "đã đăng nhập" cho cú đăng nhập KHÔNG thành).
+    # BEST-EFFORT như 3 đường kia: `_safe_auth_event` nuốt mọi lỗi — sổ vết hỏng KHÔNG được chặn
+    # cửa vào hệ. KHÔNG đụng state/CSRF phía trên.
+    _safe_auth_event(auth_events.EVENT_LOGIN, auth_events.SOURCE_GOOGLE, str(user["id"]))
     return resp
 
 

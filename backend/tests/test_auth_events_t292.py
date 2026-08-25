@@ -129,3 +129,83 @@ def test_login_event_records_WHICH_user_not_just_that_someone_logged_in():
     logins = [x for x in _events(mark) if x[2] == "login"]
     assert logins, "không có vết login"
     assert logins[-1][1], "vết login KHÔNG ghi user_id — sổ nói 'có người vào' mà không nói AI"
+
+
+# ── T29-2b: đường GOOGLE ──────────────────────────────────────────────────────────────────────
+# Đường thứ 4 (sau password/otp/logout) và là đường DUY NHẤT còn thiếu vết khi T29-2 đóng.
+# Callback không gọi Google thật được trong test → thay 3 cửa I/O ra ngoài (`exchange_code`,
+# `fetch_userinfo`, `upsert_google_user`) + `is_configured`. KHÔNG chạm state/CSRF: test tự đặt
+# cookie state đúng như `/google/start` đã đặt, để phần chống-CSRF vẫn chạy THẬT.
+
+
+def _stub_google(monkeypatch, uid: str = "999999"):
+    from app.auth import google as google_oauth
+
+    monkeypatch.setattr(google_oauth, "is_configured", lambda: True)
+    monkeypatch.setattr(google_oauth, "exchange_code", lambda code: "fake-access-token")
+    monkeypatch.setattr(
+        google_oauth, "fetch_userinfo",
+        lambda access: {"sub": "g-sub-1", "email": "t292b@example.test", "email_verified": True},
+    )
+    monkeypatch.setattr(
+        google_oauth, "upsert_google_user",
+        lambda **kw: {"id": uid, "username": "t292b@example.test", "role": "customer"},
+    )
+    return uid
+
+
+def _callback(state: str = "st-t292b"):
+    """Gọi callback với cookie state KHỚP — nhánh verify state vẫn chạy thật, chỉ là hợp lệ."""
+    return client.get(
+        "/api/auth/google/callback",
+        params={"code": "fake-code", "state": state},
+        cookies={"oauth_state": state},
+        follow_redirects=False,
+    )
+
+
+@requires_test_db
+def test_google_login_leaves_an_event(monkeypatch):
+    uid = _stub_google(monkeypatch)
+    mark = _max_id()
+    r = _callback()
+    assert r.status_code in (302, 307), f"callback không redirect: {r.status_code} {r.text[:200]}"
+    rows = _events(mark)
+    assert any(e == "login" and s == "google" for _i, _u, e, s in rows), f"thiếu vết google: {rows}"
+    assert any(u == uid for _i, u, _e, _s in rows), f"vết không nói AI đăng nhập: {rows}"
+
+
+@requires_test_db
+def test_google_login_still_works_when_the_trail_is_broken(monkeypatch):
+    """**Ca sống còn — BEST-EFFORT.** Sổ vết hỏng thì cửa vào hệ vẫn phải mở. Ngược hướng fail với
+    knob tiền (D-159) và xoá ca (T29-1), cố ý: chặn login vì một cuốn sổ PHỤ hỏng là tự bắn vào
+    chân — mất luôn khả năng vào sửa chính cái sổ đang hỏng."""
+    _stub_google(monkeypatch)
+
+    def boom(*a, **kw):
+        raise RuntimeError("sổ vết chết")
+
+    monkeypatch.setattr(auth_events, "record", boom)
+    r = _callback()
+    assert r.status_code in (302, 307), f"sổ vết hỏng đã CHẶN đăng nhập Google: {r.status_code}"
+    from app.config import AUTH_COOKIE
+
+    assert AUTH_COOKIE in r.headers.get("set-cookie", ""), (
+        f"sổ vết hỏng làm mất cookie JWT: {r.headers.get('set-cookie')!r}"
+    )
+
+
+@requires_test_db
+def test_google_state_mismatch_leaves_no_event(monkeypatch):
+    """CSRF bị chặn = KHÔNG có phiên nào được cấp → không được có vết "đã đăng nhập". Đồng thời
+    khoá luôn việc tao không làm hỏng nhánh state khi thêm hook."""
+    _stub_google(monkeypatch)
+    mark = _max_id()
+    r = client.get(
+        "/api/auth/google/callback",
+        params={"code": "fake-code", "state": "state-cua-ke-tan-cong"},
+        cookies={"oauth_state": "state-that-cua-nguoi-dung"},
+        follow_redirects=False,
+    )
+    assert r.status_code == 400, f"state lệch mà vẫn qua: {r.status_code}"
+    assert _events(mark) == [], "cú đăng nhập THẤT BẠI vẫn để lại vết login"

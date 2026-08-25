@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
+from app.api.metrics_scope import scope_sse_event
 from app.auth.deps import require_user
 from app.errors import ApiError
 from app.sse import bus
@@ -43,6 +44,9 @@ async def sse(conv_id: str, request: Request, claims: dict = Depends(require_use
     if bus.conn_count(conv_id) >= bus.MAX_CONN_PER_CONV:
         raise ApiError(429, "too_many_connections", "Quá số kết nối SSE cho ca này.", "Đóng bớt tab.", retryable=True)
     q = bus.subscribe(conv_id)
+    # T29-3b: vai người nghe chốt Ở ĐÂY, tại từng kết nối. Bus fanout theo CA (1 event → mọi
+    # subscriber), nên cắt lúc emit sẽ cắt luôn của admin. `claims` là của CHÍNH kết nối này.
+    viewer_role = claims.get("role")
 
     async def gen():
         try:
@@ -52,6 +56,7 @@ async def sse(conv_id: str, request: Request, claims: dict = Depends(require_use
                     break
                 try:
                     ev = await asyncio.wait_for(q.get(), timeout=_HEARTBEAT)
+                    ev = scope_sse_event(ev, viewer_role)  # T29-3b — cắt chỉ số nếu người nghe là KHÁCH
                     yield f"data: {json.dumps(ev, ensure_ascii=False)}\n\n"
                 except TimeoutError:
                     # S6: heartbeat = EVENT THẬT (data:) không comment (: ...) — native EventSource

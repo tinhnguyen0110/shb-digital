@@ -2364,3 +2364,98 @@
   khác agent chạy thật. **Đề xuất architect quyết:** siết khoá phủ thêm phần `SCHEMAS` (giữ
   allowlist D-68c như đang có). KHÔNG tự sửa vì đây là guard dùng chung, và bỏ qua là quyết định
   cũ CÓ CHỦ ĐÍCH — sửa lặng lẽ là lật quyết định người khác mà không ai biết.
+
+- **D-169 · Vết đăng nhập đường Google (T29-2b).** **Quyết gì:** `/auth/google/callback` gọi
+  `_safe_auth_event(login, SOURCE_GOOGLE, user.id)` NGAY TRƯỚC `return resp`. **Vì sao đặt cuối:**
+  tới dòng đó cookie JWT đã set + state cookie đã dọn, tức phiên coi như cấp xong — đặt sớm hơn thì
+  một lỗi phía dưới sẽ để lại vết *"đã đăng nhập"* cho cú đăng nhập KHÔNG thành. BEST-EFFORT y hệt 3
+  đường kia (`password`/`otp`/`logout`): sổ vết hỏng KHÔNG được chặn cửa vào hệ. **Không đụng
+  state/CSRF.** Đo thật: 2 dòng `google` trong `shb_test` với `user_id` đúng; cú state-lệch và cú
+  sổ-vết-hỏng đều để lại **0 dòng** — vết chỉ ghi cái ĐÃ xảy ra. Neo máy: 3 test trong
+  `tests/test_auth_events_t292.py` (gồm ca sổ-hỏng-vẫn-đăng-nhập-được + ca CSRF-không-sinh-vết);
+  đã kiểm ngược bằng cách GỠ hook → test đỏ đúng chỗ (không phải test tự-xác-nhận).
+  **Cách đổi:** xoá 1 dòng ở `router.py`. Đường auth không phụ thuộc dòng này.
+
+- **D-170 · SSE cũng cắt chỉ số cho khách — bịt nốt giới hạn tự khai của T29-3 (T29-3b).**
+  **Quyết gì:** stream SSE cắt `data.task.cost` khi người nghe `role == 'customer'`, dùng LẠI
+  `metrics_scope` (`scope_sse_event` gọi chính `_strip_task`/`_strip_message` — 1 định nghĩa
+  "chỉ số là gì", không chép logic lần 2).
+  **Vì sao:** T29-3 tự khai *"đây KHÔNG phải bằng chứng khách không thấy chỉ số ở mọi nơi — SSE là
+  đường RIÊNG"*. Đi soát đúng chỗ đó thì **có rò thật**: `emit_task` bắn NGUYÊN row `task_to_dict`,
+  trong đó có `cost`; khách xem ca CỦA MÌNH subscribe SSE được (`can_access_conv`). Đo trên `shb`:
+  **461/517** task có `cost` thật (vd `{"cost_usd": 0.0307968}`) → con số chi phí chảy tới khách
+  theo thời gian thực, đúng thứ REST vừa cắt. Ẩn một đường mà hở đường kia thì lời hứa vẫn sai.
+  **CẮT Ở TỪNG KẾT NỐI, KHÔNG cắt lúc `emit()`:** bus fanout theo CA — một event tới MỌI subscriber,
+  admin và khách có thể nghe cùng lúc. Cắt lúc emit thì **admin mất số** (đúng cái hỏng mà T29-3 cố
+  ý tránh). Chỉ ở mỗi kết nối mới biết vai người nghe. Kèm test **không-mutate**: bus dùng chung 1
+  dict, mutate tại chỗ sẽ xoá cost của chính dict admin sắp đọc — hỏng theo thứ tự subscriber, gần
+  như không tái hiện được.
+  **Dò theo KHOÁ `task` chứ không theo tên `type`:** loại event mới bắn task row tự động được phủ.
+  **ĐÃ SOÁT, KHÔNG rò, nên KHÔNG chế thêm code:** `card` · `toolcall` · `thinking` ·
+  `approval.pending` · `approval.decided` · `conversation.status` · `chat.delta` · `ping` đều không
+  mang chỉ số; `/api/stats/cost` + `/cost-trend` là `require_admin`.
+  **Cách đổi:** gỡ 1 lời gọi trong `app/api/sse.py`. Neo máy: `tests/test_sse_metrics_scope_t293b.py`
+  (9 test — 7 đơn vị + **2 TÍCH HỢP đọc frame THẬT** từ endpoint, vì test đơn vị chỉ chứng minh HÀM
+  đúng chứ không chứng minh endpoint có GỌI nó; đã kiểm ngược bằng cách gỡ wiring → test đỏ).
+
+  **⚠️ ĐÍNH CHÍNH T29-3c (tester bắt — bản đầu của tao SÓT):** entry trên khai *"đã soát: `toolcall`
+  KHÔNG mang chỉ số"* — **SAI**. `_emit_toolcall` (`audit_emit.py`) bắn `cost` **PHẲNG ngay trong
+  `data`**, không bọc trong row, nên bộ cắt bản đầu (dò khoá `task`/`message`) không thấy → rò
+  nguyên vẹn tới khách. Tự kiểm số liệu tester trên `shb`: **5/2846** tool_call có `cost`, và cả 5
+  đều là tool **`disburse` — đường TIỀN**. Ít không có nghĩa là nhẹ.
+  **VÌ SAO SÓT — đáng ghi hơn cả cái sót:** lời khai "đã soát" dựa trên **ĐỌC MẮT một đoạn
+  `audit_emit.py` bị cắt ngắn** (`sed` 48-60, payload còn chạy tiếp tới dòng 61 mới có `cost`), và
+  suite không cứu được vì fixture `toolcall` trong test pass-through **thiếu đúng field nguy hiểm**
+  — test pass-through XANH trên một mẫu không mang thứ đáng lẽ phải bị cắt (cùng họ D-155
+  "mẫu phải lấy từ data thật"). Hai lớp đều hỏng theo cùng một kiểu: **kiểm bằng mẫu tự nghĩ ra.**
+  **Fix:** cắt thêm chỉ-số PHẲNG ở top-level `data`. Chọn **RỘNG** (cả `_TASK_METRIC_KEYS`) chứ
+  không chỉ `cost` — lý do ĐO ĐƯỢC: quét AST **toàn bộ 23 call-site `emit*`**, tập khoá top-level
+  thật là {phieu, card, id, task_id, tool, summary, cost, text, task, status, turn_id, chunk, done,
+  full_text} → KHÔNG khoá nghiệp vụ nào đụng `_TASK_METRIC_KEYS` ngoài chính `cost`; lấy rộng đóng
+  luôn cửa cho `model`/`duration_ms`/`*_tokens` phẳng mai này mà không cắt nhầm gì hôm nay.
+  **RANH GIỚI cố ý — KHÔNG đệ quy vào `card`/`phieu`:** `_card_to_dict` spread `**data` do CHÍNH
+  AGENT bơm, nên card khoản vay có thể mang khoá `cost` nghĩa là **phí khoản vay** — nội dung
+  nghiệp vụ khách CÓ QUYỀN đọc. Cắt theo tên khoá ở đó là cắt nhầm dữ liệu của khách. Chỉ cắt thứ
+  **VỎ tự bắn**: top-level `data`, `task`, `message`.
+  **Neo máy (+5 test, tổng 14):** hồi quy `toolcall` cost phẳng · khoá phẳng ngoài `cost` · card
+  giữ nguyên nội dung nghiệp vụ · **fixture pass-through TỪ GIỜ BẮT BUỘC mang `cost`** · 2 tích hợp
+  frame thật `toolcall` 2 vai. Kiểm ngược: gỡ dòng cắt → 3 test ĐỎ đúng chỗ.
+
+- **D-?? · Khoá sync LAB↔roles phủ thêm phần LỌT-VÀO-CONTEXT: SKILL.md + SCHEMAS (T29-4b).**
+  **Quyết gì:** mở rộng `tests/test_lab_sync_lock_legal_retrieval.py` khoá thêm (1) `SKILL.md` từng
+  role vs LAB `skills/<r>/SKILL.md`, (2) `SCHEMAS` từng labpack vs LAB `tools/server.py`, (3)
+  `SCHEMAS_RETRIEVAL` vs LAB `functions/retrieval.py`. Trước đó khoá **cố ý** bỏ qua cả khối
+  `REGISTRY/SCHEMAS/ANNOTATIONS` — đúng cho REGISTRY/ANNOTATIONS, sai cho SCHEMAS.
+  **TIÊU CHÍ ALLOWLIST (architect chốt — thay tiêu chí "ai-sở-hữu"):** câu hỏi DUY NHẤT cho mỗi
+  chuỗi là ***"cái này có LỌT VÀO CONTEXT của agent không?"*** Lọt → KHOÁ (`mô tả` tool, tên tham
+  số, `default`, `values`, `desc`, câu dặn khi-nào-KHÔNG-dùng, **toàn bộ SKILL.md** vì nó CHÍNH LÀ
+  prompt). Không lọt → allowlist (`readOnlyHint`…, thứ tự key, tên biến nội bộ, import path-adapt,
+  plumbing mount). Tiêu chí ghi thành comment NGAY ĐẦU phần allowlist trong test — kiểm được bằng mắt.
+  **TRÌNH TỰ QUÉT → DỌN → BẬT (architect chốt), và quét ĐÚNG là không chỉ 1 chỗ:** viết máy quét
+  `scripts/scan_lab_context_drift.py` (chỉ IN, không fail, không sửa) chạy trước. **Quét ra
+  6 mục lệch**, không phải 1:
+    · `SKILL.md` × 4 role — chênh đúng brand D-61 (`ngân hàng SHB` → `BANK Digital`) + 3 dòng
+      comment D-61/T12-4(D-65a). → **ALLOWLIST** bằng phép thay ĐÍCH DANH + khớp NGUYÊN VĂN 3 dòng
+      comment; mọi khác biệt khác trên chính dòng đó vẫn làm khoá ĐỎ. KHÔNG sync ngược (đổi tên
+      ngân hàng trong LAB là sai chiều).
+    · `SCHEMAS::credit` 2 field (`credit_assess.mô tả` thiếu đoạn *"server TỰ tra employment_records
+      → không có bản ghi xác minh còn hiệu lực thì KHÔNG trả eligible"*, và `income_override_vnd.desc`
+      còn dặn kiểu cũ). → **ĐÃ DỌN**: sync sang LAB `tools/server.py`. An toàn vì đoạn credit trong
+      labpack đang byte-identical với LAB (khoá `test_f2_credit_section_byte_identical_lab` xanh) —
+      tức mô tả mới nói ĐÚNG hành vi mà hàm LAB cũng đang có; LAB chỉ đang mô tả THIẾU chính nó.
+    · `SCHEMAS::operations` — `ops_my_applications` có ở roles, **vắng hẳn** ở LAB `server.py`
+      (không REGISTRY, không ANNOTATIONS, không SCHEMAS) dù LAB **CÓ hàm** trong
+      `functions/operations.py`. `git log -S` không thấy hàm trong lịch sử → nó sinh ở working-tree
+      đợt build này: nghi thức LAB-first làm DỞ GIỮA CHỪNG (viết hàm vào LAB, quên nối server).
+      → **WAIVER CÓ HẠN**, không tự nối: nối = THÊM TOOL vào bộ mà agent LAB nhìn thấy → đổi mặt
+      bằng certify của 5 skill. Đó là quyết định architect, không phải của người viết test.
+      **Điều kiện xét lại: trước lần dùng LAB để certify kế tiếp**; kết cục phải là MỘT trong hai —
+      (a) nối vào LAB rồi XOÁ waiver, hoặc (b) tuyên bố tool prod-only + ghi DECISIONS.
+      *(Cần architect duyệt để vào sổ waiver `sprints/end_sprint_29.md` theo §6b.)*
+  **KHOÁ CÓ RĂNG, ĐÃ CHỨNG MINH (bài học đồ-trang-trí T28-10):** 2 test tự gieo drift GIẢ vào ĐÚNG
+  hàm mà test thật đang gọi — sửa LUẬT trong SKILL.md · thêm comment lạ · đổi `mô tả` tool · THÊM
+  THAM SỐ (đúng cú T29-4 đã lọt) · tool có-ở-roles-vắng-ở-LAB (đúng cú `ops_my_applications`) đều
+  phải làm khoá ĐỎ; còn `readOnlyHint` (không lọt context) phải KHÔNG làm đỏ.
+  **Waiver tự canh:** `test_schema_waiver_is_still_really_deviating` bắt XOÁ waiver ngay khi mục đó
+  hết lệch — allowlist thừa nguy hiểm hơn allowlist thiếu, vì nó XANH.
+  **Cách đổi:** sửa `_SKILL_ROLES`/`_ALLOWED_SKILL_COMMENTS`/`_SCHEMA_WAIVER` trong file test.
