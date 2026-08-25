@@ -23,6 +23,7 @@ import { clearConvId, loadConvId, saveConvId } from './convStore';
 import { useConversationSSE } from '../hooks/useConversationSSE';
 import { Composer } from '../components/Composer';
 import { MessageBubble, StreamingMessageBubble, type StreamingBubble } from '../components/MessageBubble';
+import { CustomerGuaranteesBar } from '../components/CustomerGuarantees';
 import { upsertById, describeError } from '../workspaceUtil';
 import type { AuthUser, Message } from '../types';
 
@@ -238,6 +239,10 @@ export function EmbedChat({ title = 'Trợ lý SHB', hasToken, convId: hostConvI
       </div>
       {error && <div className="shb-embed__alert" role="alert">{error}</div>}
       <Composer placeholder="Nhập câu hỏi…" onSend={send} disabled={busy} />
+      {/* T28-11: widget nhúng là cửa KHÁCH → cùng dòng cam kết, cùng hành vi. `inline` bắt buộc:
+          hộp phủ phải NẰM TRONG gốc widget, vì CSS widget bị bọc `.shb-embed` lúc build — thoát ra
+          ngoài là mất sạch style trên trang host (đúng bài học S24, chiều ngược lại). */}
+      <CustomerGuaranteesBar inline />
     </Shell>
   );
 }

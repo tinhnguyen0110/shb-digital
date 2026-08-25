@@ -11,10 +11,10 @@
 
 import { createApiClient, ApiRequestError } from './client';
 import { createMockEventSource, mockBackend, type MinimalEventSource } from './mock';
-import { mockGetAgentSurface, mockGetAuditStory, mockGetShadowAgreement } from './mockData';
+import { mockGetAgentSurface, mockGetAuditStory, mockGetShadowAgreement, mockGetCustomerGuarantees } from './mockData';
 import { apiUrlFor, getRuntimeConfig, type RuntimeConfig } from './runtimeConfig';
 import { fetchEventSource } from './sseFetch';
-import type { AgentSurface, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
+import type { AgentSurface, CustomerGuaranteesResponse, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
 // True when the app talks to the in-memory mock backend instead of the real REST API.
 const rawMockFlag = import.meta.env.VITE_USE_MOCK_API;
@@ -62,6 +62,8 @@ export interface ConversationApi {
   getAuditStory(key: string): Promise<AuditStory>;
   // Sổ đối chiếu bóng (S26 T26-2) — admin.
   getShadowAgreement(): Promise<ShadowAgreementResponse>;
+  // Bản gọn cho khách (S28 T28-6) — endpoint riêng, khách gọi được.
+  getCustomerGuarantees(): Promise<CustomerGuaranteesResponse>;
   openEventSource(convId: string): MinimalEventSource;
 }
 
@@ -169,6 +171,9 @@ const mockApi: ConversationApi = {
   async getShadowAgreement() {
     return mockGetShadowAgreement();
   },
+  async getCustomerGuarantees() {
+    return mockGetCustomerGuarantees();
+  },
   openEventSource(convId: string) {
     return createMockEventSource(convId);
   },
@@ -230,6 +235,7 @@ function createRealApi(getCfg: () => RuntimeConfig): ConversationApi {
     getAgentSurface: c.getAgentSurface,
     getAuditStory: c.getAuditStory,
     getShadowAgreement: c.getShadowAgreement,
+    getCustomerGuarantees: c.getCustomerGuarantees,
     openEventSource: (convId: string) => browserEventSourceWith(getCfg(), convId),
   };
 }

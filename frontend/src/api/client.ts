@@ -3,7 +3,7 @@
 // Auth: S1 bypass (D-13/task T1-4 cho phép bypass + ghi deviation) — không gắn JWT header ở đây.
 
 import { apiUrlFor, authHeadersFor, getRuntimeConfig, type RuntimeConfig } from './runtimeConfig';
-import type { AgentSurface, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
+import type { AgentSurface, CustomerGuaranteesResponse, ApiError, ApprovalRow, Assessment, AuditRow, AuditStory, AuthUser, CompareResult, Conversation, ConversationFullState, CostResponse, CostTrendResponse, FormSubmitResult, LoginResult, ModelsResponse, NotificationItem, ShadowAgreementResponse, StatsResponse, StatsWindow } from '../types';
 
 export class ApiRequestError extends Error {
   readonly status: number;
@@ -269,6 +269,12 @@ export function createApiClient(getCfg: () => RuntimeConfig) {
   // không tham số. 2 mặt FE đọc chung endpoint này: bảng đầy đủ (Control Tower) + bản gọn khách.
   getAgentSurface(): Promise<AgentSurface> {
     return request<AgentSurface>(getCfg, '/api/agent-surface');
+  },
+
+  // S28 T28-6 — bản GỌN cho khách: endpoint RIÊNG (không phải bản admin). Trả câu tiếng Việt đã
+  // duyệt, không kèm chi tiết nội bộ. Khách gọi được; đây là đường đúng cho cửa khách.
+  getCustomerGuarantees(): Promise<CustomerGuaranteesResponse> {
+    return request<CustomerGuaranteesResponse>(getCfg, '/api/agent-surface/customer');
   },
 
   // S26 T26-2 — sổ đối chiếu bóng: máy đề xuất X, người quyết Y, trùng bao nhiêu %. Admin.

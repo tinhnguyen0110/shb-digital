@@ -1,20 +1,72 @@
-/* CustomerGuarantees.css — S23 T23-1a-fe, bản gọn cho khách. Tái dùng tokens.css thuần, không
-   đẻ hệ style mới — khối nhỏ, không cần nhóm class "ct__" hay "pill" (khác ngữ cảnh Control Tower).
+/* CustomerGuarantees.css — S28 T28-11: dòng nhỏ dưới ô nhập + hộp xem đủ 6 câu.
+   Dùng tokens.css thuần, không đẻ hệ style mới.
    ⚠️ ĐỪNG viết chuỗi hai ký tự đóng-comment trong câu: bản cũ ghi `ct__*` liền `/pill` → CSS parser
    đọc thành DẤU ĐÓNG COMMENT ngay giữa câu, phần còn lại thành rác cú pháp và `npm run build` VỠ.
-   Lỗi này sống 5 sprint vì không lệnh canonical nào của đội chạy `npm run build` app chính. */
+   Lỗi đó sống 5 sprint vì không lệnh canonical nào của đội chạy `npm run build` app chính. */
 
-.cg {
-  margin: 0 0 14px;
-  padding: 10px 14px;
-  background: var(--p1);
-  border: 1px solid var(--tone-pass-bd);
-  border-radius: 10px;
-  font-size: 11.5px;
+/* ── dòng nhỏ (pattern ChatGPT): chữ mờ, cỡ nhỏ, không viền không nền — không tranh chỗ với chat ── */
+.cgbar {
+  padding: 6px 2px 2px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--faint);
+  text-align: center;
 }
-.cg--loading { color: var(--faint); border-color: var(--bd); }
-.cg__title { font-size: 11px; font-weight: 700; color: var(--mute); margin-bottom: 6px; }
-.cg__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
-.cg__item { color: var(--tx); line-height: 1.5; }
-.cg__empty { color: var(--faint); }
-.cg__error { color: var(--fail); }
+.cgbar__dot { color: var(--faint); }
+.cgbar__link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--mute);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cgbar__link:hover { color: var(--tx); }
+.cgbar__link:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; border-radius: 3px; }
+
+/* ── hộp xem đủ cam kết ── */
+.cgm {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.38);
+}
+/* Widget nhúng: phủ TRONG khung widget. CSS widget bị bọc `.shb-embed` lúc build nên hộp phải nằm
+   trong gốc widget mới có style; `position:absolute` bám `.shb-embed`.
+   ⚠️ Phụ thuộc `embed.css` đặt `position:relative` cho `.shb-embed`. THIẾU dòng đó thì `inset:0`
+   rơi về khối chứa ban đầu = CẢ TRANG HOST, widget làm mờ nguyên trang người ta — đã đo thấy đúng
+   lỗi này trên trang demo (ảnh chụp) trước khi vá. Sửa embed.css thì nhớ chỗ này. */
+.cgm--inline { position: absolute; padding: 12px; }
+
+.cgm__box {
+  width: 100%;
+  max-width: 460px;
+  max-height: 80%;
+  overflow-y: auto;
+  background: var(--p1);
+  border: 1px solid var(--bd);
+  border-radius: 12px;
+  padding: 14px 16px 16px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.cgm__box:focus { outline: none; }
+
+.cgm__head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.cgm__title { flex: 1; font-size: 13px; font-weight: 700; color: var(--tx); }
+.cgm__close {
+  background: none; border: 0; padding: 2px 6px; cursor: pointer;
+  font-size: 13px; line-height: 1; color: var(--mute); border-radius: 6px;
+}
+.cgm__close:hover { color: var(--tx); background: var(--bg2); }
+.cgm__close:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+
+.cgm__loading { font-size: 11.5px; color: var(--faint); }
+.cgm__error { font-size: 11.5px; color: var(--fail); line-height: 1.55; }
+.cgm__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cgm__item { font-size: 11.5px; color: var(--tx); line-height: 1.55; }

@@ -2224,3 +2224,21 @@
   (running↔idle nhiều lần trong 1 câu hỏi) phải đo LIÊN TỤC, lát cắt không phải dữ liệu.
   **Cách đổi:** đổi label trong Workspace.tsx; muốn khoá ô nhập giữa lượt thì lật tại chỗ tính
   `inputOpen` — nhưng đọc lại lý do trước.
+
+- **D-163 · Cam kết khách: endpoint RIÊNG + fail-closed wording + bố cục dòng-nhỏ-dưới-ô-nhập
+  (pattern ChatGPT, lệnh sếp)** (T28-6 + T28-11, 25/8) — **quyết gì:** (a) `CustomerGuaranteesBar`
+  gọi `GET /api/agent-surface/customer` (trước gọi nhầm bản admin → khách luôn 403 → hiện giàn giáo
+  `[[WORDING-PENDING]]` to nhất màn suốt 5 sprint — T28-1 P1-1); (b) `wording_status !== 'approved'`
+  → nhánh lỗi, so CHẶT (draft/rỗng/lạ đều ĐÓNG — fail-closed D-129, khách không bao giờ thấy wording
+  chưa duyệt); (c) LỆNH SẾP (sếp xem màn 25/8: khối 6 câu che mất chat): bỏ khối to, thay dòng nhỏ
+  muted dưới ô nhập "Trợ lý làm việc trong giới hạn ngân hàng cho phép · Xem cam kết an toàn", bấm
+  mở hộp dialog đủ 6 câu — team-lead chọn bottom-bar trong 3 phương án sếp đưa (header/bottom/board
+  phải) vì board phải chật và pattern này sống được trong widget nhúng. **Luật sống còn của dòng
+  nhỏ:** vế chữ tĩnh KHÔNG phụ thuộc API — API hỏng thì dòng vẫn đứng, câu lỗi chỉ trong hộp; để
+  dòng biến mất theo lỗi mạng là biến sự cố kỹ thuật thành "ngân hàng chẳng hứa gì". Fetch LÚC MỞ
+  (không phải mount). 2 chuỗi wording + câu lỗi-tải do team-lead soạn (thẩm quyền sếp uỷ); câu lỗi
+  được nói "vẫn được thi hành" vì phanh nằm server-side. **Kèm bug bắt được trước khi lọt:** hộp
+  trong widget bản đầu `inset:0` bám VIEWPORT (thiếu position:relative ở `.shb-embed`) — widget làm
+  mờ CẢ TRANG đối tác; DOM `closest()` vẫn true, chỉ hình học tràn — screenshot mới lộ. **Cách
+  đổi:** wording hỏi team-lead, đừng sửa tại chỗ; muốn quay lại khối to thì đọc lại lệnh sếp 25/8
+  trước. Neo máy: `CustomerGuarantees.test.tsx` 12 test (có ca bẫy chống rò + chứng dương approved).

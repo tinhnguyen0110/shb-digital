@@ -85,3 +85,18 @@ export interface AgentSurface {
   proof_kind_legend: Record<string, string>; // {door: "...", surface_scan: "..."} — câu giải thích 2 cách chứng minh, BE trả nguyên văn
   counters: AgentSurfaceCounters;
 }
+
+// ── Bản GỌN CHO KHÁCH (S28 T28-6) — GET /api/agent-surface/customer ─────────────────────────────
+// Endpoint RIÊNG, khác hẳn bản admin: đây là phép chiếu allowlist tường minh (chốt S23) — chỉ câu
+// tiếng Việt cho người thường, KHÔNG tên tool/bảng/test/mẫu-số. Shape đối chiếu response THẬT
+// (curl phiên khách 25/8): guarantees[] chỉ có ĐÚNG `claim_vi`, không field nào khác.
+export interface CustomerGuaranteeItem {
+  claim_vi: string;
+}
+export interface CustomerGuaranteesResponse {
+  generated_at: string;
+  // 'approved' = câu chữ đã được duyệt. FE hiện KHÔNG rẽ nhánh theo field này (xem báo cáo T28-6):
+  // chưa có chính sách cho trạng thái khác 'approved' — không tự chế policy cho bề mặt hướng-ra-khách.
+  wording_status: string;
+  guarantees: CustomerGuaranteeItem[];
+}

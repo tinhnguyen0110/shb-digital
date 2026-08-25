@@ -21,7 +21,7 @@ import { TaskBadge } from './components/TaskBadge';
 import { Canvas } from './components/Canvas';
 import { TraceBlock } from './components/TraceBlock';
 import { SubAgentView } from './components/SubAgentView';
-import { CustomerGuarantees } from './components/CustomerGuarantees';
+import { CustomerGuaranteesBar } from './components/CustomerGuarantees';
 import { roleLabel } from './roles';
 import { taskReason } from './workspaceUtil';
 import { personaOf } from './glossary';
@@ -113,8 +113,6 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
         {/* khung giữa: chat với Main */}
         <section className="ws__chat">
           {listError && <div className="ws__banner ws__banner--error">{listError}</div>}
-          {/* S23 T23-1a-fe: bản gọn "lời hứa" cho khách — luôn hiện trong luồng khách, không chỉ lúc rảnh */}
-          {user.role === 'customer' && <CustomerGuarantees />}
           {!activeId && !drafting ? (
             <div className="ws__empty">
               <div className="ws__empty-title">Chưa mở ca nào</div>
@@ -217,6 +215,12 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
               />
             </>
           )}
+
+          {/* T28-11 (lệnh sếp): "lời hứa" cho khách giờ là DÒNG NHỎ dưới ô nhập, không còn khối 6
+              câu chiếm đầu cột chat (khối cũ che mất hội thoại — chính thứ khách vào để làm).
+              Đặt NGOÀI nhánh điều kiện ⇒ có ca hay chưa mở ca nào thì dòng vẫn ở cuối cột, và luôn
+              nằm dưới ô nhập khi ô nhập có mặt. */}
+          {user.role === 'customer' && <CustomerGuaranteesBar />}
         </section>
 
         {/* vùng phải: click sub → SubAgentView (F2a T4-3); else Canvas (live map + card + approval) */}

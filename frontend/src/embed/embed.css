@@ -24,6 +24,11 @@
   border: 1px solid var(--bd);
   border-radius: 14px;
   overflow: hidden;
+  /* S28 T28-11: gốc widget PHẢI là khối định vị, để lớp phủ `position:absolute` bên trong (hộp
+     "Cam kết an toàn") bám vào ĐÂY. Thiếu dòng này thì `absolute; inset:0` rơi về khối chứa ban
+     đầu = CẢ TRANG HOST ⇒ widget làm mờ nguyên trang của người ta. Đã đo thấy đúng lỗi đó trên
+     trang demo trước khi thêm (ảnh chụp: lớp phủ tràn kín trang, hộp nằm giữa màn hình host). */
+  position: relative;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 14px;
   line-height: 1.5;

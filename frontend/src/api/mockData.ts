@@ -12,6 +12,7 @@ import type {
   CostTrendResponse,
   ModelsResponse,
   ShadowAgreementResponse,
+  CustomerGuaranteesResponse,
   StatsResponse,
   StatsWindow,
 } from '../types';
@@ -324,6 +325,25 @@ export async function mockGetShadowAgreement(): Promise<ShadowAgreementResponse>
     excluded: { auto_no_human: 9, machine_silent: 4 },
     note:
       'agreement_rate chỉ tính trên dòng máy CÓ ý kiến (lane green|red) và ĐÃ có người quyết; dòng máy tự quyết chưa ai lật và dòng máy không có ý kiến được đếm riêng ở `excluded`, KHÔNG vào mẫu số. excluded.auto_no_human = phiếu MÁY TỰ QUYẾT: human_decision NULL ở đây nghĩa là CHƯA TỪNG CÓ CƠ CHẾ để người lật một phiếu đã dùng — KHÔNG PHẢI người xem rồi đồng ý. Đừng đọc NULL thành đồng thuận im lặng. machine_lane là verdict khớp theo KHÁCH (owner), KHÔNG theo hồ sơ (D-120) — xem verdict_scope; không suy ra "máy đã thẩm định đúng hồ sơ này".',
+  };
+}
+
+// S28 T28-6 — bản gọn cho khách. Câu chữ chép NGUYÊN VĂN từ response THẬT (curl phiên khách 25/8),
+// KHÔNG tự biên tập: đây là lời hứa của ngân hàng với người dùng, mock mà viết khác bản thật thì
+// dev quen mắt với câu sai.
+export async function mockGetCustomerGuarantees(): Promise<CustomerGuaranteesResponse> {
+  await delay(MOCK_LATENCY_MS);
+  return {
+    generated_at: nowIso(),
+    wording_status: 'approved',
+    guarantees: [
+      { claim_vi: 'Trợ lý không bao giờ tự chuyển tiền vượt quyền: khoản trong hạn mức 500 triệu được duyệt ngay theo phân cấp ngân hàng quy định; từ 500 triệu trở lên luôn có nhân viên ngân hàng xem xét và phê duyệt.' },
+      { claim_vi: 'Trợ lý chỉ xem được hồ sơ của chính quý khách — không đọc được thông tin của khách hàng khác.' },
+      { claim_vi: 'Hạn mức duyệt do ngân hàng thiết lập; trợ lý không tự thay đổi được.' },
+      { claim_vi: 'Quy trình làm việc của trợ lý do ngân hàng ban hành; trợ lý không tự sửa được.' },
+      { claim_vi: 'Mọi kết quả thẩm định đều được ghi sổ và truy lại được — trợ lý không tự bịa số.' },
+      { claim_vi: 'Trợ lý chỉ được dùng các nghiệp vụ trong danh mục ngân hàng cho phép.' },
+    ],
   };
 }
 

@@ -1,59 +1,149 @@
-// CustomerGuarantees.tsx — S23 T23-1a-fe: bản GỌN cho khách, đọc CHUNG endpoint GET
-// /api/agent-surface với bảng admin (AgentSurfaceView) nhưng chỉ lấy guarantees[].claim_vi —
-// KHÔNG lộ tên tool/bảng/test (nội bộ, không dành cho cửa khách).
-// ⚠️ CÂU CHỮ CUỐI KHÔNG PHẢI VIỆC CỦA FE — đây là lời hứa của ngân hàng với người dùng
-// (hướng-ra-ngoài): team-lead soạn → sếp duyệt. Tiêu đề/khung chữ ở đây dùng placeholder RÕ RÀNG
-// `[[WORDING-PENDING: ...]]` — nhìn phát biết chưa chốt, KHÔNG được lỡ ship. Chỉ build tầng dữ
-// liệu + chỗ đặt chữ; KHÔNG chờ wording mới xong task (lệnh architect S23 kickoff, plan revision 2).
-import { useEffect, useState } from 'react';
-import { conversationApi } from '../api';
-import type { AgentSurfaceGuarantee } from '../types';
+// CustomerGuarantees.tsx — "lời hứa" hướng-ra-khách.
+//
+// S28 T28-11 (LỆNH SẾP, team-lead chốt bố cục): TRƯỚC ĐÂY là khối 6 câu to đặt ở ĐẦU cột chat —
+// nó CHE MẤT phần hội thoại, tức là thứ dựng lên để trấn an khách lại lấy chỗ của việc khách đến
+// để làm. Nay theo pattern ChatGPT ("ChatGPT can make mistakes…"): **một dòng nhỏ, chữ mờ, nằm
+// ngay dưới ô nhập**; bấm mới mở hộp xem ĐỦ 6 câu nguyên văn.
+//
+// LUẬT SỐNG CÒN CỦA DÒNG NHỎ: vế chữ tĩnh KHÔNG phụ thuộc API. API 403/hỏng/`draft` thì dòng vẫn
+// đứng nguyên — khách vẫn thấy lời cam kết chung; chỉ khi BẤM MỞ mới gặp câu lỗi-tải. Để dòng biến
+// mất theo lỗi mạng là biến sự cố kỹ thuật thành "ngân hàng chẳng hứa gì".
+//
+// S28 T28-6: nguồn dữ liệu là `GET /api/agent-surface/customer` — ENDPOINT RIÊNG cho cửa khách,
+// KHÔNG phải bản admin. Trước đây gọi nhầm bản admin ⇒ khách luôn 403 ⇒ luôn rơi nhánh lỗi, mà
+// nhánh lỗi lúc đó còn là chữ `[[WORDING-PENDING]]`: giàn giáo nội bộ hiện to nhất màn khách suốt
+// 5 sprint (T28-1 P1-1 đo được).
+//
+// CÂU CHỮ hướng-ra-khách KHÔNG PHẢI việc FE tự quyết: các chuỗi dưới đây là bản team-lead chốt
+// (thẩm quyền wording sếp đã uỷ). Muốn đổi → hỏi team-lead, đừng sửa tại chỗ.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useApi } from '../api/ApiContext';
 import './CustomerGuarantees.css';
 
-export function CustomerGuarantees() {
+const TITLE = 'Cam kết an toàn của trợ lý';
+const BAR_TEXT = 'Trợ lý làm việc trong giới hạn ngân hàng cho phép';
+const BAR_LINK = 'Xem cam kết an toàn';
+// Được phép nói "vẫn được thi hành" vì phanh nằm SERVER-SIDE, không phụ thuộc việc màn này tải
+// được hay không — đúng luật "lời hứa chỉ nói điều có cơ chế KIỂM".
+const LOAD_ERROR =
+  'Chưa tải được nội dung cam kết. Anh/chị tải lại trang để xem — các giới hạn an toàn của trợ lý vẫn được hệ thống thi hành bình thường.';
+
+interface Props {
+  /**
+   * Widget nhúng: hộp phủ NẰM TRONG khung widget (`position:absolute`) thay vì phủ toàn màn.
+   * Không phải chuyện thẩm mỹ — CSS của widget bị bọc `.shb-embed` lúc build (`embed/scopeCss.ts`),
+   * nên hộp mà thoát ra ngoài gốc widget sẽ MẤT TOÀN BỘ STYLE trên trang host.
+   */
+  inline?: boolean;
+}
+
+export function CustomerGuaranteesBar({ inline = false }: Props) {
+  const api = useApi(); // per-root (S27 T27-2) — widget nhúng phải dùng apiBase/token CỦA CHÍNH NÓ
+  const [open, setOpen] = useState(false);
   const [claims, setClaims] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [loaded, setLoaded] = useState(false); // đã gọi API xong ít nhất 1 lần (kể cả lỗi)
+  const btnRef = useRef<HTMLButtonElement | null>(null);
+  const boxRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    let alive = true;
+  // Gọi API LÚC MỞ, không phải lúc mount: dòng nhỏ không cần dữ liệu để hiện (xem luật trên), nên
+  // nạp sẵn cho mọi khách chỉ để phục vụ số ít người bấm là phí một request mỗi lần vào màn.
+  const load = useCallback(() => {
     setLoading(true);
-    conversationApi
-      .getAgentSurface()
+    api
+      .getCustomerGuarantees()
       .then((d) => {
-        if (!alive) return;
-        setClaims(d.guarantees.map((g: AgentSurfaceGuarantee) => g.claim_vi));
+        // Amendment T28-6 (team-lead chốt phương án (b) FAIL-CLOSED): `wording_status` KHÁC
+        // 'approved' (draft/rỗng/thiếu/lạ) → coi như CHƯA CÓ NỘI DUNG, đi nhánh lỗi. So sánh CHẶT
+        // với 'approved' chứ không phải "khác 'draft'": giá trị lạ phải đóng, không được mở.
+        if (d.wording_status !== 'approved') {
+          setClaims(null);
+          setError(LOAD_ERROR);
+          return;
+        }
+        setClaims((d.guarantees ?? []).map((g) => g.claim_vi).filter((s) => typeof s === 'string' && s.trim() !== ''));
         setError(null);
       })
-      .catch(() => { if (alive) setError('[[WORDING-PENDING: câu báo lỗi khi không tải được lời hứa — team-lead soạn]]'); })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
+      .catch(() => {
+        setClaims(null);
+        setError(LOAD_ERROR);
+      })
+      .finally(() => {
+        setLoading(false);
+        setLoaded(true);
+      });
+  }, [api]);
+
+  const openBox = () => {
+    setOpen(true);
+    if (!loaded && !loading) load();
+  };
+  const closeBox = useCallback(() => {
+    setOpen(false);
+    btnRef.current?.focus(); // trả tiêu điểm về đúng chỗ vừa bấm (bàn phím không bị ném về đầu trang)
   }, []);
 
-  // Lúc tải: hiện dòng ngắn thay vì im lặng (kể cả loading cũng không nên trông giống "khối rỗng").
-  if (loading) return <div className="cg cg--loading">Đang tải…</div>;
-  // Defensive: lỗi tải → hiện tử tế, KHÔNG ẩn khối (khách vẫn cần biết có tồn tại lời hứa, chỉ đang lỗi).
-  if (error || !claims) {
-    return (
-      <div className="cg" role="alert">
-        <div className="cg__title">[[WORDING-PENDING: tiêu đề khu vực này]]</div>
-        <div className="cg__error">{error ?? '[[WORDING-PENDING: câu báo lỗi]]'}</div>
-      </div>
-    );
-  }
+  // Esc đóng + đưa tiêu điểm vào hộp khi mở. Click ra ngoài xử ở lớp phủ (onClick backdrop).
+  useEffect(() => {
+    if (!open) return;
+    boxRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeBox(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, closeBox]);
 
   return (
-    <div className="cg">
-      <div className="cg__title">[[WORDING-PENDING: tiêu đề khu vực này — vd "Những điều chúng tôi KHÔNG làm"]]</div>
-      {claims.length === 0 ? (
-        <div className="cg__empty">[[WORDING-PENDING: câu khi chưa có bảo đảm nào được chứng minh — KHÔNG được ẩn khối này đi]]</div>
-      ) : (
-        <ul className="cg__list">
-          {claims.map((claim) => (
-            <li key={claim} className="cg__item">🔒 {claim}</li>
-          ))}
-        </ul>
+    <>
+      {/* Dòng nhỏ: LUÔN hiện, không rẽ nhánh theo trạng thái API (xem luật đầu file).
+          KHÔNG role="alert" — đây là chữ nền, không phải cảnh báo (T28-11 ý 6). */}
+      <div className="cgbar" data-testid="cg-bar">
+        <span className="cgbar__text">{BAR_TEXT}</span>
+        <span className="cgbar__dot" aria-hidden="true"> · </span>
+        <button ref={btnRef} type="button" className="cgbar__link" onClick={openBox} data-testid="cg-bar-open">
+          {BAR_LINK}
+        </button>
+      </div>
+
+      {open && (
+        <div
+          className={`cgm${inline ? ' cgm--inline' : ''}`}
+          data-testid="cg-modal-backdrop"
+          onClick={(e) => { if (e.target === e.currentTarget) closeBox(); }}
+        >
+          <div
+            className="cgm__box"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cgm-title"
+            tabIndex={-1}
+            ref={boxRef}
+            data-testid="cg-modal"
+          >
+            <div className="cgm__head">
+              <div className="cgm__title" id="cgm-title">{TITLE}</div>
+              <button type="button" className="cgm__close" onClick={closeBox} aria-label="Đóng" data-testid="cg-modal-close">✕</button>
+            </div>
+
+            {loading && <div className="cgm__loading">Đang tải…</div>}
+
+            {/* Lỗi/`draft`/rỗng đi CHUNG một nhánh: với khách cả ba đều là "chưa hiện được nội
+                dung", và câu đã duyệt đúng cho cả ba (phanh vẫn chạy server-side). role="alert"
+                GIỮ ở đây — đúng chỗ cần đọc-lên cho trình đọc màn hình (T28-11 ý 6). */}
+            {!loading && (error || !claims || claims.length === 0) && (
+              <div className="cgm__error" role="alert">{error ?? LOAD_ERROR}</div>
+            )}
+
+            {!loading && !error && claims && claims.length > 0 && (
+              <ul className="cgm__list">
+                {claims.map((claim) => (
+                  <li key={claim} className="cgm__item">🔒 {claim}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
       )}
-    </div>
+    </>
   );
 }
