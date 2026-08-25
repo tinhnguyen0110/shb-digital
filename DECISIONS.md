@@ -2183,3 +2183,19 @@
   ship.** Loại chữ này lọt lưới vì nó nghe như **mô tả thiết kế**, không như **lời hứa kiểm được**
   — nên người viết (kể cả người vừa đi đo 3 thứ khác trong cùng file) không tự hỏi "đo bằng cách
   nào". Đo được thì giữ chữ; đo không được thì đổi chữ cho khớp thứ cơ chế thật sự giữ.
+- **D-160 · `conversation_detail`: 4 kết nối DB tuần tự → MỘT connection (không thêm pool)** (T28-5,
+  25/8; lỗ từ đo T28-3) — **quyết gì:** thêm `store.conversation_detail()` chạy cả 4 truy vấn
+  (conv + messages + tasks + cards) trên **1 connection**; router `GET /api/conversations/{id}` gọi
+  hàm đó thay vì 4 hàm `store.*` riêng. **Giữ nguyên** 4 hàm cũ (chỗ khác còn dùng) — chỉ THÊM
+  đường mới, không xoá đường cũ. **Vì sao:** tester đo `detail` p50 **65ms** trong khi `EXPLAIN`
+  từng query chỉ **0.373ms** → DB không phải nghi phạm, **connect-overhead ×4 tuần tự là**.
+  **KHÔNG thêm thư viện pool:** 1-connection-reuse đã đủ cho đúng lỗ này; thêm primitive khi chưa
+  cần là thứ SPEC §2 cấm. Có số chứng minh pool cần thiết ở endpoint khác thì lúc đó mới bàn.
+  **Đo lại (n=25, cùng phương pháp tester):** p50 **65.0ms → 10.2ms**, mean 61.8 → 10.0, p95 93.2
+  → 11.6. **Nhưng đọc con số này kèm ĐỐI CHỨNG:** 3 endpoint KHÔNG sửa đo lại cùng lúc lệch
+  baseline **±50% cả hai chiều** (list 14.2→11.5 · ready 13.0→20.3 · shadow 20.4→13.3) — tức nhiễu
+  run-to-run ở scale demo này rất lớn. Hiệu ứng −84% của `detail` nằm NGOÀI hẳn dải nhiễu đó nên
+  kết luận "nhanh lên rõ rệt" là vững, nhưng **đừng trích tỉ lệ 6.4× như một hằng số** — nó là một
+  lần đo, không phải một phép đo lặp lại nhiều lô. **Cách đổi:** revert 1 lời gọi ở router (hàm cũ
+  còn nguyên). SQL trong hàm mới copy NGUYÊN VĂN 4 câu cũ + dùng lại đúng các hàm `_*_to_dict`, nên
+  đây là đổi SỐ CONNECTION chứ không đổi dữ liệu trả ra — test cũ của 4 đường kia pass nguyên vẹn.

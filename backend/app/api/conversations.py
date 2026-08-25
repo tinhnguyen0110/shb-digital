@@ -163,16 +163,15 @@ async def get_conversation(conv_id: str, claims: dict = Depends(require_user)) -
     """Get full conversation state (others' convs → 404-hide, not 403).
 
     Full state (CONTRACT §3). D-56: ca người khác → 404 (hide existence, KHÔNG 403)."""
-    conv = await store.get_conversation(conv_id)
-    if conv is None or not can_access_conv(conv, claims):
+    # T28-5: MỘT connection cho cả 4 truy vấn (bản cũ gọi 4 hàm store, mỗi hàm tự connect+close →
+    # 4 lần bắt tay TCP+auth tuần tự; tester đo p50 65ms trong khi EXPLAIN từng query chỉ 0.373ms).
+    detail = await store.conversation_detail(conv_id)
+    if detail is None or not can_access_conv(detail["conversation"], claims):
         raise ApiError(404, "not_found", f"Không có ca '{conv_id}'.", "Kiểm lại id ca.", retryable=False)
     # T26-4b: ẩn chuỗi nội bộ máy chủ trong tin nhắn CŨ (sinh trước cú vá T25-8) — lọc ở đường
     # ĐỌC, KHÔNG viết lại data: lịch sử hội thoại là dấu vết, và lọc-khi-đọc còn che được cả dòng
     # chưa ai lường tới. Xem `app/api/redact.py`.
-    messages = redact_messages(await store.list_messages(conv_id))
-    tasks = await store.list_tasks(conv_id)
-    cards = await store.list_cards(conv_id)  # canvas reload (canvas-present §4)
-    return {"conversation": conv, "messages": messages, "tasks": tasks, "cards": cards}
+    return {**detail, "messages": redact_messages(detail["messages"])}
 
 
 @router.patch("/{conv_id}")

@@ -473,6 +473,62 @@ async def create_task(conv_id: str, role: str, title: str, brief: str) -> Task:
     return await asyncio.to_thread(_create_task_sync, conv_id, role, title, brief)
 
 
+def _conversation_detail_sync(conv_id: str) -> dict[str, Any] | None:
+    """4 truy vấn của màn hình chi tiết ca trên **MỘT** connection. `None` ⟺ ca không tồn tại.
+
+    T28-5 (đo T28-3): bản cũ gọi 4 hàm `store.*` riêng, **mỗi hàm tự `psycopg2.connect()` rồi
+    `close()`** → 4 lần trả giá bắt tay TCP+auth TUẦN TỰ. Tester đo `detail` p50 **65ms** trong khi
+    `EXPLAIN` từng query chỉ **0.373ms** — tức DB không phải nghi phạm, **connect-overhead là**.
+    Gộp về 1 connection là đổi ~4× chi phí bắt tay thành ~1×.
+
+    KHÔNG thêm thư viện pool: 1-connection-reuse đã đủ cho đúng lỗ này, và thêm primitive khi chưa
+    cần là thứ SPEC §2 cấm. Nếu sau này đo thấy connect-overhead vẫn là nghi phạm ở endpoint KHÁC
+    thì lúc đó mới bàn pool — có số rồi mới thêm.
+
+    SQL giữ **NGUYÊN VĂN** 4 câu cũ (copy từ `_get/_list_*_sync`) và dùng lại chính các hàm
+    `_conv_to_dict`/`_msg_to_dict`/`_card_to_dict`/`task_to_dict` — refactor này chỉ đổi SỐ
+    CONNECTION, không đổi dữ liệu trả ra; test cũ của 4 đường kia phải pass nguyên vẹn."""
+    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
+            cur.execute(
+                "SELECT id, user_id, title, status, sdk_session_id, provider, model, surface, created_at "
+                "FROM conversations WHERE id::text=%s",
+                (conv_id,),
+            )
+            row = cur.fetchone()
+            if row is None:
+                return None
+            conv = _conv_to_dict(dict(row))
+
+            cur.execute(
+                "SELECT id, conv_id, ts, sender, content, meta FROM messages WHERE conv_id=%s ORDER BY ts",
+                (conv_id,),
+            )
+            messages = [_msg_to_dict(dict(r)) for r in cur.fetchall()]
+
+            cur.execute(
+                "SELECT id, conv_id, role, title, status, input, result, "
+                "queued_at, started_at, ended_at, cost FROM tasks WHERE conv_id=%s ORDER BY queued_at",
+                (conv_id,),
+            )
+            tasks = [task_to_dict(_row_to_task(dict(r))) for r in cur.fetchall()]
+
+            cur.execute(
+                "SELECT id, conv_id, task_id, type, data, ts FROM cards WHERE conv_id=%s ORDER BY ts",
+                (conv_id,),
+            )
+            cards = [_card_to_dict(dict(r)) for r in cur.fetchall()]
+        return {"conversation": conv, "messages": messages, "tasks": tasks, "cards": cards}
+    finally:
+        conn.close()
+
+
+async def conversation_detail(conv_id: str) -> dict[str, Any] | None:
+    """Chi tiết ca (conv + messages + tasks + cards) — 1 connection. Xem `_conversation_detail_sync`."""
+    return await asyncio.to_thread(_conversation_detail_sync, conv_id)
+
+
 async def create_conversation(
     user_id: str, title: str, provider: str | None = None, model: str | None = None, surface: str = "full"
 ) -> dict[str, Any]:
