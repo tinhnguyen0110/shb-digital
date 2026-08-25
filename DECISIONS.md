@@ -2146,3 +2146,40 @@
   không-làm — trông y hệt nhau từ ngoài; khai ý định trước rồi mới làm là tự tạo khoảng im lặng
   không ai kiểm được. **Cách đổi:** bỏ dòng này nếu có cơ chế heartbeat máy thay thế.
 
+- **D-159 · Vết đổi knob chính sách: TRIGGER PG + `assumption_changes`, FAIL-CLOSED, và lời hứa
+  dừng ở "đổi lúc nào/từ gì sang gì" — KHÔNG nói "ai đổi"** (T28-4, 25/8; lỗ từ quét T28-2) —
+  **quyết gì:** bảng `assumption_changes(key, old_value, new_value, op, changed_at, db_user,
+  app_source)` + trigger `AFTER INSERT/UPDATE/DELETE` trên `assumptions` (migration `f4b8c1d72e35`,
+  THUẦN CỘNG).
+  **Vì sao TRIGGER chứ không endpoint app:** agent ĐÃ bị chặn ghi `assumptions` tại
+  `pg_adapter._ALLOWED_WRITE_RE`; lỗ hở là phía **NGƯỜI** — đường thực tế đổi knob suốt S23→S27 là
+  **`psql` tay**, mà endpoint chỉ ghi vết cho traffic đi qua chính nó. Trigger ở tầng DB bắt MỌI
+  đường. Endpoint (nếu sau này có) là thứ BỔ SUNG `app_source`, không thay thế.
+  **Hướng fail NGƯỢC HẲN sổ bóng/chuông cửa, cố ý:** trigger cùng transaction, KHÔNG bắt exception
+  → ghi vết hỏng thì cú đổi knob hỏng theo. D-135/D-152 là QUAN SÁT bên lề nên best-effort; đây là
+  **nút quyết định tiền có tự động chảy hay không** — thà không đổi được ngưỡng còn hơn đổi mà
+  không ai biết. (Muốn đảo phải thêm `EXCEPTION WHEN OTHERS` vào hàm trigger — docstring ghi rõ vì
+  sao nó đang KHÔNG có, để không ai "sửa cho lành" một cách vô tình.)
+  **LỜI HỨA CHỈ ĐI TỚI ĐÂY (D-129/D-139/D-144 áp cho mặt thứ năm — sổ vết):** `db_user` là danh
+  tính **PostgreSQL** (`current_user`), cả đội dùng chung user `shb`. Bảng trả lời được **knob nào ·
+  đổi LÚC NÀO · TỪ giá trị nào SANG giá trị nào · qua ĐƯỜNG nào**; **KHÔNG** trả lời *"AI (người
+  nào) đổi"*. Ghi ràng buộc này ở 3 chỗ (docstring migration + `COMMENT ON TABLE` + `COMMENT ON
+  COLUMN db_user`) để không ai đọc bảng rồi tưởng nó truy ra cá nhân. Muốn tới mức cá nhân phải cấp
+  PG user riêng từng người/vai — quyết định VẬN HÀNH, không phải việc code.
+  **`app_source` NULL là BẰNG CHỨNG, không phải dữ liệu thiếu:** NULL ⟺ đổi ngoài luồng ứng dụng
+  (psql/migration/seed). Đường app tự khai bằng `SET LOCAL app.change_source='<tên endpoint>'`.
+  **Cách đổi:** bỏ trigger = `downgrade` 1 bước; nhưng đừng bỏ mà không thay bằng cơ chế bắt được
+  đường `psql`. Neo máy: `tests/test_assumption_audit_t284.py` (5 test, dùng SQL TRẦN có chủ đích —
+  vết chỉ hiện khi đi qua app thì KHÔNG đóng được lỗ đang hở).
+  — *Ghi thêm (T28-4b, migration `a2f9e4b81c60`):* `COMMENT ON TABLE` bản đầu gọi đây là **"Sổ
+  APPEND-ONLY"** — hứa MẠNH HƠN cơ chế: trigger chỉ INSERT, nhưng bảng KHÔNG tự bảo vệ trước
+  `UPDATE/DELETE/TRUNCATE` bởi user có quyền. Bằng chứng đắt nhất đến từ chính tác giả: lúc nghiệm
+  thu T28-4, backend tự tay `DELETE` 2 dòng vết khỏi `shb` để dọn DB demo — **và cú xoá đó không để
+  lại vết nào**, tức vừa viết chữ "append-only" xong thì làm đúng việc chữ đó nói là không làm
+  được. Sửa bằng micro-migration MỚI (không sửa file đã áp — tránh drift file↔DB).
+  **→ LUẬT CHUNG rút từ H1 lần thứ SÁU** (cửa khách D-129 · tờ khai admin D-139 · reason phiếu
+  D-146 · `surface` D-149 · sổ vết T28-4 · nhãn của chính sổ vết T28-4b): **chỗ nào viết TÍNH TỪ
+  TUYỆT ĐỐI — "append-only" / "không thể" / "luôn luôn" / "mọi" — là chỗ cần MỘT PHÉP ĐO trước khi
+  ship.** Loại chữ này lọt lưới vì nó nghe như **mô tả thiết kế**, không như **lời hứa kiểm được**
+  — nên người viết (kể cả người vừa đi đo 3 thứ khác trong cùng file) không tự hỏi "đo bằng cách
+  nào". Đo được thì giữ chữ; đo không được thì đổi chữ cho khớp thứ cơ chế thật sự giữ.
