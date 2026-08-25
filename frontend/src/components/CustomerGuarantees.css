@@ -1,5 +1,8 @@
 /* CustomerGuarantees.css — S23 T23-1a-fe, bản gọn cho khách. Tái dùng tokens.css thuần, không
-   đẻ hệ style mới — khối nhỏ, không cần class ct__*/pill (khác ngữ cảnh Control Tower). */
+   đẻ hệ style mới — khối nhỏ, không cần nhóm class "ct__" hay "pill" (khác ngữ cảnh Control Tower).
+   ⚠️ ĐỪNG viết chuỗi hai ký tự đóng-comment trong câu: bản cũ ghi `ct__*` liền `/pill` → CSS parser
+   đọc thành DẤU ĐÓNG COMMENT ngay giữa câu, phần còn lại thành rác cú pháp và `npm run build` VỠ.
+   Lỗi này sống 5 sprint vì không lệnh canonical nào của đội chạy `npm run build` app chính. */
 
 .cg {
   margin: 0 0 14px;
