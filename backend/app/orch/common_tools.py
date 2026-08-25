@@ -91,7 +91,16 @@ PRESENT_TYPES = ["case_file", "metric", "checklist", "options", "timeline", "doc
     description="Trình 1 card CÓ CẤU TRÚC lên canvas (sản phẩm công việc: verdict thẩm định, tờ "
     "trình...). Gọi khi có kết quả đáng trình — KHÔNG cho mỗi câu nói. type ∈ 6 loại hiển thị. "
     "Mọi số trên card kèm 'source' = tên tool đã trả số đó (không bịa số). id do hệ thống sinh — "
-    "KHÔNG tự bơm id.",
+    "KHÔNG tự bơm id. "
+    "TRÍCH DẪN NGUỒN — 2 CHỖ, KHÔNG BAO GIỜ VIẾT VÀO LỜI VĂN: card có dòng số (metric/checklist...) "
+    "đặt 'source' TRONG TỪNG ITEM; card type='document' (item chỉ {section, content}) đặt danh sách "
+    "tool vào field 'sources' TOP-LEVEL — vd sources=[\"credit_assess\",\"cust_get\"]. Giao diện gom "
+    "cả hai chỗ thành chip nguồn và hiển thị bằng nhãn tiếng Việt; nếu KHÔNG truyền 'sources' thì "
+    "card document ra KHÔNG có chip nào. CẤM viết 'Nguồn: <tên tool>' vào 'content'. "
+    "'content' là văn bản cho NGƯỜI ĐỌC CUỐI (khách/cán bộ): dùng nhãn nghiệp vụ tiếng Việt, KHÔNG "
+    "đưa tên tool, enum kỹ thuật hay id nội bộ vào đó — vd viết \"cần cán bộ xem lại\" thay cho "
+    "\"YELLOW\", \"vay mua ô tô\" thay cho \"vehicle_purchase\"; thuật ngữ NGHỀ (DSCR/LTV/CIC/GDBĐ) "
+    "thì GIỮ NGUYÊN.",
     input_schema={
         "type": "object",
         "properties": {

@@ -94,7 +94,14 @@ def _uid_of(result: dict) -> str | None:
     Lấy từ `sub` của CHÍNH token vừa phát (`make_token(user_id=...)`) — không cần thêm truy vấn DB,
     và không đoán theo tên khoá. Giải mã lỗi → `None`: thiếu `user_id` vẫn hơn mất dòng vết, và
     TUYỆT ĐỐI không được ném lỗi ở đường auth."""
-    token = result.get("token")
+    return _sub_of_token(result.get("token"))
+
+
+def _sub_of_token(token: str | None) -> str | None:
+    """`sub` của MỘT JWT — dùng chung cho vết login (token vừa phát) và vết logout (cookie).
+
+    Token vắng / decode lỗi → `None`. **TUYỆT ĐỐI không ném**: đây là đường auth, và cả hai chỗ gọi
+    đều là ghi-vết best-effort — thiếu `user_id` vẫn hơn chặn cửa vào/ra hệ."""
     if not token:
         return None
     try:
@@ -106,7 +113,7 @@ def _uid_of(result: dict) -> str | None:
 
 
 @router.post("/logout")
-def logout(response: Response) -> dict:
+def logout(request: Request, response: Response) -> dict:
     """Log out — clear the httponly JWT cookie so reload does not re-auth.
 
     KHÔNG cần auth (gọi là xoá — idempotent). delete_cookie PHẢI khớp attributes lúc set (path/
@@ -119,9 +126,13 @@ def logout(response: Response) -> dict:
         secure=config.COOKIE_SECURE,
         httponly=True,
     )
-    # T29-2: logout KHÔNG đòi auth (idempotent) nên thường không biết user_id → ghi NULL. "Có người
-    # bấm thoát lúc này" tự nó đã là dữ kiện; bỏ dòng thì mất luôn cả dữ kiện đó.
-    _safe_auth_event(auth_events.EVENT_LOGOUT, auth_events.SOURCE_LOGOUT, None)
+    # T30-2 (lật một phần D-166): logout KHÔNG ĐÒI auth, nhưng browser VẪN tự gửi cookie JWT kèm —
+    # nên phần lớn ca hệ BIẾT ai đang thoát. D-166 bản đầu ghi thẳng NULL vì endpoint không nhận
+    # `request`, tức **cơ chế biết được mà vết không dùng được** — đúng cái bẫy "có dòng vết ≠ dòng
+    # vết dùng được" mà chính D-166 rút ra. Cookie vắng/decode lỗi → NULL vẫn HỢP LỆ (thoát khi
+    # phiên đã hết hạn/đã xoá cookie): "có người bấm thoát lúc này" tự nó là dữ kiện.
+    uid = _sub_of_token(request.cookies.get(AUTH_COOKIE))
+    _safe_auth_event(auth_events.EVENT_LOGOUT, auth_events.SOURCE_LOGOUT, uid)
     return {"ok": True}
 
 

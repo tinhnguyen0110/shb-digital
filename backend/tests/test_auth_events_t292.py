@@ -209,3 +209,52 @@ def test_google_state_mismatch_leaves_no_event(monkeypatch):
     )
     assert r.status_code == 400, f"state lệch mà vẫn qua: {r.status_code}"
     assert _events(mark) == [], "cú đăng nhập THẤT BẠI vẫn để lại vết login"
+
+
+# ── T30-2 (lật một phần D-166): logout ĐỌC COOKIE để vết nói được AI thoát ─────────────────────
+# D-166 bản đầu ghi `user_id=NULL` với lý do "logout không đòi auth nên không biết ai". Nhưng
+# browser VẪN tự gửi cookie JWT kèm request logout — endpoint chỉ không nhận `request` nên không
+# đọc. Tức **cơ chế BIẾT được mà vết KHÔNG dùng được**: đúng cái bẫy "có dòng vết ≠ dòng vết dùng
+# được" mà chính D-166 rút ra, lại tự vấp. Cookie vắng/hỏng → NULL vẫn hợp lệ (thoát khi phiên đã
+# hết hạn) — nhưng đó phải là NGOẠI LỆ, không phải mặc định.
+
+
+@requires_test_db
+def test_logout_with_cookie_records_which_user_left():
+    """**Ca trung tâm.** Có phiên → vết logout phải nói ĐÚNG ai thoát, không phải NULL."""
+    from app.config import AUTH_COOKIE
+
+    r = client.post("/api/auth/login", json={"username": "admin", "password": "admin"})
+    assert r.status_code == 200
+    token = r.json()["token"]
+    from app.auth.security import decode_token
+
+    uid = str(decode_token(token)["sub"])
+
+    mark = _max_id()
+    assert client.post("/api/auth/logout", cookies={AUTH_COOKIE: token}).status_code == 200
+    rows = [r for r in _events(mark) if r[2] == "logout"]
+    assert rows, "không có vết logout"
+    assert any(u == uid for _i, u, _e, _s in rows), (
+        f"vết logout vẫn NULL dù cookie có mặt — cơ chế biết được mà vết không dùng được: {rows}"
+    )
+
+
+@requires_test_db
+def test_logout_without_cookie_still_records_with_null_user():
+    """Ngoại lệ HỢP LỆ: không cookie (phiên hết hạn / đã xoá) → NULL, nhưng VẪN phải có dòng —
+    'có người bấm thoát lúc này' tự nó là dữ kiện. Và logout không được vỡ vì thiếu cookie."""
+    mark = _max_id()
+    assert client.post("/api/auth/logout").status_code == 200
+    rows = [r for r in _events(mark) if r[2] == "logout"]
+    assert rows, "mất luôn dòng vết khi không có cookie"
+
+
+@requires_test_db
+def test_logout_survives_a_malformed_cookie():
+    """Cookie rác → decode ném → `_sub_of_token` nuốt → logout VẪN 200. Đường auth không bao giờ
+    được vỡ vì chỗ ghi vết."""
+    from app.config import AUTH_COOKIE
+
+    r = client.post("/api/auth/logout", cookies={AUTH_COOKIE: "khong-phai-jwt.abc.xyz"})
+    assert r.status_code == 200, f"cookie hỏng làm vỡ logout: {r.status_code}"

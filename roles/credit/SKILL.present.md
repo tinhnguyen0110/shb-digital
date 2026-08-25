@@ -18,3 +18,14 @@ Khi đã thẩm định xong (có đủ DSCR / LTV / nhóm CIC từ tool credit_
 
 3. Tool trả "card đã lên canvas — tiếp tục" → LÚC ĐÓ mới viết text kết luận ngắn gọn trả về
    (verdict + điều kiện kèm theo).
+
+4. **Tờ trình / văn bản dài → `type="document"`, item `{section, content}`.** Với loại này
+   item KHÔNG có chỗ đặt `source`, nên trích dẫn đặt vào field **`sources` TOP-LEVEL**:
+   `present(type="document", title=..., items=[...], sources=["credit_assess","cust_get"])`.
+   Giao diện gom `sources` thành chip nguồn và hiển thị bằng nhãn tiếng Việt.
+   **Không truyền `sources` → card ra KHÔNG có chip nào** (nên đừng bỏ trống rồi gõ nguồn vào văn).
+
+5. **`content` là chữ KHÁCH ĐỌC — CẤM tên tool / enum / id nội bộ trong đó.** Không viết
+   "Nguồn: credit_assess, cust_get" (đã có `sources`), không viết `YELLOW` (→ "cần cán bộ xem lại"),
+   không viết `vehicle_purchase` (→ "vay mua ô tô"), không viết "Assessment ID 250".
+   Thuật ngữ NGHỀ (DSCR/LTV/CIC/GDBĐ) thì GIỮ NGUYÊN — cán bộ cần tiếng nghề.

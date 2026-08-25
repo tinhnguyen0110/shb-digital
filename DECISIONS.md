@@ -2494,7 +2494,7 @@
   NGỜ ĐỀ"). Muốn đo THẬT phải **đúc ca MỚI** cho luồng khách (đề cũ đã cháy vì từng làm trọng tài).
   **Cách đổi:** gỡ 4 chỗ `ops_my_applications` khỏi LAB `server.py` (khoá sẽ ĐỎ đúng chỗ).
 
-- **D-?? · Card `document` trích dẫn qua `sources`, không qua lời văn — và bug nằm TRONG lời dặn (T30-1).**
+- **D-174 · Card `document` trích dẫn qua `sources`, không qua lời văn — và bug nằm TRONG lời dặn (T30-1).**
   **Quyết gì:** sửa lời dặn ở **3 tầng** để tờ trình `type='document'` đặt trích dẫn vào field
   `sources` TOP-LEVEL, và `content` viết cho NGƯỜI ĐỌC CUỐI (không tên tool / enum thô / id nội bộ).
   **KHÔNG hậu-xử-lý lời văn agent ở VỎ/FE** (SPEC §15) — chỉ sửa lời dặn + chỉ đúng field sẵn có.
