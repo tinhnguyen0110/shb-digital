@@ -8,6 +8,7 @@ import { roleLabel } from '../roles';
 import { fmtDuration } from './stats/traceMetrics';
 import { summarizeTurn } from './turnSummary';
 import { McpToolName } from './McpBadge';
+import { customerToolText, type Persona } from '../glossary';
 import './TraceBlock.css';
 
 // task_id → tên actor. main (task_id null) = điều phối; task_id khác → role của task đó (nếu biết).
@@ -22,19 +23,30 @@ interface Props {
   taskRole?: (taskId: string) => string | undefined;
   running?: boolean; // UX-3: turn đang chạy → auto-expand; xong → collapse summary. undefined → collapsed.
   tasks?: OrchTask[]; // UX-3: nguồn summary (N việc · roles · thời gian)
-  hideReasoning?: boolean; // P2c: role customer → ẩn 🧠 reasoning + luật nội bộ (chỉ thấy tool-call + kết quả)
+  /**
+   * Cửa nào đang xem. S30 T30-1: gộp `hideReasoning` cũ vào ĐÂY — hai thứ đó luôn cùng một câu hỏi
+   * ("khách hay người ngân hàng?"), giữ hai cờ song song chỉ tổ có ngày lệch nhau. 'bank' = đủ như cũ.
+   */
+  persona?: Persona;
 }
 
-export function TraceBlock({ items: rawItems, taskRole, running, tasks = [], hideReasoning }: Props) {
+
+export function TraceBlock({ items: rawItems, taskRole, running, tasks = [], persona = 'bank' }: Props) {
+  const isCustomer = persona === 'customer';
   const [open, setOpen] = useState(!!running);
   // UX-3: open BÁM cạnh running (chỉ khi running ĐỔI GIÁ TRỊ — không re-fire mỗi trace append; user
   // toggle tay giữa các cạnh vẫn giữ). running→true: expand (live); →false: collapse summary.
   // mount conv cũ (running=false) → collapsed = "lịch sử collapsed default" miễn phí.
   useEffect(() => { setOpen(!!running); }, [running]);
 
-  // P2c: khách (customer) KHÔNG thấy reasoning nội bộ. Fail-closed — chỉ giữ kind='tool' (tool-call
-  // + kết quả rõ ràng); thinking/kind lạ → coi reasoning → ẩn. admin giữ full (hideReasoning=false).
-  const items = hideReasoning ? rawItems.filter((i) => i.kind === 'tool') : rawItems;
+  // Cửa khách, fail-closed HAI TẦNG:
+  //  (1) P2c cũ: bỏ 🧠 reasoning + kind lạ — chỉ giữ kind='tool'.
+  //  (2) S30 T30-1: trong số tool đó, chỉ giữ tool ĐÃ CÓ nhãn Việt duyệt. Tool chưa có nhãn →
+  //      ẩn CẢ DÒNG, vì hiện nó ra là hiện tên hàm nội bộ (`present_form`) — đúng thứ tester bắt.
+  // Cửa ngân hàng: giữ nguyên full, không đụng (RM/admin vẫn cần tên tool thật + badge MCP).
+  const items = isCustomer
+    ? rawItems.filter((i) => i.kind === 'tool' && customerToolText(i.tool) !== null)
+    : rawItems;
 
   if (items.length === 0) return null; // không trace → không hiện khối rỗng (defensive)
 
@@ -89,8 +101,16 @@ export function TraceBlock({ items: rawItems, taskRole, running, tasks = [], hid
               <div key={key} className="trace__row trace__row--tool">
                 <span className="trace__icon" aria-hidden="true">🔧</span>
                 <span className="trace__actor">{actor}</span>
-                <McpToolName tool={it.tool} className="trace__tool" />
-                {it.summary && <span className="trace__text trace__text--clamp">{it.summary}</span>}
+                {isCustomer ? (
+                  // Khách: NHÃN VIỆT thuần (đã lọc ở trên nên chắc chắn không null), KHÔNG font code,
+                  // KHÔNG badge "MCP" — tên giao thức là chuyện nội bộ, khách không cần và không hiểu.
+                  <span className="trace__tool-vi">{customerToolText(it.tool)}</span>
+                ) : (
+                  <McpToolName tool={it.tool} className="trace__tool" />
+                )}
+                {/* `summary` là tham số thô của lời gọi (`customer_id=C001`, `role=credit, C001`) —
+                    chuỗi nội bộ, ẩn ở cửa khách. Cửa ngân hàng giữ nguyên: đó là thông tin làm việc. */}
+                {!isCustomer && it.summary && <span className="trace__text trace__text--clamp">{it.summary}</span>}
               </div>
             );
           })}

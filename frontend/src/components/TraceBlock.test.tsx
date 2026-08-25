@@ -2,6 +2,7 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { TraceBlock } from './TraceBlock';
+import { customerToolText } from '../glossary';
 import { summarizeTurn } from './turnSummary';
 import type { OrchTask, TraceItem } from '../types';
 
@@ -82,15 +83,15 @@ describe('TraceBlock', () => {
     expect(screen.getByText(/3 bước/)).toBeInTheDocument();
   });
 
-  // ── P2c: ẩn reasoning với khách ──
-  it('P2c: hideReasoning (khách) → ẨN thinking, chỉ tool-call; đếm chỉ tool', () => {
-    render(<TraceBlock items={items} running hideReasoning />); // running → expand
+  // ── P2c: ẩn reasoning với khách (cờ cũ `hideReasoning` gộp vào `persona` — S30 T30-1) ──
+  it('P2c: khách → ẨN thinking, chỉ tool-call; đếm chỉ tool', () => {
+    render(<TraceBlock items={items} running persona="customer" />); // running → expand
     expect(screen.queryByText('cân nhắc DSCR')).not.toBeInTheDocument(); // 🧠 thinking ẩn
-    expect(screen.getByText('credit_assess')).toBeInTheDocument(); // tool-call hiện
+    expect(screen.getByText('Thẩm định tín dụng')).toBeInTheDocument(); // tool-call hiện, NHÃN VIỆT
     expect(screen.getByText(/2 bước/)).toBeInTheDocument(); // chỉ 2 tool (bỏ 1 thinking)
   });
 
-  it('P2c: admin (hideReasoning=false) → thấy FULL cả thinking', () => {
+  it('P2c: cửa ngân hàng → thấy FULL cả thinking', () => {
     render(<TraceBlock items={items} running />);
     expect(screen.getByText('cân nhắc DSCR')).toBeInTheDocument(); // thinking hiện
     expect(screen.getByText(/3 bước/)).toBeInTheDocument();
@@ -98,8 +99,53 @@ describe('TraceBlock', () => {
 
   it('P2c: khách + toàn thinking → items rỗng sau filter → KHÔNG render (không khối trống)', () => {
     const onlyThink: TraceItem[] = [{ kind: 'thinking', id: 'x', task_id: null, text: 'nghĩ' }];
-    const { container } = render(<TraceBlock items={onlyThink} running hideReasoning />);
+    const { container } = render(<TraceBlock items={onlyThink} running persona="customer" />);
     expect(container.querySelector('[data-testid=trace-block]')).toBeNull();
+  });
+});
+
+// ── S30 T30-1 (FAIL tester): tên tool thô + badge MCP lọt ra màn khách ────────────────────────
+// Tester đo được trên hệ thật: khách bấm "Diễn tiến đội" → thấy `present_form` (code font) + badge
+// "MCP" kèm tooltip giải thích giao thức. Bộ test này khoá cả HAI CHIỀU: khách sạch, ngân hàng đủ.
+describe('T30-1 — cửa khách không thấy tên tool thô / badge MCP', () => {
+  const mapped: TraceItem[] = [{ kind: 'tool', id: 'a', task_id: null, tool: 'cust_search', summary: 'customer_id=C001' }];
+  // Fixture "chưa có nhãn" phải là tên KHÔNG BAO GIỜ có trong glossary. Bản đầu tao dùng
+  // `present_form` — rồi team-lead cấp nhãn cho nó (S30) và 4 test đỏ. Test đỏ ĐÚNG LÝ DO (dữ liệu
+  // đổi, không phải logic hỏng), nhưng bài học: fixture cho nhánh "thiếu" đừng lấy dữ liệu THẬT
+  // đang chờ được bổ sung — lấy tên tổng hợp, nó mới bền.
+  const unmapped: TraceItem[] = [{ kind: 'tool', id: 'b', task_id: null, tool: 'tool_khong_bao_gio_co_nhan', summary: 'x=1' }];
+
+  it('customerToolText: có nhãn duyệt → trả nhãn Việt; CHƯA có → null (fail-closed)', () => {
+    expect(customerToolText('cust_search')).toBe('Tìm khách hàng');
+    expect(customerToolText('mcp__banking_credit__cust_get')).toBe('Tra hồ sơ khách hàng'); // strip prefix MCP
+    expect(customerToolText('tool_la_hoac_moi_them')).toBeNull();
+    // 3 nhãn team-lead cấp ở S30 (T30-1) — khoá NGUYÊN VĂN: đây là chữ KHÁCH ĐỌC, ai đổi phải qua
+    // team-lead chứ không sửa lặng lẽ trong lúc refactor. `present_form` chính là ca tester bắt.
+    expect(customerToolText('present_form')).toBe('Mở biểu mẫu hồ sơ');
+    expect(customerToolText('purpose_resolve')).toBe('Xác định mục đích vay');
+    expect(customerToolText('ops_my_applications')).toBe('Tra cứu hồ sơ vay của quý khách');
+  });
+
+  it('khách: tool CÓ nhãn → hiện nhãn Việt, KHÔNG tên thô, KHÔNG badge MCP, KHÔNG tham số thô', () => {
+    render(<TraceBlock items={mapped} running persona="customer" />);
+    expect(screen.getByText('Tìm khách hàng')).toBeInTheDocument();
+    expect(screen.queryByText('cust_search')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mcp-badge')).not.toBeInTheDocument();
+    expect(screen.queryByText(/customer_id=C001/)).not.toBeInTheDocument(); // tham số thô = chuỗi nội bộ
+  });
+
+  it('khách: tool CHƯA có nhãn → ẩn CẢ DÒNG, không rơi về tên thô', () => {
+    const { container } = render(<TraceBlock items={unmapped} running persona="customer" />);
+    expect(container.textContent).not.toMatch(/tool_khong_bao_gio_co_nhan/);
+    expect(container.querySelector('[data-testid=trace-block]')).toBeNull(); // rỗng sau lọc → không khối trống
+  });
+
+  it('CHỨNG DƯƠNG — cửa ngân hàng GIỮ NGUYÊN tên tool thô + badge MCP + tham số', () => {
+    render(<TraceBlock items={[...mapped, ...unmapped]} running />);
+    expect(screen.getByText('cust_search')).toBeInTheDocument();
+    expect(screen.getByText('tool_khong_bao_gio_co_nhan')).toBeInTheDocument();
+    expect(screen.getAllByTestId('mcp-badge').length).toBeGreaterThan(0);
+    expect(screen.getByText(/customer_id=C001/)).toBeInTheDocument();
   });
 });
 

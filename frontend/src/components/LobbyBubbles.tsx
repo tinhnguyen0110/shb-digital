@@ -4,11 +4,12 @@
 // Gate: chỉ render bubble khi CÓ position cho role đó (jsdom no-WebGL → no position → no bubble → App.test sạch).
 import { computeBubbles } from '../lib/lobbyBubbles';
 import type { HeadPositions } from './Lobby3D';
+import type { Persona } from '../glossary';
 import type { OrchTask, TraceItem } from '../types';
 import './LobbyBubbles.css';
 
-export function LobbyBubbles({ tasks, trace, positions }: { tasks: OrchTask[]; trace: TraceItem[]; positions: HeadPositions }) {
-  const bubbles = computeBubbles(tasks, trace);
+export function LobbyBubbles({ tasks, trace, positions, persona = 'bank' }: { tasks: OrchTask[]; trace: TraceItem[]; positions: HeadPositions; persona?: Persona }) {
+  const bubbles = computeBubbles(tasks, trace, persona);
   const roles = Object.keys(bubbles).filter((role) => positions[role]); // gate: có position mới render
 
   if (roles.length === 0) return null;

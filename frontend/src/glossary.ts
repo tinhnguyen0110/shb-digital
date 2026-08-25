@@ -19,6 +19,7 @@
 // có cấu trúc: card.items[].name/value, card action, citation source, approval item label/value.
 
 import type { UserRole } from './types';
+import { parseMcpTool } from './lib/mcpTool';
 
 export type Persona = 'bank' | 'customer';
 
@@ -81,10 +82,32 @@ const TOOL_LABEL: Record<string, string> = {
   orch_status: 'Xem bảng việc',
   present: 'Trình bày kết quả',
   calc: 'Tính toán',
+  // S30 T30-1: 3 tool có thật trong DB nhưng thiếu nhãn ⇒ cửa khách phải ẩn dòng (fail-closed),
+  // khách thấy ít bước hơn số bước thật. Chữ dưới đây do team-lead cấp NGUYÊN VĂN — không sửa tại
+  // chỗ (giọng xưng hô "quý khách" khớp toàn màn khách là chủ ý của họ, không phải dài dòng).
+  present_form: 'Mở biểu mẫu hồ sơ',
+  purpose_resolve: 'Xác định mục đích vay',
+  ops_my_applications: 'Tra cứu hồ sơ vay của quý khách',
 };
 
 export function toolLabel(raw: string): string {
   return TOOL_LABEL[raw] ?? raw;
+}
+
+/**
+ * Tool này ĐÃ CÓ nhãn Việt được duyệt chưa?
+ *
+ * S30 T30-1 (FAIL tester): `toolLabel` fallback `?? raw` là **fail-OPEN** — tool chưa có trong bảng
+ * thì trả về đúng tên thô (`present_form`). Ở cửa ngân hàng thì đúng ("chữ xấu còn hơn mất chữ"),
+ * nhưng ở CỬA KHÁCH thì fallback đó chính là cái rò rỉ: khách thấy `present_form` trong khối
+ * "Diễn tiến đội". Hàm này để call-site hướng-ra-khách hỏi TRƯỚC rồi mới quyết hiện/ẩn — tức
+ * fail-CLOSED, thay vì tin vào giá trị trả về của một hàm vốn thiết kế để fail-open.
+ *
+ * KHÔNG sửa `toolLabel` thành fail-closed: cửa ngân hàng đang dựa đúng vào hành vi cũ (N3 vỏ-mù,
+ * tool động thêm bất cứ lúc nào — RM thà thấy tên thô còn hơn thấy khoảng trắng).
+ */
+export function hasToolLabel(raw: string): boolean {
+  return Object.prototype.hasOwnProperty.call(TOOL_LABEL, raw);
 }
 
 // ── enum/status VALUE — persona-aware: bank giữ raw + hover explain; customer dịch hẳn.
@@ -174,4 +197,17 @@ export function termLabel(raw: string, persona: Persona): string {
 
 export function termExplain(raw: string): string | undefined {
   return TERM_EXPLAIN[raw];
+}
+
+/**
+ * Một dòng tool ở CỬA KHÁCH nên hiện chữ gì — `null` = KHÔNG ĐƯỢC HIỆN.
+ *
+ * Fail-closed có chủ ý: chưa có nhãn Việt duyệt cho tool đó thì ẩn hẳn dòng, KHÔNG hiện tên thô và
+ * cũng KHÔNG tự chế nhãn mới (câu chữ hướng-ra-khách là thẩm quyền team-lead). Đây đúng ca tester
+ * bắt được: `present_form` chưa có trong glossary ⇒ trước đây rơi vào fallback `?? raw` và lọt ra
+ * màn khách nguyên tên hàm.
+ */
+export function customerToolText(rawTool: string): string | null {
+  const name = parseMcpTool(rawTool).displayName; // strip `mcp__banking_x__` nếu có
+  return hasToolLabel(name) ? toolLabel(name) : null;
 }

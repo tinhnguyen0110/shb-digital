@@ -83,3 +83,12 @@
   overflow: hidden;
   word-break: break-word;
 }
+
+/* S30 T30-1: cửa KHÁCH hiện nhãn Việt thuần — cố tình KHÔNG dùng font code/nền accent như
+   `.trace__tool` (cửa ngân hàng): với khách đây là tên VIỆC ("Tra hồ sơ khách hàng"), không phải
+   định danh kỹ thuật, nên đừng tạo hình dáng "mã lệnh" mà họ không có gì để làm với nó. */
+.trace__tool-vi {
+  flex: none;
+  color: var(--tx);
+  font-weight: 600;
+}

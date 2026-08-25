@@ -4,6 +4,7 @@
 // fade do render-stamp key={text} ở component). Text cắt ≤40 ký tự + ellipsis.
 import type { OrchTask, TraceItem } from '../types';
 import { roleLabel } from '../roles';
+import { customerToolText, type Persona } from '../glossary';
 
 const MAX_LEN = 40;
 function clip(s: string): string {
@@ -12,12 +13,20 @@ function clip(s: string): string {
 }
 
 // SUB role → text bubble. Ưu tiên: terminal status (done/failed) > tool-call cuối > title (queued/started).
-function subText(task: OrchTask, trace: TraceItem[]): string {
+function subText(task: OrchTask, trace: TraceItem[], persona: Persona): string {
   if (task.status === 'done') return '✓ Xong — bàn giao MAIN';
   if (task.status === 'failed') return '⚠ Gặp lỗi';
   // running/queued → tool-call MỚI NHẤT của task này (array-order: cuối = mới nhất)
   const lastTool = [...trace].reverse().find((t) => t.kind === 'tool' && t.task_id === task.id && t.tool);
-  if (lastTool && lastTool.kind === 'tool') return clip(`⚙ ${lastTool.tool}`);
+  if (lastTool && lastTool.kind === 'tool') {
+    // S30 T30-1: bong bóng này nổi trên đầu agent ở tab "Đội làm việc" — KHÁCH XEM ĐƯỢC. Nhãn Việt
+    // cho khách; chưa có nhãn → rơi về title việc (đã là tiếng Việt) chứ KHÔNG hiện tên tool thô.
+    if (persona === 'customer') {
+      const vi = customerToolText(lastTool.tool);
+      return clip(vi ? `⚙ ${vi}` : `📋 ${task.title || 'Đang xử lý'}`);
+    }
+    return clip(`⚙ ${lastTool.tool}`);
+  }
   return clip(`📋 ${task.title || 'Đang xử lý'}`);
 }
 
@@ -38,6 +47,8 @@ export function latestActivityText(
   tasks: OrchTask[],
   trace: TraceItem[],
   taskRole: (taskId: string) => string | undefined,
+  // S30 T30-1: cửa khách KHÔNG được thấy tên tool thô ở dòng ticker này. Mặc định 'bank' = như cũ.
+  persona: Persona = 'bank',
 ): string {
   const tr = Array.isArray(trace) ? trace : [];
   const ts = Array.isArray(tasks) ? tasks : [];
@@ -51,7 +62,16 @@ export function latestActivityText(
   // Contract map chuẩn (ưu tiên trên→dưới):
   // 1) toolcall mới nhất → "<Role> · ⚙ <tool>" (MAIN+SUB, task_id null = Điều phối)
   const lastTool = [...tr].reverse().find((t) => t.kind === 'tool' && t.tool);
-  if (lastTool && lastTool.kind === 'tool') return clip(`${label(lastTool.task_id)} · ⚙ ${lastTool.tool}`);
+  if (lastTool && lastTool.kind === 'tool') {
+    // Cửa khách: nhãn Việt đã duyệt; tool CHƯA có nhãn → KHÔNG rơi về tên thô mà dùng câu chung
+    // `đang xử lý…` (chuỗi đã có sẵn ở nhánh 3 dưới — không chế câu mới cho mặt khách).
+    // Bắt được lúc verify T30-1 trên hệ thật: dòng này hiện `Pháp chế · ⚙ present` cho KHÁCH, mà nó
+    // nằm trên đường MẶC ĐỊNH (không cần bấm mở gì) — hở hơn cả chỗ tester bắt.
+    if (persona === 'customer') {
+      return clip(`${label(lastTool.task_id)} · ${customerToolText(lastTool.tool) ?? 'đang xử lý…'}`);
+    }
+    return clip(`${label(lastTool.task_id)} · ⚙ ${lastTool.tool}`);
+  }
 
   // 2) chưa toolcall nhưng CÓ thinking → "<Role> · đang phân tích…" — CHỈ dùng SỰ TỒN TẠI event,
   //    KHÔNG render text (giữ P2c: khách không thấy nội dung reasoning).
@@ -72,7 +92,7 @@ export function latestActivityText(
 
 // Trả { role: text } — role có event mới → text; role không có → vắng key (component gate no-bubble).
 // mỗi role lấy TASK MỚI NHẤT của role đó (array-order cuối) để quyết text.
-export function computeBubbles(tasks: OrchTask[], trace: TraceItem[]): Record<string, string> {
+export function computeBubbles(tasks: OrchTask[], trace: TraceItem[], persona: Persona = 'bank'): Record<string, string> {
   const out: Record<string, string> = {};
   const ts = Array.isArray(tasks) ? tasks : [];
   const tr = Array.isArray(trace) ? trace : [];
@@ -80,7 +100,7 @@ export function computeBubbles(tasks: OrchTask[], trace: TraceItem[]): Record<st
   // SUB: mỗi role → task mới nhất của role đó
   const latestByRole = new Map<string, OrchTask>();
   for (const t of ts) if (t.role) latestByRole.set(t.role, t); // ghi đè → cuối = mới nhất
-  for (const [role, task] of latestByRole) out[role] = subText(task, tr);
+  for (const [role, task] of latestByRole) out[role] = subText(task, tr, persona);
 
   // MAIN (planner)
   const mt = mainText(tr);

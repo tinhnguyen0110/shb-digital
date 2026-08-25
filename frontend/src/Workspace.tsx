@@ -157,13 +157,13 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
                 {/* FIX-2/3: activity bubble — chat SỐNG khi ĐỘI làm việc (teamWorking, không phải busy).
                     teamWorking = running OR task chưa-terminal → hiện CẢ khoảng sub cày nền lúc conv idle. */}
                 {teamWorking && (
-                  <ActivityBubble tasks={tasks} trace={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} />
+                  <ActivityBubble tasks={tasks} trace={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} persona={personaOf(user.role)} />
                 )}
 
                 {/* khối trace F1 (thinking + toolcall collapsible) — D-43 user track. running=teamWorking
                     → auto-expand suốt lúc đội làm (kể cả idle-giữa-chừng), collapse khi hết task. */}
                 <TraceBlock items={trace} taskRole={(id) => tasks.find((t) => t.id === id)?.role} running={teamWorking} tasks={tasks}
-                  hideReasoning={user.role === 'customer'} />
+                  persona={personaOf(user.role)} />
 
                 {tasks.length > 0 && (
                   <div className="ws__tasks" aria-label="Đội đang làm việc">
@@ -231,6 +231,7 @@ export function Workspace({ user, onAuthExpired, onOpenTower }: Props) {
             convId={activeId ?? ''}
             onBack={() => setFocusSub(null)}
             showOpsTelemetry={showOps}
+            persona={personaOf(user.role)}
           />
         ) : (
           <Canvas cards={cards} tasks={tasks} convId={activeId ?? ''} persona={personaOf(user.role)} cardsEpoch={cardsEpoch} teamWorking={teamWorking} messages={messages} trace={trace} onDecide={handleDecide} canDecide={user.role === 'admin'} onFormSubmit={handleFormSubmit}

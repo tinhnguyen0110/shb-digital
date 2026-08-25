@@ -145,7 +145,7 @@ export function Canvas({ cards, tasks, convId = '', persona = 'bank', cardsEpoch
               LOBBY-1: wrapper relative + LobbyBubbles overlay (bong bóng thoại trên đầu agent). */}
           <div className="canvas__lobby-stage">
             <Lobby3D agents={agents} onSelect={handleSelectRole} onHeadPositions={setHeadPositions} />
-            <LobbyBubbles tasks={tasks} trace={trace} positions={headPositions} />
+            <LobbyBubbles tasks={tasks} trace={trace} positions={headPositions} persona={persona} />
           </div>
 
           {/* bảng việc */}

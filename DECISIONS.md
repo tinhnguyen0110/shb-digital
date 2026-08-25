@@ -2305,6 +2305,18 @@
   *"có người đăng nhập"* mà không nói *AI*, tức hụt đúng thứ cả cái bảng sinh ra để trả lời; chỉ đo
   LIVE mới lộ. Loại test chỉ ĐẾM DÒNG sẽ xanh cả khi cột quan trọng nhất rỗng. → Với mọi sổ vết:
   test phải khoá **NỘI DUNG** cột then chốt, không chỉ sự tồn tại của dòng.
+  **BỔ SUNG T30-2 (25/8 — lật một phần, theo lệ D-33b không mở số mới): logout ĐỌC COOKIE để vết
+  nói được AI thoát.** D-166 bản đầu ghi `user_id=NULL` cho logout với lý do *"logout không đòi auth
+  nên không biết ai"*. **Lý do đó SAI về mặt cơ chế:** browser VẪN tự gửi cookie JWT kèm request
+  logout — endpoint chỉ không nhận `request` nên không đọc. Tức **cơ chế BIẾT được mà vết KHÔNG
+  dùng được**, đúng cái bẫy *"có dòng vết ≠ dòng vết dùng được"* mà chính D-166 rút ra rồi tự vấp.
+  **Sửa:** `logout(request, response)`; `user_id` lấy từ `sub` của cookie qua `_sub_of_token()` —
+  hàm tách ra dùng CHUNG cho vết login (token vừa phát) và vết logout (cookie), không copy-paste
+  logic (§6). Cookie vắng / decode lỗi → `None` **vẫn hợp lệ** (thoát khi phiên đã hết hạn) nhưng
+  là NGOẠI LỆ chứ không còn là mặc định; **tuyệt đối không ném từ đường auth** (best-effort giữ
+  nguyên). **Đo:** row thật trên `shb_test` — có cookie → `user_id=7f58758d-…`; không cookie → NULL;
+  cookie rác → logout vẫn 200. Neo máy: 3 test trong `tests/test_auth_events_t292.py`; kiểm ngược
+  bằng cách gỡ dòng đọc-cookie → test ĐỎ đúng chỗ. **Cách đổi:** trả `user_id` về `None` cứng.
 - **D-167 · Chỉ số vận hành CẮT TẠI NGUỒN theo role — xoá khoá, không đặt `None`** (T29-3, 25/8;
   nâng D-161) — **quyết gì:** `app/api/metrics_scope.py` cắt `messages[].meta.metrics` (model ·
   cost_usd · duration_ms · tokens) và `tasks[].cost` khỏi response conversation-detail **khi
@@ -2481,3 +2493,56 @@
   phải bằng chứng tool ổn**, mà là bằng chứng đề không với tới nó (đúng cảnh báo "pass 100% ngay →
   NGỜ ĐỀ"). Muốn đo THẬT phải **đúc ca MỚI** cho luồng khách (đề cũ đã cháy vì từng làm trọng tài).
   **Cách đổi:** gỡ 4 chỗ `ops_my_applications` khỏi LAB `server.py` (khoá sẽ ĐỎ đúng chỗ).
+
+- **D-?? · Card `document` trích dẫn qua `sources`, không qua lời văn — và bug nằm TRONG lời dặn (T30-1).**
+  **Quyết gì:** sửa lời dặn ở **3 tầng** để tờ trình `type='document'` đặt trích dẫn vào field
+  `sources` TOP-LEVEL, và `content` viết cho NGƯỜI ĐỌC CUỐI (không tên tool / enum thô / id nội bộ).
+  **KHÔNG hậu-xử-lý lời văn agent ở VỎ/FE** (SPEC §15) — chỉ sửa lời dặn + chỉ đúng field sẵn có.
+  **Lỗi:** E2E 25/8, card document (thứ ĐẦU TIÊN khách thấy sau thẩm định) ra thẳng mặt khách với
+  `"Nguồn: credit_assess, credit_cic_get, cust_get"`, `"Lane: YELLOW"`, `"(vehicle_purchase)"`,
+  `"Assessment ID 250"`, và **không có field `sources`** nào.
+  **CHẨN ĐOÁN LẠI — 2 chỗ khác dispatch, đều đo được:**
+  · **Sai TẦNG:** card lỗi `task_id IS NULL` ⇒ do **MAIN** bắn, không phải sub. Đếm cả bảng:
+    **203/213** card document là của MAIN (sub: credit 5 · operations 3 · products 1 · legal 1).
+    Sửa `roles/credit|legal/SKILL.md` là cần nhưng chạm 6/213 — KHÔNG chạm card đã fail.
+  · **Sai HỌ LỖI:** không phải "thiếu lời dặn" mà là **BUG TRONG LỜI DẶN**. `MAIN_SKILL` dạy nguyên
+    văn `content: "<nội dung, trích số + nguồn>"` — **agent TUÂN LỆNH**, không hề quên. (Title mẫu
+    `"Thẩm định khách C001"` còn dạy đưa mã khách vào tiêu đề.) Khác biệt này quyết định chỗ sửa:
+    thiếu-lời-dặn thì thêm dặn, còn dặn-sai thì phải GỠ câu sai — thêm dặn chồng lên câu sai vô ích.
+  **Cơ chế thì vốn ĐÚNG (verify tận nơi, không tin mô tả):** `present` cho qua field top-level
+  (`_VO_OWNED` chỉ chặn id/conv_id/task_id/ts) → FE `collectSources()` gom **cả** `item.source`
+  **lẫn** `card.sources` → `CitationChip` dịch qua glossary (**22/22** tool có nhãn). Thiếu mỗi lời dặn.
+  **Chỗ hở ở SKILL labpack cũng cùng kiểu:** luật 12 nói *"nguồn đã có sẵn ở pill trên card"* —
+  **đúng với `metric`** (source per-item), **SAI với `document`** nếu không truyền `sources`. Agent
+  gõ "Nguồn: X" vì **tiền đề của luật không đúng cho loại card nó đang dùng** — đã sửa đúng câu đó
+  + nói rõ luật áp cho CẢ chữ trên card. (LAB-first: sửa nguồn LAB → sync; khoá D-171 xanh, KHÔNG
+  nới allowlist vì chỉ sửa prose sẵn có.)
+  **3 tầng đã sửa:** (1) mô tả tool `present` — trích dẫn theo TYPE, kèm hệ quả thật *"không truyền
+  `sources` thì card ra KHÔNG có chip"* (D-159: nói đúng mức cơ chế, để agent hiểu vì sao phải
+  truyền thay vì tự bù bằng cách gõ vào văn); (2) `MAIN_SKILL` (VỎ tự viết, không đụng LAB);
+  (3) SKILL labpack credit+legal + 2 mục vào `roles/credit/SKILL.present.md` (file VỎ D-36, append
+  SAU CÙNG = chỉ dẫn gần nhất, mà nó chỉ dạy `metric`, im lặng về `document`).
+  **ĐO SAU FIX (repro thật, 2 lần vì LLM không tất định):** cả 2 lần **PASS** — có `sources`
+  (5 tool / 4 tool), content **0 tên tool · 0 enum thô · 0 id nội bộ**. Negative control: chấm lại
+  **card lỗi gốc** bằng CÙNG thước → vẫn **ĐỎ 8 chỗ** (thước siết đúng luật, không phải nới cho qua).
+  **Neo máy:** `tests/test_present_document_citation_t301.py` (6 test TẤT ĐỊNH khoá nội dung prompt,
+  không cần LLM) — chạy lần đầu ĐỎ vì bắt được **chỗ thứ hai người viết bỏ sót** (`MAIN_SKILL` còn
+  một câu "trích số + nguồn" nữa ở mục khác). **Cách đổi:** sửa lại chữ trong 3 file lời dặn.
+  **Ghi để architect soi (đổi-prompt-agent):** đây chỉ thêm/sửa hướng dẫn **TRÌNH BÀY**, KHÔNG đổi
+  luật nghiệp vụ, KHÔNG đổi bộ tool. Nhưng nó CÓ đổi mặt bằng prompt của credit/legal như vụ
+  `ops_my_applications` — nếu certify lại thì đây là biến số cần biết.
+
+
+- **D-173 · Cửa khách FAIL-CLOSED cho nhãn tool: chưa có nhãn Việt duyệt → ẨN dòng, không hiện tên
+  thô, không tự chế chữ** (T30-1 cụm FE, 25/8; FAIL từ E2E phần 1 S30) — **quyết gì:**
+  `toolLabel()` fallback `?? raw` là fail-OPEN — đúng cho cửa ngân hàng (N3 vỏ-mù, RM thà thấy tên
+  thô hơn khoảng trắng), nhưng là chính cái rò ở cửa khách (khách thấy `present_form`, badge "MCP").
+  Giải: GIỮ `toolLabel` nguyên (không đổi hành vi cửa ngân hàng), thêm `hasToolLabel`/
+  `customerToolText` cho call-site hướng-ra-khách hỏi-trước-mới-hiện; áp ở TraceBlock + ticker +
+  bong bóng lobby 3D + SubAgentView (khách: nhãn Việt, ẩn JSON tham số/kết quả; kết-quả-hiện-được
+  phân biệt bằng KIỂU dữ liệu `typeof reason === 'string'`, không đoán nội dung). Ca mọi-bước-bị-ẩn
+  dùng câu team-lead cấp: "Chi tiết các bước xử lý nội bộ không hiển thị với tài khoản khách hàng."
+  **3 nhãn mới cấp** (nguyên văn, khoá bằng test chống sửa lặng lẽ): present_form="Mở biểu mẫu hồ
+  sơ" · purpose_resolve="Xác định mục đích vay" · ops_my_applications="Tra cứu hồ sơ vay của quý
+  khách". **Cách đổi:** thêm nhãn = thêm dòng TOOL_LABEL (chữ qua team-lead); muốn khách thấy tên
+  thô thì đọc lại FAIL T30-1 trước. Neo: glossary/TraceBlock/SubAgentView tests (sabotage 4 chiều).

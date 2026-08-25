@@ -120,3 +120,43 @@ describe('latestActivityText (FIX-2)', () => {
     expect(latestActivityText(null, null, noRole)).toBe('Đội đang xử lý…');
   });
 });
+
+// ── S30 T30-1: hai chỗ RÒ RỈ tên tool thô ra màn khách mà FAIL gốc chưa nêu ────────────────────
+// Cả hai nằm trên ĐƯỜNG MẶC ĐỊNH (không cần bấm mở gì) nên hở hơn chỗ tester bắt:
+//   1. dòng ticker ActivityBubble trong chat  → `Pháp chế · ⚙ present`  (bắt được qua ảnh chụp)
+//   2. bong bóng nổi trên đầu agent ở lobby 3D → `⚙ credit_assess`
+describe('T30-1 — tên tool thô ở ticker + bong bóng lobby (cửa khách)', () => {
+  const trToolMapped: TraceItem[] = [{ kind: 'tool', id: 'x', task_id: 't1', tool: 'credit_assess', summary: 'C001' }];
+  // tên tổng hợp, KHÔNG dùng tool thật đang chờ được cấp nhãn (bài học: `present_form` được cấp
+  // nhãn ở S30 làm đỏ 4 test dùng nó làm fixture "thiếu").
+  const trToolUnmapped: TraceItem[] = [{ kind: 'tool', id: 'y', task_id: 't1', tool: 'tool_khong_bao_gio_co_nhan', summary: 'x=1' }];
+
+  it('ticker — khách: nhãn Việt, KHÔNG tên thô, KHÔNG ⚙', () => {
+    const s = latestActivityText([task({})], trToolMapped, creditRole, 'customer');
+    expect(s).toContain('Thẩm định tín dụng');
+    expect(s).not.toContain('credit_assess');
+    expect(s).not.toContain('⚙');
+  });
+
+  it('ticker — khách + tool CHƯA có nhãn → câu chung, tuyệt đối không lộ tên hàm', () => {
+    const s = latestActivityText([task({})], trToolUnmapped, creditRole, 'customer');
+    expect(s).not.toContain('tool_khong_bao_gio_co_nhan');
+    expect(s).toContain('đang xử lý');
+  });
+
+  it('ticker — CHỨNG DƯƠNG: cửa ngân hàng vẫn "⚙ <tên tool thô>" như cũ', () => {
+    const s = latestActivityText([task({})], trToolMapped, creditRole);
+    expect(s).toContain('⚙ credit_assess');
+  });
+
+  it('bong bóng lobby — khách: nhãn Việt; chưa có nhãn → rơi về TÊN VIỆC, không phải tên tool', () => {
+    expect(computeBubbles([task({})], trToolMapped, 'customer').credit).toBe('⚙ Thẩm định tín dụng');
+    const b = computeBubbles([task({ title: 'Kiểm pháp lý' })], trToolUnmapped, 'customer').credit;
+    expect(b).not.toContain('tool_khong_bao_gio_co_nhan');
+    expect(b).toBe('📋 Kiểm pháp lý');
+  });
+
+  it('bong bóng lobby — CHỨNG DƯƠNG: cửa ngân hàng giữ nguyên tên tool thô', () => {
+    expect(computeBubbles([task({})], trToolMapped).credit).toBe('⚙ credit_assess');
+  });
+});

@@ -111,3 +111,9 @@
   border-radius: 8px;
   padding: 8px 11px;
 }
+
+/* S30 T30-1: cửa KHÁCH — nhãn việc bằng tiếng Việt, cố tình KHÔNG dùng font code/nền như
+   `.sav__row-tool` (cửa ngân hàng): với khách đây là tên VIỆC, không phải định danh kỹ thuật. */
+.sav__row-tool-vi { color: var(--tx); font-weight: 600; }
+/* kết quả cho khách = một câu người đọc được, không phải khối JSON → không dùng <pre> monospace */
+.sav__result-vi { color: var(--tx); line-height: 1.55; white-space: pre-wrap; }
