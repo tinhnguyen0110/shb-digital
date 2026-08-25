@@ -1,8 +1,18 @@
 # Sprint hiện hành
 
-**Sprint 29 — ĐANG CHẠY** (kickoff 25/8 ~08:30, tự-kickoff theo backlog S28 trong trục audit sếp
-đã giao). Lô nhỏ: 2 lỗ audit phụ (xoá-conv không ghi ai · login không vết) + server-side trim
-metrics theo role (nâng D-161 từ trình-bày lên cắt-tại-nguồn). Plan: plan_sprint_29.md.
+**KHÔNG có sprint đang chạy — HẾT backlog tự-quyết (25/8 ~10:35), đội chờ sếp theo §7.**
+Hàng CHỜ SẾP: ngày demo (→ demo-hardening + dọn 67+ ca rác) · đúc đề luồng khách + dựng CORE
+(certify operations 0/22 ca chạm luồng khách — D-172) · loan_type ×2 · seed-notes ×2 · backup LAB
+· prompt-catalog-GATED · caveat "5 skill certified" trên deck (architect cầm) · LAB repo cần chủ
+commit 2 file (retrieval.py + server.py).
+
+**Sprint 29 — ĐÓNG** (25/8 ~10:35). Bịt lỗ audit + cắt tại nguồn + máy-chặn-thay-lời-dặn: vết
+xoá-conv cùng-TX được-nói-"ai" (D-165) · auth_events best-effort 2-lớp-chắn + tiêu chí hướng-fail
+3 sổ vết thành văn (D-166/169) · metrics cắt tại nguồn cả REST + SSE + toolcall-phẳng, ranh giới
+không-cắt-nội-dung-agent (D-167/170) · wiki_search chỉ-văn-bản-hiệu-lực máy-lọc-thay-lời-dặn
+(D-168) · khoá sync phủ lọt-context + ops_my_applications nối LAB, waiver đóng bằng dọn, lòi lỗ
+bộ-đề-không-phủ-luồng-khách (D-171/172). **BE 896/16/0 (+56) · FE 475.** Commit 9f9406a→ea8c8c5
++ docs, push private. D-165→D-172. Chi tiết: end_sprint_29.md.
 
 **Sprint 28 — ĐÓNG** (25/8 ~08:25). Quét 3 trục → fix theo findings + lệnh sếp giữa sprint:
 build-vỡ-5-sprint fix (lớp "thứ-không-lệnh-nào-chạy" → preflight FE-build) · trigger PG vết knob
