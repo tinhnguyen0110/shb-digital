@@ -2325,3 +2325,42 @@
   RIÊNG, phải soát riêng nếu muốn phát biểu câu đó. **Cách đổi:** gỡ 1 lời gọi ở router (cờ FE
   D-161 vẫn còn làm lớp phòng thủ thứ 2). Neo máy: `tests/test_metrics_scope_t293.py` (7 test,
   gồm shape-lock admin byte-identical + so field-set 2 role trên CÙNG ca).
+
+- **D-168 · `wiki_search` mặc định chỉ trả VĂN BẢN CÒN HIỆU LỰC — máy lọc thay lời dặn (T29-4).**
+  **Quyết gì:** `wiki_search` lọc `status='active'` **trong SQL**, thêm tham số
+  `include_inactive: bool = False` cho ca cố ý tra lịch sử. `wiki_lookup` **giữ nguyên**: tra đích
+  danh id một trang chết vẫn trả về kèm warning — tra đích danh là chủ đích, khác hẳn tìm kiếm.
+  **Vì sao:** trước đây search trả **lẫn** bản `expired`/`replaced`/`amended` và chỉ đính kèm field
+  `status` để MODEL tự loại — tức cơ chế là **LỜI DẶN, không phải máy chặn**; một lần model bỏ sót
+  là trích bản chết làm căn cứ cho vay, trong khi deck đang nói *"hệ biết văn bản nào hết hiệu
+  lực"*. Cùng họ lỗi H1 (*lời hứa chỉ được nói tới mức cơ chế kiểm được*): sửa bằng cách kéo lời
+  dặn xuống thành bộ lọc. Dữ liệu thật trên `shb`: active 72 · replaced 6 · amended 3 · expired 1
+  — và `amended` phủ **TT39/2016 Điều 2, 7, 8**, tức đúng phần lõi quy tắc cho vay.
+  `active` là nghĩa "còn hiệu lực" **đã dùng sẵn** trong chính file LAB (`wiki_lookup` cảnh báo khi
+  `status != 'active'`; `wiki_related_docs` xếp vào `dead`) — không phát minh nghĩa mới.
+  **LỌC ≠ GIẤU:** trả thêm `filtered_inactive` (đếm) + `hint` nói cách xem. Không có nó thì người
+  đọc không phân biệt được *"không có văn bản nào"* với *"có nhưng đã hết hiệu lực"* — hai kết luận
+  nghiệp vụ ngược nhau. Ca mọi-trang-khớp-đều-chết được nói thẳng, không trả "không tìm thấy" trơn.
+  **Hai lỗi bản đầu, do LỌC SAU KHI ĐÃ `LIMIT` — đo trên `shb` mới lòi ra, test tự chế không thấy:**
+  (1) bản chết **chiếm slot** rồi bị vứt → q='lãi suất' có 6 trang còn hiệu lực mà `limit=5` chỉ
+  trả **4**, trang sống thứ 5 (`goi-tieu-dung-linh-hoat`) không đường nào với tới; (2)
+  `filtered_inactive` khi ấy đếm trên "5 dòng thô đầu" → q='tín dụng' báo **0** trong khi có 4 trang
+  chết khớp — **con số nói "không lọc gì" đúng lúc đang lọc**. Đã đẩy bộ lọc vào SQL (để `limit`
+  đếm trang-còn-hiệu-lực) và đếm `filtered_inactive` trên **TOÀN tập khớp**. Bài học lặp lại lần
+  thứ N: *mẫu số của một con số phải nói ra, và phải đo trên dữ liệu thật mới biết mình đếm nhầm.*
+  `status IS NULL` xử như **không còn hiệu lực** (fail về phía không-trích) và vẫn được đếm.
+  **Nghi thức LAB-first:** sửa NGUỒN `shb-digital-experts/.../tools/functions/retrieval.py` trước,
+  rồi sync thân hàm sang `roles/_retrieval/functions.py` bằng thay-span AST — không gõ tay bản copy.
+  `SCHEMAS_RETRIEVAL` (VỎ, ngoài vùng sync-check) thêm `include_inactive` + mô tả mặc định mới.
+  **Cách đổi:** gọi `include_inactive=True`, hoặc bỏ mệnh đề `AND status='active'` trong LAB rồi
+  sync lại. Neo máy: `tests/test_wiki_search_active_t294.py` (9 test — gồm 2 test hồi quy cho đúng
+  hai lỗi trên) + `tests/test_lab_sync_lock_legal_retrieval.py` (khoá LAB↔roles không lệch).
+  **PHÁT HIỆN NGOÀI SCOPE (đề xuất, chưa tự sửa):** khoá sync LAB↔roles **cố ý bỏ qua** khối
+  `REGISTRY/SCHEMAS/ANNOTATIONS` ("vỏ-only plumbing" — quyết định cũ, có ghi lý do tại chỗ). Phiên
+  này chứng minh cái giá của nó: tao gõ tay `SCHEMAS_RETRIEVAL` ở bản `roles/` mà **khoá vẫn xanh**,
+  hai bản lệch trong 1 lượt (đã sync trả lại LAB, hết lệch). Với `REGISTRY/ANNOTATIONS` thì bỏ qua
+  là hợp lý, nhưng `SCHEMAS` **là thứ MODEL đọc** — và từ hôm nay nó mang một **lời hứa hành vi**
+  ("mặc định chỉ trả văn bản còn hiệu lực"). LAB lệch mô tả với PROD = agent trong lab được dặn
+  khác agent chạy thật. **Đề xuất architect quyết:** siết khoá phủ thêm phần `SCHEMAS` (giữ
+  allowlist D-68c như đang có). KHÔNG tự sửa vì đây là guard dùng chung, và bỏ qua là quyết định
+  cũ CÓ CHỦ ĐÍCH — sửa lặng lẽ là lật quyết định người khác mà không ai biết.

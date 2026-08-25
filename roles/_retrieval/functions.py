@@ -88,9 +88,25 @@ def wiki_lookup(conn: sqlite3.Connection, page: str) -> dict[str, Any]:
 
 
 def wiki_search(conn: sqlite3.Connection, q: str, role: str | None = None,
-                limit: int = 5) -> dict[str, Any]:
+                limit: int = 5, include_inactive: bool = False) -> dict[str, Any]:
     """Tìm trang wiki theo từ khoá (title/topic/tags/body — keyword, KHÔNG semantic; văn bản
-    có khoá tự nhiên nên keyword đủ và trace được). Trả lean row + snippet, đọc trọn bằng wiki_lookup."""
+    có khoá tự nhiên nên keyword đủ và trace được). Trả lean row + snippet, đọc trọn bằng wiki_lookup.
+
+    MẶC ĐỊNH CHỈ TRẢ VĂN BẢN CÒN HIỆU LỰC (`status='active'`). Trước đây search trả lẫn bản
+    expired/replaced/amended và chỉ đính kèm field `status` để MODEL tự loại — tức cơ chế là
+    LỜI DẶN, không phải máy chặn; một lần model bỏ sót là trích bản chết làm căn cứ. `active` là
+    nghĩa "còn hiệu lực" đã dùng sẵn trong file này (`wiki_lookup` cảnh báo khi `status != 'active'`,
+    `wiki_related_docs` xếp `status != 'active'` vào `dead`) — không phát minh nghĩa mới.
+
+    `include_inactive=True` → trả CẢ bản chết (kèm `status` như cũ) cho ca cố ý tra lịch sử.
+
+    KHÔNG GIẤU IM LẶNG: khi bộ lọc có loại bỏ thứ gì, `filtered_inactive` đếm số trang bị ẩn và
+    `hint` nói cách xem — người/model biết là "có nhưng đã hết hiệu lực", khác hẳn "không có gì".
+    Đó là ranh giới giữa lọc và giấu.
+
+    `filtered_inactive` đếm trên TOÀN BỘ tập khớp truy vấn, KHÔNG phải trên trang kết quả: đọc là
+    *"có bấy nhiêu trang khớp nhưng không còn hiệu lực"*. Mẫu số phải nói rõ, vì một con số đếm
+    trên "vài dòng thô đầu" sẽ báo 0 ngay cả khi có bản chết khớp — tức nói sai."""
     if not q or not q.strip():
         return {"found": False, "asOf": _now(), "hint": "q rỗng — đưa từ khoá, vd 'trần cho vay'"}
     pat = f"%{q.strip().lower()}%"
@@ -99,17 +115,41 @@ def wiki_search(conn: sqlite3.Connection, q: str, role: str | None = None,
     args: list = [pat, pat, pat, pat]
     if role:
         sql += " AND role=?"; args.append(role)
-    hits = _rows(conn, sql + " LIMIT ?", (*args, _int(limit, 5, 1, 20)))
+    lim = _int(limit, 5, 1, 20)
+    # LỌC TRONG SQL, KHÔNG lọc sau khi đã LIMIT. Bản đầu lấy `LIMIT ?` rồi mới bỏ bản chết trong
+    # Python — đo trên dữ liệu thật thì hỏng hai đường: (1) q='lãi suất' có 6 trang còn hiệu lực
+    # mà `limit=5` chỉ trả 4, vì bản chết CHIẾM SLOT rồi bị vứt — trang sống thứ 5 không đường nào
+    # với tới; (2) `filtered_inactive` khi ấy đếm "bị loại khỏi 5 dòng thô đầu", nên q='tín dụng'
+    # báo 0 trong khi có 4 trang chết khớp — con số nói "không lọc gì" lúc thực ra có lọc.
+    if include_inactive:
+        hits = _rows(conn, sql + " LIMIT ?", (*args, lim))
+        n_filtered = 0
+    else:
+        hits = _rows(conn, sql + " AND status='active' LIMIT ?", (*args, lim))
+        # Đếm trên TOÀN BỘ tập khớp, không phải trên trang kết quả — nên `filtered_inactive` đọc là
+        # "có bao nhiêu trang khớp truy vấn nhưng KHÔNG còn hiệu lực". `status IS NULL` tính là
+        # không-còn-hiệu-lực, khớp đúng chiều với bộ lọc `status='active'` ở trên.
+        n_filtered = _rows(conn, "SELECT count(*) AS n FROM ("  # noqa: S608 — sql ghép từ hằng
+                           + sql + " AND (status IS NULL OR status<>'active')) t", tuple(args))[0]["n"]
     def snip(body: str) -> str:
         i = body.lower().find(q.strip().lower())
         return (" ".join(body[max(0, i - 60):i + 120].split()) if i >= 0 else body[:120]) + "…"
-    return {"found": bool(hits), "asOf": _now(),
+    hint = None
+    if not hits and n_filtered:
+        hint = (f"không trang CÒN HIỆU LỰC nào khớp, nhưng có {n_filtered} trang đã hết hiệu lực"
+                " — gọi lại với include_inactive=True nếu cố ý tra lịch sử")
+    elif not hits:
+        hint = "không trang nào khớp — thử từ khoá khác hoặc wiki_lookup(index-<role>)"
+    elif n_filtered:
+        hint = (f"còn {n_filtered} trang khớp nhưng ĐÃ HẾT HIỆU LỰC, không đưa vào kết quả"
+                " — include_inactive=True nếu cố ý tra lịch sử")
+    return {"found": bool(hits), "asOf": _now(), "filtered_inactive": n_filtered,
             "results": [{"page": h["id"], "title": h["title"], "role": h["role"],
                          "status": h["status"], "snippet": snip(h["body"]),
                          "anchor": ({"so_hieu": h["so_hieu"], "dieu": h["dieu"]}
                                     if h["so_hieu"] and h["dieu"] else None),
                          "cite_as": h.get("cite_as")} for h in hits],
-            **({} if hits else {"hint": "không trang nào khớp — thử từ khoá khác hoặc wiki_lookup(index-<role>)"})}
+            **({"hint": hint} if hint else {})}
 
 
 def wiki_related_docs(conn: sqlite3.Connection, page: str, depth: int = 1) -> dict[str, Any]:
@@ -279,11 +319,16 @@ SCHEMAS_RETRIEVAL: dict[str, Any] = {
         "mô tả": "Tìm trang tri thức theo TỪ KHOÁ (title/topic/tags/body). Lean row + snippet +"
                  " anchor={so_hieu,dieu} + cite_as (chuỗi trích dẫn CHUẨN, chép nguyên văn) khi có"
                  " (trang QPPL thật); đọc trọn trang bằng wiki_lookup."
-                 " KHÔNG dùng cho ghi chú khách (notes_search).",
+                 " KHÔNG dùng cho ghi chú khách (notes_search)."
+                 " MẶC ĐỊNH chỉ trả văn bản CÒN HIỆU LỰC (status=active); trang hết hiệu lực bị"
+                 " lọc và đếm ở `filtered_inactive` + nói trong `hint` (lọc, KHÔNG giấu).",
         "params": {"q": {"type": "string", "required": True, "desc": "từ khoá tiếng Việt"},
                    "role": {"type": "string", "values": ["legal", "credit", "products"],
                             "desc": "lọc theo kho role (tuỳ chọn)"},
-                   "limit": {"type": "integer", "default": 5}},
+                   "limit": {"type": "integer", "default": 5},
+                   "include_inactive": {"type": "boolean", "default": False,
+                                        "desc": "True = trả CẢ văn bản hết hiệu lực"
+                                                " (expired/replaced/amended) khi cố ý tra lịch sử"}},
     },
     "wiki_related_docs": {
         "mô tả": "Đi CẠNH đồ thị văn bản từ một trang (căn cứ/thay thế/dẫn chiếu) — soát phả hệ"
